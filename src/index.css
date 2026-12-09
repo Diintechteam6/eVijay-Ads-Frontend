@@ -842,3 +842,231 @@ table.data-table tr:hover td {
   padding: 20px;
   font-size: 13px;
 }
+
+/* eVijay Partner Mobile & Tablet App Theme (Green & Clean Light UI matching Mockup) */
+.partner-app-shell {
+  --bg: #f3f7f4;
+  --surface: #ffffff;
+  --surface-muted: #f4f7f5;
+  --border: #dce7df;
+  --border-subtle: #eaf1ec;
+  --text: #111827;
+  --text-strong: #064e24;
+  --text-muted: #4b5563;
+  --primary: #137333;
+  --primary-hover: #0d5c27;
+  --primary-soft: #e6f4ea;
+  --input-bg: #ffffff;
+  --input-border: #cbd5e1;
+  --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+  min-height: 100vh;
+  min-height: 100dvh;
+  width: 100%;
+  background: var(--bg);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+}
+
+.partner-app-top-white {
+  position: sticky;
+  top: 0;
+  z-index: 25;
+  background: #ffffff;
+  border-bottom: 1px solid #e5ede7;
+  padding: 10px 14px;
+}
+
+.partner-app-top-green {
+  position: sticky;
+  top: 0;
+  z-index: 25;
+  background: linear-gradient(135deg, #0b5d27 0%, #147a35 100%);
+  color: #ffffff;
+  padding: 12px 14px;
+}
+
+.partner-app-inner {
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+.partner-app-body {
+  flex: 1;
+  width: 100%;
+  padding: 14px;
+}
+
+.partner-hero-ad {
+  background: linear-gradient(135deg, #053b1c 0%, #0d6931 55%, #16803c 100%);
+  color: #ffffff;
+  border-radius: 16px;
+  padding: 16px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-shadow: 0 8px 22px rgba(13, 105, 49, 0.22);
+}
+
+.partner-action-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.partner-services-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.partner-action-tile {
+  border-radius: 16px;
+  padding: 16px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  cursor: pointer;
+  font-weight: 800;
+  font-size: 13.5px;
+  color: #111827;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.partner-action-tile:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.09);
+}
+
+.partner-subtabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.partner-subtab-pill {
+  padding: 8px 10px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #374151;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+}
+
+.partner-subtab-pill.active {
+  background: #147a35;
+  border-color: #147a35;
+  color: #ffffff;
+}
+
+.partner-bottom-5 {
+  position: sticky;
+  bottom: 0;
+  z-index: 25;
+  width: 100%;
+  background: #ffffff;
+  border-top: 1px solid #dce7df;
+  display: flex;
+  justify-content: center;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.partner-bottom-5-inner {
+  width: 100%;
+  max-width: 960px;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+}
+
+.partner-5tab-btn {
+  border: none;
+  background: transparent;
+  padding: 8px 4px 9px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #4b5563;
+  cursor: pointer;
+}
+
+.partner-5tab-btn.active {
+  color: #137333;
+  background: #eaf5ed;
+}
+
+.partner-5tab-btn.active-danger {
+  color: #dc2626;
+  background: #fef2f2;
+}
+
+.partner-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.5);
+  z-index: 80;
+  display: flex;
+}
+
+.partner-drawer {
+  width: 295px;
+  max-width: 85vw;
+  height: 100%;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 6px 0 28px rgba(0, 0, 0, 0.25);
+  overflow-y: auto;
+}
+
+.partner-drawer-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 18px;
+  border: none;
+  border-bottom: 1px solid #f1f5f9;
+  background: #ffffff;
+  color: #111827;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+}
+
+.partner-drawer-item:hover {
+  background: #f3f7f4;
+}
+
+@media (min-width: 768px) {
+  .partner-app-body {
+    padding: 20px 24px;
+  }
+  .partner-action-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .partner-services-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .partner-5tab-btn {
+    font-size: 12px;
+    padding: 10px 6px;
+  }
+}
