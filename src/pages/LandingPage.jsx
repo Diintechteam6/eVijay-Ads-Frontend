@@ -1,108 +1,13 @@
 import { useState } from 'react';
 import ThemeToggle from '../components/ThemeToggle';
-
-const AD_FORMATS = [
-  {
-    id: 'stepney',
-    badge: 'Most Popular • High Dwell Time',
-    title: 'E-Rickshaw Stepney Cover',
-    subtitle: 'Circular 12-inch weatherproof rear spare-wheel cover engineered for eye-level commuter visibility in dense market corridors.',
-    image: '/images/erickshaw-stepney-ad.jpg',
-    imageAlt: 'E-Rickshaw rear stepney wheel cover advertisement in deep mauve and coral',
-    rateRange: '₹150 – ₹220 / vehicle / day',
-    dailyReach: '4,500+ Daily Impressions',
-    coverage: 'Markets, Metro Feeders, Colleges & Residential Lanes',
-    specs: [
-      'Heavy UV-protected vinyl flex with zip-lock rim tensioning',
-      'Photo-verified physical installation with timestamped proof',
-      'Strict 1-active-ad-per-vehicle guarantee (zero brand clutter)'
-    ]
-  },
-  {
-    id: 'cab',
-    badge: 'Premium Corporate & Airport Reach',
-    title: 'Taxi & Cab Fleet Branding',
-    subtitle: 'Sleek side-door vinyl wraps and backlit roof-topper units cruising business districts, IT parks, malls, and airport expressways.',
-    image: '/images/cab-fleet-branding.jpg',
-    imageAlt: 'Modern city taxi cab with side-door branding and glowing roof display',
-    rateRange: '₹320 – ₹480 / cab / day',
-    dailyReach: '7,200+ Daily Impressions',
-    coverage: 'Business Parks, Airports, Tech Hubs & Highways',
-    specs: [
-      'Full door wrap + optional illuminated roof-top ad unit',
-      'Live Google Maps route playback & speed telemetry',
-      'City-wise multi-space pricing & GST-compliant invoicing'
-    ]
-  },
-  {
-    id: 'network',
-    badge: 'Synchronized Multi-Vehicle Blitz',
-    title: 'City-Wide Multi-Zone Fleet',
-    subtitle: 'Combine E-Rickshaws for hyperlocal neighborhood penetration with Taxi Cabs for arterial road dominance in one campaign.',
-    image: '/images/hero-transit-ads.jpg',
-    imageAlt: 'eVijay Ads synchronized E-Rickshaw and city cab outdoor advertising fleet',
-    rateRange: 'Custom City Packages',
-    dailyReach: '50,000 – 500,000+ Daily Reach',
-    coverage: 'Lucknow, Delhi NCR, Gurugram, Noida, Jaipur & 5+ Cities',
-    specs: [
-      'Live campaign analytics filtered by city & target zone',
-      'Downloadable CSV route reports & proof-of-play logs',
-      'Real-time status tracking with photo verification'
-    ]
-  },
-  {
-    id: 'partner',
-    badge: 'Zero Joining Fee • Daily Earnings',
-    title: 'Driver Partner Fleet Network',
-    subtitle: 'Vehicle owners and drivers earn guaranteed daily ad rent by carrying verified brand covers while driving their normal routes.',
-    image: '/images/partner-driver-happy.jpg',
-    imageAlt: 'Smiling eVijay Ads driver partner with electric rickshaw',
-    rateRange: '₹75 – ₹180 / day Driver Payout',
-    dailyReach: 'Direct UPI & Bank Payouts',
-    coverage: 'Works Seamlessly on Any Android Smartphone',
-    specs: [
-      'Transparent daily earnings tracking per active campaign',
-      'Direct Bank & UPI withdrawal support',
-      'Consent-gated GPS tracking with offline queue sync'
-    ]
-  }
-];
-
-const CITIES = [
-  { name: 'Lucknow', vehicles: '420+ Fleet', zones: 'Gomti Nagar, Hazratganj, Charbagh, Alambagh' },
-  { name: 'Delhi NCR', vehicles: '680+ Fleet', zones: 'Connaught Place, Saket, Rohini, Dwarka' },
-  { name: 'Gurugram', vehicles: '310+ Fleet', zones: 'Cyber Hub, MG Road, Sohna Road, Udyog Vihar' },
-  { name: 'Noida', vehicles: '290+ Fleet', zones: 'Sector 18, Sector 62, Expressway, Greater Noida' },
-  { name: 'Jaipur', vehicles: '240+ Fleet', zones: 'MI Road, Malviya Nagar, Vaishali Nagar, Raja Park' },
-  { name: 'Kanpur', vehicles: '210+ Fleet', zones: 'Civil Lines, Kakadeo, Swaroop Nagar, Kidwai Nagar' },
-  { name: 'Varanasi', vehicles: '185+ Fleet', zones: 'Lanka, Sigra, Godowlia, Cantt' },
-  { name: 'Agra', vehicles: '160+ Fleet', zones: 'MG Road, Sanjay Place, Tajganj, Sikandra' }
-];
-
-const FAQS = [
-  {
-    q: 'How do advertisers verify that their ads are actually running on the road?',
-    a: 'Every assigned vehicle undergoes photo-verified physical installation before going live, plus continuous GPS telemetry. Advertisers can view live vehicle pins, saved route paths, active days, and download CSV reports.'
-  },
-  {
-    q: 'What is the one-active-ad-per-vehicle lock?',
-    a: 'Our platform enforces a strict one-ad-per-vehicle policy ensuring a single vehicle carries only one active campaign at a time. Your brand never shares visual space with a competitor on the same slot.'
-  },
-  {
-    q: 'How do E-Rickshaw and Cab drivers receive their payments?',
-    a: 'Drivers earn daily rent for every active campaign day. Available earnings update automatically and can be withdrawn directly to a verified UPI ID or Bank Account.'
-  },
-  {
-    q: 'Can brands run campaigns across multiple cities and vehicle types together?',
-    a: 'Yes! eVijay Ads supports city-wise pricing for both E-Rickshaws (Stepney Cover, Side Panels, Roof Hood) and Taxi/Cabs (Side Doors, Rear Glass, Roof Topper) from one unified network.'
-  }
-];
+import { LANDING_CONTENT } from './landingContent';
 
 export default function LandingPage() {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [lang, setLang] = useState('en'); // 'en' | 'hi'
+  const [activeNav, setActiveNav] = useState('cities');
   const [activeFormatId, setActiveFormatId] = useState('stepney');
-  const [selectedCity, setSelectedCity] = useState(CITIES[0]);
-  const [howMode, setHowMode] = useState('advertiser'); // advertiser | partner
+  const [selectedCityIdx, setSelectedCityIdx] = useState(0);
+  const [howMode, setHowMode] = useState('advertiser'); // 'advertiser' | 'partner'
   const [openFaq, setOpenFaq] = useState(0);
   const [planSavedMsg, setPlanSavedMsg] = useState('');
 
@@ -111,7 +16,11 @@ export default function LandingPage() {
   const [calcCount, setCalcCount] = useState(25);
   const [calcDays, setCalcDays] = useState(30);
 
-  const activeFormat = AD_FORMATS.find((f) => f.id === activeFormatId) || AD_FORMATS[0];
+  const t = LANDING_CONTENT[lang];
+  const cities = t.citiesSection.items;
+  const selectedCity = cities[selectedCityIdx] || cities[0];
+  const formats = t.formatsSection.items;
+  const activeFormat = formats.find((f) => f.id === activeFormatId) || formats[0];
 
   // Calculator math
   const dailyImpressionsPerVehicle = calcVehicle === 'TAXI_CAB' ? 7200 : 4500;
@@ -120,9 +29,15 @@ export default function LandingPage() {
   const totalImpressions = calcCount * calcDays * dailyImpressionsPerVehicle;
   const totalKm = calcCount * calcDays * dailyKmPerVehicle;
   const estimatedBudget = calcCount * calcDays * dailyRatePerVehicle;
+  const impressionsLakhs = (totalImpressions / 100000).toFixed(1);
+
+  function toggleLanguage() {
+    setLang((prev) => (prev === 'en' ? 'hi' : 'en'));
+    setPlanSavedMsg('');
+  }
 
   function scrollToSection(id) {
-    setMobileMenuOpen(false);
+    setActiveNav(id);
     const el = document.getElementById(id);
     if (el) el.scrollIntoView({ behavior: 'smooth' });
   }
@@ -132,68 +47,48 @@ export default function LandingPage() {
       {/* Top Sticky Navbar */}
       <header className="lp-nav">
         <div className="lp-nav-inner">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 11, cursor: 'pointer' }} onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+          <div className="lp-brand-wrap" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
             <div className="sidebar-logo-mark">eV</div>
             <div>
-              <div style={{ fontWeight: 800, fontSize: 17, color: 'var(--text-strong)', lineHeight: 1.1 }}>eVijay Ads</div>
-              <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>Every Ride, A Moving Advertisement</div>
+              <div style={{ fontWeight: 800, fontSize: 16.5, color: 'var(--text-strong)', lineHeight: 1.1 }}>{t.brandName}</div>
+              <div className="lp-brand-sub">{t.brandTagline}</div>
             </div>
           </div>
 
           <nav className="lp-nav-links" aria-label="Main Navigation">
-            <span className="lp-nav-link" onClick={() => scrollToSection('cities')}>Cities</span>
-            <span className="lp-nav-link" onClick={() => scrollToSection('formats')}>Ad Formats</span>
-            <span className="lp-nav-link" onClick={() => scrollToSection('estimator')}>ROI Estimator</span>
-            <span className="lp-nav-link" onClick={() => scrollToSection('how-it-works')}>How It Works</span>
-            <span className="lp-nav-link" onClick={() => scrollToSection('stories')}>Stories</span>
-            <span className="lp-nav-link" onClick={() => scrollToSection('faq')}>FAQ</span>
+            <span className="lp-nav-link" onClick={() => scrollToSection('cities')}>{t.nav.cities}</span>
+            <span className="lp-nav-link" onClick={() => scrollToSection('formats')}>{t.nav.formats}</span>
+            <span className="lp-nav-link" onClick={() => scrollToSection('estimator')}>{t.nav.estimator}</span>
+            <span className="lp-nav-link" onClick={() => scrollToSection('how-it-works')}>{t.nav.howItWorks}</span>
+            <span className="lp-nav-link" onClick={() => scrollToSection('stories')}>{t.nav.stories}</span>
+            <span className="lp-nav-link" onClick={() => scrollToSection('faq')}>{t.nav.faq}</span>
           </nav>
 
           <div className="lp-nav-desktop-actions" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <ThemeToggle compact />
-            <button type="button" className="btn btn-primary" onClick={() => scrollToSection('estimator')}>
-              Plan Campaign →
-            </button>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }} className="lp-mobile-toggle-wrap">
             <button
               type="button"
-              className="lp-mobile-toggle"
-              aria-label="Toggle Menu"
-              onClick={() => setMobileMenuOpen((o) => !o)}
+              className="btn btn-sm lp-lang-btn"
+              onClick={toggleLanguage}
+              aria-label={t.langToggleAria}
             >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                {mobileMenuOpen ? (
-                  <>
-                    <line x1="18" y1="6" x2="6" y2="18" />
-                    <line x1="6" y1="6" x2="18" y2="18" />
-                  </>
-                ) : (
-                  <>
-                    <line x1="3" y1="6" x2="21" y2="6" />
-                    <line x1="3" y1="12" x2="21" y2="12" />
-                    <line x1="3" y1="18" x2="21" y2="18" />
-                  </>
-                )}
-              </svg>
+              {t.langToggleLabel}
+            </button>
+            <ThemeToggle compact />
+            <button type="button" className="btn btn-primary" onClick={() => scrollToSection('estimator')}>
+              {t.nav.planBtn}
             </button>
           </div>
-        </div>
 
-        {/* Mobile Drawer */}
-        <div className={`lp-mobile-drawer ${mobileMenuOpen ? 'open' : ''}`}>
-          <span className="lp-nav-link" onClick={() => scrollToSection('cities')}>Active Cities</span>
-          <span className="lp-nav-link" onClick={() => scrollToSection('formats')}>Ad Formats & Pictures</span>
-          <span className="lp-nav-link" onClick={() => scrollToSection('estimator')}>Campaign ROI Estimator</span>
-          <span className="lp-nav-link" onClick={() => scrollToSection('how-it-works')}>How It Works</span>
-          <span className="lp-nav-link" onClick={() => scrollToSection('stories')}>Impact Stories</span>
-          <span className="lp-nav-link" onClick={() => scrollToSection('faq')}>FAQ</span>
-          <div style={{ display: 'flex', gap: 8, paddingTop: 8, borderTop: '1px solid var(--border)' }}>
-            <ThemeToggle />
-            <button type="button" className="btn btn-primary" style={{ flex: 1 }} onClick={() => scrollToSection('estimator')}>
-              Plan Campaign →
+          <div className="lp-mobile-controls">
+            <button
+              type="button"
+              className="btn btn-sm lp-lang-btn"
+              onClick={toggleLanguage}
+              aria-label={t.langToggleAria}
+            >
+              {t.langToggleLabel}
             </button>
+            <ThemeToggle compact />
           </div>
         </div>
       </header>
@@ -204,44 +99,32 @@ export default function LandingPage() {
           <div className="lp-hero-grid">
             <div>
               <div className="lp-pill">
-                <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--success)', display: 'inline-block' }} />
-                GPS-Verified Transit Media • 10+ Indian Cities
+                <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--success)', display: 'inline-block', flexShrink: 0 }} />
+                <span>{t.hero.pill}</span>
               </div>
               <h1 className="lp-hero-title">
-                Every Ride, A <span className="lp-hero-highlight">Moving Advertisement.</span>
+                {t.hero.titleStart} <span className="lp-hero-highlight">{t.hero.titleHighlight}</span>
               </h1>
-              <p style={{ fontSize: 16.5, color: 'var(--text-muted)', margin: '0 0 26px', maxWidth: 560, lineHeight: 1.65 }}>
-                Launch hyperlocal <strong style={{ color: 'var(--text-strong)' }}>E-Rickshaw Stepney Cover</strong> and{' '}
-                <strong style={{ color: 'var(--text-strong)' }}>Taxi/Cab Fleet</strong> campaigns backed by live Google Maps GPS tracking,
-                photo-verified installation proof, and automated driver UPI payouts.
+              <p className="lp-hero-subtitle">
+                {t.hero.subtitle}
               </p>
 
-              <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 28 }}>
+              <div className="lp-hero-actions">
                 <button type="button" className="btn btn-primary btn-lg" onClick={() => scrollToSection('formats')}>
-                  Explore Ad Formats →
+                  {t.hero.ctaPrimary}
                 </button>
                 <button type="button" className="btn btn-mauve btn-lg" onClick={() => scrollToSection('estimator')}>
-                  Estimate Reach & Budget
+                  {t.hero.ctaSecondary}
                 </button>
               </div>
 
-              <div className="grid-4" style={{ gap: 10 }}>
-                <div className="card" style={{ padding: '12px 14px', boxShadow: 'none' }}>
-                  <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--primary-mauve)' }}>2,400+</div>
-                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>Verified Vehicles</div>
-                </div>
-                <div className="card" style={{ padding: '12px 14px', boxShadow: 'none' }}>
-                  <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--accent-coral)' }}>10+</div>
-                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>Active Metro Cities</div>
-                </div>
-                <div className="card" style={{ padding: '12px 14px', boxShadow: 'none' }}>
-                  <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--success)' }}>99.2%</div>
-                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>GPS Uptime Sync</div>
-                </div>
-                <div className="card" style={{ padding: '12px 14px', boxShadow: 'none' }}>
-                  <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--info-purple)' }}>1:1</div>
-                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>Exclusive Ad Lock</div>
-                </div>
+              <div className="lp-hero-stats">
+                {t.hero.stats.map((st) => (
+                  <div key={st.label} className="card lp-stat-mini">
+                    <div style={{ fontSize: 19, fontWeight: 800, color: st.color }}>{st.value}</div>
+                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>{st.label}</div>
+                  </div>
+                ))}
               </div>
             </div>
 
@@ -251,20 +134,22 @@ export default function LandingPage() {
                 alt="eVijay Ads branded E-Rickshaw and Taxi Cab fleet cruising a modern Indian boulevard"
                 className="lp-hero-img"
               />
-              <div className="lp-float-card" style={{ top: -18, right: 18 }}>
-                <span style={{ width: 11, height: 11, borderRadius: '50%', background: 'var(--success)', boxShadow: '0 0 0 4px var(--success-bg)' }} />
-                <div>
-                  <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text-strong)' }}>LIVE GPS • Real-Time Sync</div>
-                  <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Gomti Nagar, Lucknow · 28 km/h</div>
+              <div className="lp-hero-floats">
+                <div className="lp-float-card lp-float-top">
+                  <span style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--success)', boxShadow: '0 0 0 4px var(--success-bg)', flexShrink: 0 }} />
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--text-strong)' }}>{t.hero.float1Title}</div>
+                    <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>{t.hero.float1Sub}</div>
+                  </div>
                 </div>
-              </div>
-              <div className="lp-float-card" style={{ bottom: -18, left: 18 }}>
-                <div style={{ width: 34, height: 34, borderRadius: 10, background: 'var(--light-pink)', color: 'var(--accent-coral)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800 }}>
-                  ✓
-                </div>
-                <div>
-                  <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text-strong)' }}>Photo-Verified Installation</div>
-                  <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Stepney Cover & Cab Wraps</div>
+                <div className="lp-float-card lp-float-bottom">
+                  <div style={{ width: 28, height: 28, borderRadius: 6, background: 'var(--light-pink)', color: 'var(--accent-coral)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, flexShrink: 0 }}>
+                    ✓
+                  </div>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--text-strong)' }}>{t.hero.float2Title}</div>
+                    <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>{t.hero.float2Sub}</div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -273,31 +158,31 @@ export default function LandingPage() {
       </section>
 
       {/* Interactive City Coverage Strip */}
-      <section id="cities" style={{ padding: '28px 0', background: 'var(--surface)', borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)' }}>
+      <section id="cities" className="lp-city-strip">
         <div className="lp-container">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 14, marginBottom: 14 }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-strong)' }}>
-              Explore Live Transit Coverage by City:
+          <div className="lp-city-layout">
+            <div className="lp-city-label" style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-strong)' }}>
+              {t.citiesSection.label}
             </div>
-            <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-              <strong style={{ color: 'var(--accent-coral)' }}>{selectedCity.name}</strong> · {selectedCity.vehicles} · Active Zones:{' '}
+            <div className="lp-city-detail">
+              <strong style={{ color: 'var(--accent-coral)' }}>{selectedCity.name}</strong> · {selectedCity.vehicles} · {t.citiesSection.activeZonesLabel}{' '}
               <strong style={{ color: 'var(--text-strong)' }}>{selectedCity.zones}</strong>
             </div>
-          </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            {CITIES.map((city) => {
-              const active = selectedCity.name === city.name;
-              return (
-                <button
-                  key={city.name}
-                  type="button"
-                  className={`lp-tab-pill ${active ? 'active' : ''}`}
-                  onClick={() => { setSelectedCity(city); setPlanSavedMsg(''); }}
-                >
-                  {city.name}
-                </button>
-              );
-            })}
+            <div className="lp-city-grid">
+              {cities.map((city, idx) => {
+                const active = selectedCityIdx === idx;
+                return (
+                  <button
+                    key={city.name}
+                    type="button"
+                    className={`lp-tab-pill lp-city-btn ${active ? 'active' : ''}`}
+                    onClick={() => { setSelectedCityIdx(idx); setPlanSavedMsg(''); }}
+                  >
+                    {city.name}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       </section>
@@ -306,63 +191,72 @@ export default function LandingPage() {
       <section id="formats" className="lp-section">
         <div className="lp-container">
           <div className="lp-section-head">
-            <span className="lp-section-kicker">Transit Ad Formats</span>
-            <h2 className="lp-section-title">High-Visibility Formats Built for Indian Streets</h2>
-            <p className="lp-section-sub">
-              Select any format below to preview real fleet photography, daily impression benchmarks, and installation safeguards.
-            </p>
+            <span className="lp-section-kicker">{t.formatsSection.kicker}</span>
+            <h2 className="lp-section-title">{t.formatsSection.title}</h2>
+            <p className="lp-section-sub">{t.formatsSection.subtitle}</p>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 28 }}>
-            {AD_FORMATS.map((fmt) => (
+          <div className="lp-format-tabs">
+            {formats.map((fmt) => (
               <button
                 key={fmt.id}
                 type="button"
-                className={`lp-tab-pill ${activeFormatId === fmt.id ? 'active' : ''}`}
+                className={`lp-tab-pill lp-format-tab-btn ${activeFormatId === fmt.id ? 'active' : ''}`}
                 onClick={() => setActiveFormatId(fmt.id)}
               >
-                {fmt.title}
+                <span className="lp-tab-desktop-text">{fmt.title}</span>
+                <span className="lp-tab-mobile-text">{fmt.shortTitle}</span>
               </button>
             ))}
           </div>
 
           <div className="lp-format-card">
-            <div>
+            <div className="lp-format-media-wrap">
               <img src={activeFormat.image} alt={activeFormat.imageAlt} className="lp-format-img" />
+              <div className="lp-format-mobile-aside">
+                <span className="badge badge-blue" style={{ marginBottom: 6, whiteSpace: 'normal', textAlign: 'left' }}>{activeFormat.badge}</span>
+                <h3 style={{ margin: '0 0 6px', fontSize: 17, fontWeight: 800, color: 'var(--text-strong)', lineHeight: 1.25 }}>
+                  {activeFormat.title}
+                </h3>
+                <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--accent-coral)' }}>
+                  {activeFormat.rateRange}
+                </div>
+              </div>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div className="lp-format-desktop-head">
                 <span className="badge badge-blue" style={{ marginBottom: 10 }}>{activeFormat.badge}</span>
                 <h3 style={{ margin: '0 0 8px', fontSize: 26, fontWeight: 800, color: 'var(--text-strong)' }}>
                   {activeFormat.title}
                 </h3>
-                <p style={{ margin: 0, fontSize: 14.5, color: 'var(--text-muted)', lineHeight: 1.6 }}>
-                  {activeFormat.subtitle}
-                </p>
               </div>
+              <p style={{ margin: 0, fontSize: 14, color: 'var(--text-muted)', lineHeight: 1.58 }}>
+                {activeFormat.subtitle}
+              </p>
 
               <div className="mini-stat-grid">
                 <div className="mini-stat-tile">
-                  <div className="stat-label">Benchmark Pricing</div>
-                  <div style={{ fontSize: 14.5, fontWeight: 800, color: 'var(--primary-mauve)', marginTop: 4 }}>{activeFormat.rateRange}</div>
+                  <div className="stat-label">{t.formatsSection.rateLabel}</div>
+                  <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--primary-mauve)', marginTop: 4 }}>{activeFormat.rateRange}</div>
                 </div>
                 <div className="mini-stat-tile">
-                  <div className="stat-label">Estimated Visibility</div>
-                  <div style={{ fontSize: 14.5, fontWeight: 800, color: 'var(--accent-coral)', marginTop: 4 }}>{activeFormat.dailyReach}</div>
+                  <div className="stat-label">{t.formatsSection.reachLabel}</div>
+                  <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--accent-coral)', marginTop: 4 }}>{activeFormat.dailyReach}</div>
                 </div>
               </div>
 
               <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
-                <strong style={{ color: 'var(--text-strong)' }}>Key Corridors:</strong> {activeFormat.coverage}
+                <strong style={{ color: 'var(--text-strong)' }}>{t.formatsSection.corridorsLabel}</strong> {activeFormat.coverage}
               </div>
 
-              <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, color: 'var(--text)', lineHeight: 1.8 }}>
+              <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: 'var(--text)', lineHeight: 1.72 }}>
                 {activeFormat.specs.map((spec) => (
                   <li key={spec}>{spec}</li>
                 ))}
               </ul>
 
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', paddingTop: 6 }}>
+              <div className="lp-format-actions">
                 <button
                   type="button"
                   className="btn btn-primary"
@@ -372,10 +266,10 @@ export default function LandingPage() {
                     scrollToSection('estimator');
                   }}
                 >
-                  Estimate Budget for This Format →
+                  {t.formatsSection.ctaEstimate}
                 </button>
                 <button type="button" className="btn" onClick={() => scrollToSection('how-it-works')}>
-                  See Workflow
+                  {t.formatsSection.ctaWorkflow}
                 </button>
               </div>
             </div>
@@ -388,17 +282,17 @@ export default function LandingPage() {
         <div className="lp-container">
           <div className="lp-calc-box">
             <div>
-              <span className="badge" style={{ background: 'rgba(245, 162, 143, 0.2)', color: '#F5A28F', border: '1px solid rgba(245, 162, 143, 0.4)', marginBottom: 12 }}>
-                Interactive Campaign Planner
+              <span className="badge" style={{ background: 'rgba(245, 162, 143, 0.2)', color: '#F5A28F', border: '1px solid rgba(245, 162, 143, 0.4)', marginBottom: 10 }}>
+                {t.estimator.kicker}
               </span>
-              <h2 style={{ margin: '0 0 10px', fontSize: 'clamp(24px, 3vw, 34px)', fontWeight: 800, color: '#FFFFFF' }}>
-                Calculate Your Fleet Reach & Investment
+              <h2 style={{ margin: '0 0 8px', fontSize: 'clamp(22px, 3vw, 34px)', fontWeight: 800, color: '#FFFFFF' }}>
+                {t.estimator.title}
               </h2>
-              <p style={{ margin: '0 0 24px', fontSize: 14, color: '#E0D3DD', lineHeight: 1.6 }}>
-                Slide vehicle count and campaign duration to preview real-time impressions, distance covered across {selectedCity.name}, and estimated budget.
+              <p style={{ margin: '0 0 18px', fontSize: 13.5, color: '#E0D3DD', lineHeight: 1.55 }}>
+                {t.estimator.subtitlePrefix} {selectedCity.name} {t.estimator.subtitleSuffix}
               </p>
 
-              <div style={{ display: 'flex', gap: 10, marginBottom: 20, flexWrap: 'wrap' }}>
+              <div className="lp-calc-toggles">
                 <button
                   type="button"
                   className="btn"
@@ -409,7 +303,7 @@ export default function LandingPage() {
                   }}
                   onClick={() => { setCalcVehicle('E_RICKSHAW'); setPlanSavedMsg(''); }}
                 >
-                  E-Rickshaw Stepney (₹180/day)
+                  {t.estimator.eRickshawBtn}
                 </button>
                 <button
                   type="button"
@@ -421,14 +315,14 @@ export default function LandingPage() {
                   }}
                   onClick={() => { setCalcVehicle('TAXI_CAB'); setPlanSavedMsg(''); }}
                 >
-                  Taxi / Cab Wrap (₹350/day)
+                  {t.estimator.cabBtn}
                 </button>
               </div>
 
-              <div style={{ marginBottom: 18 }}>
+              <div style={{ marginBottom: 16 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 6 }}>
-                  <span style={{ color: '#E0D3DD' }}>Fleet Size in {selectedCity.name}</span>
-                  <strong style={{ color: '#F5A28F' }}>{calcCount} Vehicles</strong>
+                  <span style={{ color: '#E0D3DD' }}>{t.estimator.fleetSizeLabel} {selectedCity.name}</span>
+                  <strong style={{ color: '#F5A28F' }}>{calcCount} {t.estimator.vehiclesUnit}</strong>
                 </div>
                 <input
                   type="range"
@@ -443,8 +337,8 @@ export default function LandingPage() {
 
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 6 }}>
-                  <span style={{ color: '#E0D3DD' }}>Campaign Duration</span>
-                  <strong style={{ color: '#F5A28F' }}>{calcDays} Days</strong>
+                  <span style={{ color: '#E0D3DD' }}>{t.estimator.durationLabel}</span>
+                  <strong style={{ color: '#F5A28F' }}>{calcDays} {t.estimator.daysUnit}</strong>
                 </div>
                 <input
                   type="range"
@@ -459,31 +353,31 @@ export default function LandingPage() {
             </div>
 
             <div className="lp-calc-result">
-              <div style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#F5A28F', fontWeight: 700, marginBottom: 12 }}>
-                Live Campaign Projection
+              <div style={{ fontSize: 11.5, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#F5A28F', fontWeight: 700, marginBottom: 10 }}>
+                {t.estimator.projectionHeader}
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 14, marginBottom: 20 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12, marginBottom: 16 }}>
                 <div>
-                  <div style={{ fontSize: 11.5, color: '#E0D3DD' }}>Estimated Impressions</div>
-                  <div style={{ fontSize: 24, fontWeight: 800, color: '#FFFFFF' }}>
-                    {(totalImpressions / 100000).toFixed(1)}L+
+                  <div style={{ fontSize: 11, color: '#E0D3DD' }}>{t.estimator.impressionsLabel}</div>
+                  <div style={{ fontSize: 22, fontWeight: 800, color: '#FFFFFF' }}>
+                    {impressionsLakhs}{t.estimator.impressionsSuffix}
                   </div>
                 </div>
                 <div>
-                  <div style={{ fontSize: 11.5, color: '#E0D3DD' }}>Road Distance Covered</div>
-                  <div style={{ fontSize: 24, fontWeight: 800, color: '#FFFFFF' }}>
-                    {totalKm.toLocaleString('en-IN')} km
+                  <div style={{ fontSize: 11, color: '#E0D3DD' }}>{t.estimator.distanceLabel}</div>
+                  <div style={{ fontSize: 22, fontWeight: 800, color: '#FFFFFF' }}>
+                    {totalKm.toLocaleString('en-IN')} {t.estimator.kmUnit}
                   </div>
                 </div>
                 <div>
-                  <div style={{ fontSize: 11.5, color: '#E0D3DD' }}>Estimated Campaign Cost</div>
-                  <div style={{ fontSize: 24, fontWeight: 800, color: '#F5A28F' }}>
+                  <div style={{ fontSize: 11, color: '#E0D3DD' }}>{t.estimator.costLabel}</div>
+                  <div style={{ fontSize: 22, fontWeight: 800, color: '#F5A28F' }}>
                     ₹{estimatedBudget.toLocaleString('en-IN')}
                   </div>
                 </div>
                 <div>
-                  <div style={{ fontSize: 11.5, color: '#E0D3DD' }}>Cost Per 1,000 Views</div>
-                  <div style={{ fontSize: 24, fontWeight: 800, color: '#2E8B57', background: '#E6F4EC', padding: '2px 10px', borderRadius: 8, display: 'inline-block', marginTop: 2 }}>
+                  <div style={{ fontSize: 11, color: '#E0D3DD' }}>{t.estimator.cpmLabel}</div>
+                  <div style={{ fontSize: 20, fontWeight: 800, color: '#2E8B57', background: '#E6F4EC', padding: '2px 10px', borderRadius: 6, display: 'inline-block', marginTop: 2 }}>
                     ₹{((estimatedBudget / totalImpressions) * 1000).toFixed(0)}
                   </div>
                 </div>
@@ -494,14 +388,21 @@ export default function LandingPage() {
                 style={{ width: '100%', padding: 12, fontSize: 14 }}
                 onClick={() =>
                   setPlanSavedMsg(
-                    `Plan Summary: ${calcCount} ${calcVehicle === 'TAXI_CAB' ? 'Taxi/Cab' : 'E-Rickshaw'} units in ${selectedCity.name} for ${calcDays} days (~₹${estimatedBudget.toLocaleString('en-IN')}, ${(totalImpressions / 100000).toFixed(1)}L+ impressions).`
+                    t.estimator.summaryText(
+                      calcCount,
+                      t.estimator.vehicleNames[calcVehicle],
+                      selectedCity.name,
+                      calcDays,
+                      estimatedBudget.toLocaleString('en-IN'),
+                      impressionsLakhs
+                    )
                   )
                 }
               >
-                Generate Campaign Summary
+                {t.estimator.generateBtn}
               </button>
               {planSavedMsg && (
-                <div style={{ marginTop: 12, padding: '10px 12px', borderRadius: 10, background: 'rgba(46, 139, 87, 0.22)', border: '1px solid rgba(46, 139, 87, 0.45)', color: '#E6F4EC', fontSize: 12.5, lineHeight: 1.5 }}>
+                <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 8, background: 'rgba(46, 139, 87, 0.22)', border: '1px solid rgba(46, 139, 87, 0.45)', color: '#E6F4EC', fontSize: 12.5, lineHeight: 1.5 }}>
                   {planSavedMsg}
                 </div>
               )}
@@ -514,19 +415,17 @@ export default function LandingPage() {
       <section id="how-it-works" className="lp-section">
         <div className="lp-container">
           <div className="lp-section-head">
-            <span className="lp-section-kicker">End-to-End Workflow</span>
-            <h2 className="lp-section-title">Built for Brands, Drivers & Operations Teams</h2>
-            <p className="lp-section-sub">
-              Toggle between the Brand Advertiser journey and the Driver Partner journey to see how eVijay Ads automates every step.
-            </p>
-            <div style={{ display: 'inline-flex', gap: 8, marginTop: 18, padding: 6, background: 'var(--light-mauve)', borderRadius: 999, border: '1px solid var(--border)' }}>
+            <span className="lp-section-kicker">{t.howSection.kicker}</span>
+            <h2 className="lp-section-title">{t.howSection.title}</h2>
+            <p className="lp-section-sub">{t.howSection.subtitle}</p>
+            <div className="lp-how-toggle">
               <button
                 type="button"
                 className={`lp-tab-pill ${howMode === 'advertiser' ? 'active' : ''}`}
                 style={{ border: 'none' }}
                 onClick={() => setHowMode('advertiser')}
               >
-                For Brands & Advertisers
+                {t.howSection.advertiserTab}
               </button>
               <button
                 type="button"
@@ -534,42 +433,26 @@ export default function LandingPage() {
                 style={{ border: 'none' }}
                 onClick={() => setHowMode('partner')}
               >
-                For Driver Partners
+                {t.howSection.partnerTab}
               </button>
             </div>
           </div>
 
-          {howMode === 'advertiser' ? (
-            <div className="grid-4">
-              {[
-                { step: '01', title: 'Select City & Format', desc: 'Pick target neighborhoods, vehicle types (E-Rickshaw or Taxi/Cab), and ad spaces with transparent city-wise pricing.' },
-                { step: '02', title: 'Print & Photo-Verify', desc: 'Creatives are printed on weatherproof UV vinyl, fitted onto verified vehicles, and logged with timestamped photos.' },
-                { step: '03', title: 'Track Live Google Maps', desc: 'Watch your fleet move in real time with GPS updates, route history polylines, and active day counters.' },
-                { step: '04', title: 'Download Proof & GST Bills', desc: 'Export vehicle-wise CSV telemetry logs and GST-compliant tax invoices for complete campaign transparency.' }
-              ].map((item) => (
-                <div key={item.step} className="card" style={{ borderTop: '4px solid var(--accent-coral)' }}>
-                  <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent-coral)', marginBottom: 8 }}>STEP {item.step}</div>
-                  <h3 style={{ margin: '0 0 8px', fontSize: 17, color: 'var(--text-strong)' }}>{item.title}</h3>
-                  <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text-muted)', lineHeight: 1.6 }}>{item.desc}</p>
+          <div className="grid-4">
+            {(howMode === 'advertiser' ? t.howSection.advertiserSteps : t.howSection.partnerSteps).map((item) => (
+              <div
+                key={item.step}
+                className="card"
+                style={{ borderTop: `4px solid ${howMode === 'advertiser' ? 'var(--accent-coral)' : 'var(--primary-mauve)'}` }}
+              >
+                <div style={{ fontSize: 12, fontWeight: 800, color: howMode === 'advertiser' ? 'var(--accent-coral)' : 'var(--primary-mauve)', marginBottom: 6 }}>
+                  {t.howSection.stepPrefix} {item.step}
                 </div>
-              ))}
-            </div>
-          ) : (
-            <div className="grid-4">
-              {[
-                { step: '01', title: 'Quick Vehicle Signup', desc: 'Register with mobile number, vehicle RC number, city zone, vehicle photo, and encrypted UPI/Bank details.' },
-                { step: '02', title: 'Instant Ad Request', desc: 'Once approved by Operations, request an ad slot immediately with one tap whenever your vehicle is free.' },
-                { step: '03', title: 'Drive Your Normal Route', desc: 'Keep mobile GPS consent active while driving. Completed campaign days are tracked and credited automatically.' },
-                { step: '04', title: 'Instant UPI Withdrawals', desc: 'Track available vs future earnings transparently and withdraw payouts directly to your UPI or Bank.' }
-              ].map((item) => (
-                <div key={item.step} className="card" style={{ borderTop: '4px solid var(--primary-mauve)' }}>
-                  <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--primary-mauve)', marginBottom: 8 }}>STEP {item.step}</div>
-                  <h3 style={{ margin: '0 0 8px', fontSize: 17, color: 'var(--text-strong)' }}>{item.title}</h3>
-                  <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text-muted)', lineHeight: 1.6 }}>{item.desc}</p>
-                </div>
-              ))}
-            </div>
-          )}
+                <h3 style={{ margin: '0 0 6px', fontSize: 16.5, color: 'var(--text-strong)' }}>{item.title}</h3>
+                <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text-muted)', lineHeight: 1.58 }}>{item.desc}</p>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -577,72 +460,28 @@ export default function LandingPage() {
       <section id="stories" className="lp-section lp-section-alt">
         <div className="lp-container">
           <div className="lp-section-head">
-            <span className="lp-section-kicker">Community & Impact</span>
-            <h2 className="lp-section-title">Trusted by Growing Brands & Fleet Owners</h2>
-            <p className="lp-section-sub">
-              Real campaigns running across Indian metros with verified routes, clean creatives, and reliable driver payouts.
-            </p>
+            <span className="lp-section-kicker">{t.storiesSection.kicker}</span>
+            <h2 className="lp-section-title">{t.storiesSection.title}</h2>
+            <p className="lp-section-sub">{t.storiesSection.subtitle}</p>
           </div>
-          <div className="grid-2" style={{ gap: 22 }}>
-            <div className="card" style={{ display: 'flex', gap: 18, alignItems: 'center', flexWrap: 'wrap' }}>
-              <img
-                src="/images/partner-driver-happy.jpg"
-                alt="Driver partner earning steady monthly income with eVijay Ads"
-                style={{ width: 124, height: 124, borderRadius: 16, objectFit: 'cover', flexShrink: 0, border: '2px solid var(--secondary-peach)' }}
-              />
-              <div style={{ flex: 1, minWidth: 220 }}>
-                <span className="badge badge-green" style={{ marginBottom: 8 }}>Driver Story • Lucknow</span>
-                <p style={{ margin: '0 0 10px', fontSize: 14, color: 'var(--text)', lineHeight: 1.6 }}>
-                  "I earn ₹2,400+ extra every month just by keeping a clean Stepney cover on my e-rickshaw across Gomti Nagar. Payouts hit my UPI reliably."
-                </p>
-                <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--primary-mauve)' }}>Ramesh Kumar · E-Rickshaw Partner</div>
+          <div className="grid-2" style={{ gap: 16 }}>
+            {t.storiesSection.items.map((st) => (
+              <div key={st.author} className="card lp-story-card">
+                <img
+                  src={st.image}
+                  alt={st.alt}
+                  className="lp-story-img"
+                  style={{ borderColor: st.borderColor }}
+                />
+                <div style={{ minWidth: 0 }}>
+                  <span className={`badge ${st.badgeClass}`} style={{ marginBottom: 6 }}>{st.badge}</span>
+                  <p style={{ margin: '0 0 8px', fontSize: 13.5, color: 'var(--text)', lineHeight: 1.55 }}>
+                    {st.quote}
+                  </p>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--primary-mauve)' }}>{st.author}</div>
+                </div>
               </div>
-            </div>
-
-            <div className="card" style={{ display: 'flex', gap: 18, alignItems: 'center', flexWrap: 'wrap' }}>
-              <img
-                src="/images/erickshaw-stepney-ad.jpg"
-                alt="MetroFresh Dairy brand visibility on e-rickshaw stepney cover"
-                style={{ width: 124, height: 124, borderRadius: 16, objectFit: 'cover', flexShrink: 0, border: '2px solid var(--accent-coral)' }}
-              />
-              <div style={{ flex: 1, minWidth: 220 }}>
-                <span className="badge badge-blue" style={{ marginBottom: 8 }}>Brand Case Study • FMCG</span>
-                <p style={{ margin: '0 0 10px', fontSize: 14, color: 'var(--text)', lineHeight: 1.6 }}>
-                  "With 20 GPS-tracked e-rickshaws, we could literally see our morning milk launch routes across Hazratganj and Indira Nagar in real time."
-                </p>
-                <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--primary-mauve)' }}>MetroFresh Dairy · Brand Campaign</div>
-              </div>
-            </div>
-
-            <div className="card" style={{ display: 'flex', gap: 18, alignItems: 'center', flexWrap: 'wrap' }}>
-              <img
-                src="/images/cab-fleet-branding.jpg"
-                alt="Cab fleet side-door wrap and rooftop branding"
-                style={{ width: 124, height: 124, borderRadius: 16, objectFit: 'cover', flexShrink: 0, border: '2px solid var(--info-purple)' }}
-              />
-              <div style={{ flex: 1, minWidth: 220 }}>
-                <span className="badge badge-purple" style={{ marginBottom: 8 }}>Tech Hub Blitz • Gurugram</span>
-                <p style={{ margin: '0 0 10px', fontSize: 14, color: 'var(--text)', lineHeight: 1.6 }}>
-                  "Side-door wraps and glowing cab roof units gave our hyperlocal grocery app high-frequency recall along Cyber Hub and MG Road."
-                </p>
-                <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--primary-mauve)' }}>DesiKart Hyperlocal · Transit Blitz</div>
-              </div>
-            </div>
-
-            <div className="card" style={{ display: 'flex', gap: 18, alignItems: 'center', flexWrap: 'wrap' }}>
-              <img
-                src="/images/hero-transit-ads.jpg"
-                alt="Synchronized eVijay Ads multi-vehicle urban transit network"
-                style={{ width: 124, height: 124, borderRadius: 16, objectFit: 'cover', flexShrink: 0, border: '2px solid var(--primary-mauve)' }}
-              />
-              <div style={{ flex: 1, minWidth: 220 }}>
-                <span className="badge badge-amber" style={{ marginBottom: 8 }}>Multi-City Fleet • 10+ Cities</span>
-                <p style={{ margin: '0 0 10px', fontSize: 14, color: 'var(--text)', lineHeight: 1.6 }}>
-                  "Combining E-Rickshaw neighborhood reach with Taxi/Cab arterial presence delivered 3.2x stronger brand recall vs static hoardings."
-                </p>
-                <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--primary-mauve)' }}>eVijay Ads Fleet Operations</div>
-              </div>
-            </div>
+            ))}
           </div>
         </div>
       </section>
@@ -651,12 +490,12 @@ export default function LandingPage() {
       <section id="faq" className="lp-section">
         <div className="lp-container" style={{ maxWidth: 860 }}>
           <div className="lp-section-head">
-            <span className="lp-section-kicker">Questions Answered</span>
-            <h2 className="lp-section-title">Frequently Asked Questions</h2>
+            <span className="lp-section-kicker">{t.faqSection.kicker}</span>
+            <h2 className="lp-section-title">{t.faqSection.title}</h2>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {FAQS.map((item, idx) => {
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {t.faqSection.items.map((item, idx) => {
               const isOpen = openFaq === idx;
               return (
                 <div key={item.q} className={`lp-faq-item ${isOpen ? 'open' : ''}`}>
@@ -666,10 +505,10 @@ export default function LandingPage() {
                     onClick={() => setOpenFaq(isOpen ? -1 : idx)}
                   >
                     <span>{item.q}</span>
-                    <span style={{ color: 'var(--accent-coral)', fontSize: 20, lineHeight: 1 }}>{isOpen ? '−' : '+'}</span>
+                    <span style={{ color: 'var(--accent-coral)', fontSize: 20, lineHeight: 1, flexShrink: 0 }}>{isOpen ? '−' : '+'}</span>
                   </button>
                   {isOpen && (
-                    <div style={{ padding: '0 20px 18px', fontSize: 14, color: 'var(--text-muted)', lineHeight: 1.65 }}>
+                    <div style={{ padding: '0 18px 16px', fontSize: 13.5, color: 'var(--text-muted)', lineHeight: 1.62 }}>
                       {item.a}
                     </div>
                   )}
@@ -683,52 +522,127 @@ export default function LandingPage() {
       {/* Footer */}
       <footer className="lp-footer">
         <div className="lp-container">
-          <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 28, paddingBottom: 32, borderBottom: '1px solid rgba(224, 211, 221, 0.2)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 24, paddingBottom: 24, borderBottom: '1px solid rgba(224, 211, 221, 0.2)' }}>
             <div style={{ maxWidth: 380 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
                 <div className="sidebar-logo-mark">eV</div>
                 <div>
-                  <div style={{ fontWeight: 800, fontSize: 18, color: '#FFFFFF' }}>eVijay Ads</div>
-                  <div style={{ fontSize: 11.5, color: '#F5A28F' }}>Every Ride, A Moving Advertisement.</div>
+                  <div style={{ fontWeight: 800, fontSize: 18, color: '#FFFFFF' }}>{t.brandName}</div>
+                  <div style={{ fontSize: 11.5, color: '#F5A28F' }}>{t.brandTagline}</div>
                 </div>
               </div>
-              <p style={{ margin: 0, fontSize: 13.5, color: '#E0D3DD', lineHeight: 1.65 }}>
-                GPS-verified outdoor transit advertising connecting brands with E-Rickshaw & Cab fleets across India.
+              <p style={{ margin: 0, fontSize: 13.5, color: '#E0D3DD', lineHeight: 1.6 }}>
+                {t.footer.desc}
               </p>
             </div>
 
-            <div style={{ display: 'flex', gap: 44, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: 36, flexWrap: 'wrap' }}>
               <div>
-                <div style={{ fontSize: 12, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#F5A28F', marginBottom: 12 }}>
-                  Explore
+                <div style={{ fontSize: 12, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#F5A28F', marginBottom: 10 }}>
+                  {t.footer.exploreTitle}
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13.5 }}>
-                  <span style={{ cursor: 'pointer', color: '#E0D3DD' }} onClick={() => scrollToSection('cities')}>Active Cities</span>
-                  <span style={{ cursor: 'pointer', color: '#E0D3DD' }} onClick={() => scrollToSection('formats')}>Ad Formats</span>
-                  <span style={{ cursor: 'pointer', color: '#E0D3DD' }} onClick={() => scrollToSection('estimator')}>ROI Estimator</span>
-                  <span style={{ cursor: 'pointer', color: '#E0D3DD' }} onClick={() => scrollToSection('how-it-works')}>How It Works</span>
-                  <span style={{ cursor: 'pointer', color: '#E0D3DD' }} onClick={() => scrollToSection('faq')}>FAQ</span>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 7, fontSize: 13.5 }}>
+                  <span style={{ cursor: 'pointer', color: '#E0D3DD' }} onClick={() => scrollToSection('cities')}>{t.nav.cities}</span>
+                  <span style={{ cursor: 'pointer', color: '#E0D3DD' }} onClick={() => scrollToSection('formats')}>{t.nav.formats}</span>
+                  <span style={{ cursor: 'pointer', color: '#E0D3DD' }} onClick={() => scrollToSection('estimator')}>{t.nav.estimator}</span>
+                  <span style={{ cursor: 'pointer', color: '#E0D3DD' }} onClick={() => scrollToSection('how-it-works')}>{t.nav.howItWorks}</span>
+                  <span style={{ cursor: 'pointer', color: '#E0D3DD' }} onClick={() => scrollToSection('faq')}>{t.nav.faq}</span>
                 </div>
               </div>
               <div>
-                <div style={{ fontSize: 12, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#F5A28F', marginBottom: 12 }}>
-                  Coverage Cities
+                <div style={{ fontSize: 12, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#F5A28F', marginBottom: 10 }}>
+                  {t.footer.citiesTitle}
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13.5, color: '#E0D3DD' }}>
-                  <span>Lucknow • Kanpur • Varanasi</span>
-                  <span>Delhi NCR • Gurugram • Noida</span>
-                  <span>Jaipur • Agra • Prayagraj</span>
-                </div>
+                <ul className="lp-footer-city-list">
+                  {cities.map((city, idx) => (
+                    <li
+                      key={city.name}
+                      className="lp-footer-city-item"
+                      onClick={() => {
+                        setSelectedCityIdx(idx);
+                        scrollToSection('cities');
+                      }}
+                    >
+                      {city.name}
+                    </li>
+                  ))}
+                </ul>
               </div>
             </div>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, paddingTop: 20, fontSize: 12.5, color: '#E0D3DD' }}>
-            <div>© {new Date().getFullYear()} eVijay Ads. All rights reserved.</div>
-            <div>GPS Transit Media • Photo-Verified Proof • Instant UPI Payouts</div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, paddingTop: 18, fontSize: 12.5, color: '#E0D3DD' }}>
+            <div>© {new Date().getFullYear()} {t.brandName}. {t.footer.copyright}</div>
+            <div>{t.footer.bottomTag}</div>
           </div>
         </div>
       </footer>
+
+      {/* Fixed Bottom Navigation Menu for Mobile/Phone */}
+      <nav className="lp-mobile-bottom-nav" aria-label="Mobile Bottom Navigation">
+        <div className="lp-mobile-bottom-inner">
+          <button
+            type="button"
+            className={`lp-bottom-item ${activeNav === 'cities' ? 'active' : ''}`}
+            onClick={() => scrollToSection('cities')}
+          >
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+              <circle cx="12" cy="10" r="3" />
+            </svg>
+            <span>{t.nav.bottom.cities}</span>
+          </button>
+          <button
+            type="button"
+            className={`lp-bottom-item ${activeNav === 'formats' ? 'active' : ''}`}
+            onClick={() => scrollToSection('formats')}
+          >
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="3" width="18" height="14" rx="2" />
+              <path d="M8 21h8" />
+              <path d="M12 17v4" />
+            </svg>
+            <span>{t.nav.bottom.formats}</span>
+          </button>
+          <button
+            type="button"
+            className={`lp-bottom-item ${activeNav === 'estimator' ? 'active' : ''}`}
+            onClick={() => scrollToSection('estimator')}
+          >
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="4" y="2" width="16" height="20" rx="2" />
+              <line x1="8" y1="6" x2="16" y2="6" />
+              <line x1="8" y1="11" x2="10" y2="11" />
+              <line x1="14" y1="11" x2="16" y2="11" />
+              <line x1="8" y1="16" x2="10" y2="16" />
+              <line x1="14" y1="16" x2="16" y2="16" />
+            </svg>
+            <span>{t.nav.bottom.estimator}</span>
+          </button>
+          <button
+            type="button"
+            className={`lp-bottom-item ${activeNav === 'how-it-works' ? 'active' : ''}`}
+            onClick={() => scrollToSection('how-it-works')}
+          >
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+            </svg>
+            <span>{t.nav.bottom.howItWorks}</span>
+          </button>
+          <button
+            type="button"
+            className={`lp-bottom-item ${activeNav === 'faq' ? 'active' : ''}`}
+            onClick={() => scrollToSection('faq')}
+          >
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="10" />
+              <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+              <line x1="12" y1="17" x2="12.01" y2="17" />
+            </svg>
+            <span>{t.nav.bottom.faq}</span>
+          </button>
+        </div>
+      </nav>
     </div>
   );
 }
