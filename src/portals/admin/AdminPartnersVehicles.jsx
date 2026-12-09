@@ -230,7 +230,7 @@ export default function AdminPartnersVehicles({ mode = 'partners' }) {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
             <div>
               <h3 className="card-title" style={{ margin: 0 }}>Live Vehicle GPS Tracking ({filteredVehicles.length} Vehicles)</h3>
-              <div style={{ fontSize: 12, color: '#64748b' }}>
+              <div style={{ fontSize: 'var(--fs-sm)', color: '#64748b' }}>
                 Click any marker to inspect Vehicle Number, Driver, Mobile, Location Details & Last Active Time. Updates automatically in real time.
               </div>
             </div>
@@ -244,7 +244,7 @@ export default function AdminPartnersVehicles({ mode = 'partners' }) {
             onSelectVehicle={(v) => setSelectedMapVehicle(v)}
           />
           {selectedMapVehicle && (
-            <div style={{ marginTop: 10, padding: 10, borderRadius: 8, background: '#f8fafc', border: '1px solid #cbd5e1', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, fontSize: 12 }}>
+            <div style={{ marginTop: 10, padding: 10, borderRadius: 8, background: '#f8fafc', border: '1px solid #cbd5e1', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, fontSize: 'var(--fs-sm)' }}>
               <div>
                 <strong>{selectedMapVehicle.registration_number}</strong> ({selectedMapVehicle.vehicle_code} · {selectedMapVehicle.vehicle_category === 'TAXI_CAB' ? 'Taxi / Cab' : 'E-Rickshaw'}) ·
                 Driver: <strong>{selectedMapVehicle.partner_name}</strong> ({selectedMapVehicle.partner_mobile}) ·{' '}
@@ -278,11 +278,11 @@ export default function AdminPartnersVehicles({ mode = 'partners' }) {
                   <td><strong>{p.partner_code}</strong></td>
                   <td>
                     <div style={{ fontWeight: 700 }}>{p.full_name}</div>
-                    <div style={{ fontSize: 11, color: '#64748b' }}>{p.mobile}</div>
+                    <div style={{ fontSize: 'var(--fs-xs)', color: '#64748b' }}>{p.mobile}</div>
                   </td>
-                  <td>{p.city}<div style={{ fontSize: 11, color: '#64748b' }}>{p.operating_zone || '—'}</div></td>
-                  <td><strong>{p.primary_vehicle_code}</strong><div style={{ fontSize: 11, color: '#64748b' }}>{p.primary_registration}</div></td>
-                  <td><span style={{ fontSize: 12 }}>{p.payout_masked}</span></td>
+                  <td>{p.city}<div style={{ fontSize: 'var(--fs-xs)', color: '#64748b' }}>{p.operating_zone || '—'}</div></td>
+                  <td><strong>{p.primary_vehicle_code}</strong><div style={{ fontSize: 'var(--fs-xs)', color: '#64748b' }}>{p.primary_registration}</div></td>
+                  <td><span style={{ fontSize: 'var(--fs-sm)' }}>{p.payout_masked}</span></td>
                   <td>{p.gps_consent_given ? <span className="badge badge-green">Consented</span> : <span className="badge badge-amber">No Consent</span>}</td>
                   <td><ApprovalBadge status={p.approval_status} /></td>
                   <td>
@@ -330,22 +330,22 @@ export default function AdminPartnersVehicles({ mode = 'partners' }) {
                     <span className={`badge ${v.vehicle_category === 'TAXI_CAB' ? 'badge-blue' : 'badge-green'}`}>
                       {v.vehicle_category === 'TAXI_CAB' ? 'Taxi / Cab' : 'E-Rickshaw'}
                     </span>
-                    <div style={{ fontSize: 11, color: '#64748b' }}>{v.registration_number}</div>
+                    <div style={{ fontSize: 'var(--fs-xs)', color: '#64748b' }}>{v.registration_number}</div>
                   </td>
-                  <td>{v.partner_name}<div style={{ fontSize: 11, color: '#64748b' }}>{v.partner_code} · {v.partner_mobile}</div></td>
-                  <td>{v.city}<div style={{ fontSize: 11, color: '#64748b' }}>{v.operating_zone}</div></td>
+                  <td>{v.partner_name}<div style={{ fontSize: 'var(--fs-xs)', color: '#64748b' }}>{v.partner_code} · {v.partner_mobile}</div></td>
+                  <td>{v.city}<div style={{ fontSize: 'var(--fs-xs)', color: '#64748b' }}>{v.operating_zone}</div></td>
                   <td><ApprovalBadge status={v.approval_status} /></td>
                   <td>
                     <AssignmentStatusBadge status={v.facts?.ad_assignment_status} />
-                    {v.active_campaign_name && <div style={{ fontSize: 11, marginTop: 3 }}>{v.active_campaign_name}</div>}
+                    {v.active_campaign_name && <div style={{ fontSize: 'var(--fs-xs)', marginTop: 3 }}>{v.active_campaign_name}</div>}
                     {Array.isArray(v.active_ad_spaces) && v.active_ad_spaces.length > 0 && (
-                      <div style={{ fontSize: 10, color: '#1d4ed8', marginTop: 2 }}>{v.active_ad_spaces.join(', ')}</div>
+                      <div style={{ fontSize: 'var(--fs-2xs)', color: '#1d4ed8', marginTop: 2 }}>{v.active_ad_spaces.join(', ')}</div>
                     )}
                   </td>
                   <td><ApprovalBadge status={v.physical_cover_status} /></td>
                   <td>
                     <GpsFreshnessBadge freshness={v.gps_freshness} />
-                    <div style={{ fontSize: 11, color: '#64748b', marginTop: 3 }}>
+                    <div style={{ fontSize: 'var(--fs-xs)', color: '#64748b', marginTop: 3 }}>
                       Active: {formatRelativeTime(v.last_gps_at)} · {formatDateTime(v.last_gps_at)}
                     </div>
                   </td>
@@ -373,7 +373,7 @@ export default function AdminPartnersVehicles({ mode = 'partners' }) {
               <h3 style={{ margin: 0 }}>{selectedPartner.partner.full_name} ({selectedPartner.partner.partner_code})</h3>
               <button type="button" className="btn btn-sm" onClick={() => setSelectedPartner(null)}>Close</button>
             </div>
-            <div className="grid-2" style={{ marginBottom: 12, fontSize: 13 }}>
+            <div className="grid-2" style={{ marginBottom: 12, fontSize: 'var(--fs-md)' }}>
               <div className="card" style={{ padding: 12 }}>
                 <strong>Identity & Location</strong>
                 <div>Mobile: {selectedPartner.partner.mobile}</div>
@@ -385,15 +385,15 @@ export default function AdminPartnersVehicles({ mode = 'partners' }) {
                 <strong>Payout Details</strong>
                 <div>Masked: {selectedPartner.partner.payout_masked}</div>
                 {selectedPartner.partner.payout_details ? (
-                  <div style={{ marginTop: 4, color: '#0369a1', fontSize: 12 }}>
+                  <div style={{ marginTop: 4, color: '#0369a1', fontSize: 'var(--fs-sm)' }}>
                     Authorized View: {selectedPartner.partner.payout_details.upi_id || `${selectedPartner.partner.payout_details.bank_account_number} (${selectedPartner.partner.payout_details.bank_ifsc})`}
                   </div>
                 ) : (
-                  <div style={{ fontSize: 11, color: '#64748b', marginTop: 4 }}>Full bank/UPI restricted to Finance/Super Admin</div>
+                  <div style={{ fontSize: 'var(--fs-xs)', color: '#64748b', marginTop: 4 }}>Full bank/UPI restricted to Finance/Super Admin</div>
                 )}
               </div>
             </div>
-            <h4 style={{ margin: '0 0 6px', fontSize: 13 }}>Assignments History ({selectedPartner.assignments.length})</h4>
+            <h4 style={{ margin: '0 0 6px', fontSize: 'var(--fs-md)' }}>Assignments History ({selectedPartner.assignments.length})</h4>
             <div className="table-wrap" style={{ marginBottom: 12 }}>
               <table className="data-table">
                 <thead><tr><th>Code</th><th>Campaign</th><th>Client</th><th>Rate</th><th>Status</th></tr></thead>
@@ -406,7 +406,7 @@ export default function AdminPartnersVehicles({ mode = 'partners' }) {
                 </tbody>
               </table>
             </div>
-            <h4 style={{ margin: '0 0 6px', fontSize: 13 }}>Payout History ({selectedPartner.payouts.length})</h4>
+            <h4 style={{ margin: '0 0 6px', fontSize: 'var(--fs-md)' }}>Payout History ({selectedPartner.payouts.length})</h4>
             <div className="table-wrap">
               <table className="data-table">
                 <thead><tr><th>Payout Code</th><th>Amount</th><th>Method</th><th>Reference</th><th>Date</th></tr></thead>
@@ -427,7 +427,7 @@ export default function AdminPartnersVehicles({ mode = 'partners' }) {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
               <div>
                 <h3 style={{ margin: 0 }}>{selectedVehicleGps.vehicle.vehicle_code} — GPS Route & Freshness</h3>
-                <div style={{ fontSize: 12, color: '#64748b' }}>
+                <div style={{ fontSize: 'var(--fs-sm)', color: '#64748b' }}>
                   {selectedVehicleGps.vehicle.registration_number} · Partner: {selectedVehicleGps.vehicle.partner_name} ·{' '}
                   Last Update: {formatDateTime(selectedVehicleGps.vehicle.last_gps_at)}
                 </div>
@@ -476,7 +476,7 @@ export default function AdminPartnersVehicles({ mode = 'partners' }) {
                   if (e.target.files?.[0]) setNewPartner({ ...newPartner, vehicle_photo: await fileToDataUrl(e.target.files[0]) });
                 }} /></div>
               </div>
-              <label style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center', marginBottom: 14 }}>
+              <label style={{ fontSize: 'var(--fs-sm)', display: 'flex', gap: 6, alignItems: 'center', marginBottom: 14 }}>
                 <input type="checkbox" checked={newPartner.auto_approve} onChange={(e) => setNewPartner({ ...newPartner, auto_approve: e.target.checked })} />
                 Approve partner & vehicle immediately
               </label>

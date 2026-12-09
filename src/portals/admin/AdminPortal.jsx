@@ -79,7 +79,7 @@ export default function AdminPortal({ onSwitchPortal }) {
             <button type="button" className="btn btn-sm" onClick={() => onSwitchPortal('/')}>All Portals</button>
           </div>
           <h2 style={{ margin: '0 0 4px' }}>eVijay Ads Admin Login</h2>
-          <p style={{ margin: '0 0 18px', fontSize: 13, color: '#64748b' }}>Super Admin, Operations, Finance & Support Staff access</p>
+          <p style={{ margin: '0 0 18px', fontSize: 'var(--fs-md)', color: '#64748b' }}>Super Admin, Operations, Finance & Support Staff access</p>
 
           {error && <div className="alert-banner alert-error">{error}</div>}
 
@@ -171,8 +171,8 @@ export default function AdminPortal({ onSwitchPortal }) {
         <div className="sidebar-brand">
           <div className="sidebar-logo-mark">eV</div>
           <div>
-            <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)', lineHeight: 1.2 }}>eVijay Ads</div>
-            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Admin Operations</div>
+            <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 800, color: 'var(--text)', lineHeight: 1.2 }}>eVijay Ads</div>
+            <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>Admin Operations</div>
           </div>
         </div>
         <div className="sidebar-nav">
@@ -195,12 +195,12 @@ export default function AdminPortal({ onSwitchPortal }) {
         </div>
         <div className="sidebar-footer">
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-            <div style={{ width: 32, height: 32, borderRadius: '50%', background: 'var(--primary-soft)', border: '1px solid var(--primary-border)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 11, flexShrink: 0 }}>
+            <div style={{ width: 32, height: 32, borderRadius: '50%', background: 'var(--primary-soft)', border: '1px solid var(--primary-border)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 'var(--fs-xs)', flexShrink: 0 }}>
               {String(user?.name || 'AD').split(' ').slice(0, 2).map((p) => p[0]).join('').toUpperCase()}
             </div>
             <div style={{ minWidth: 0 }}>
               <div style={{ fontWeight: 700, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user?.name}</div>
-              <div style={{ color: 'var(--text-muted)', fontSize: 11 }}>{user?.role_display_name}</div>
+              <div style={{ color: 'var(--text-muted)', fontSize: 'var(--fs-xs)' }}>{user?.role_display_name}</div>
             </div>
           </div>
           <div style={{ display: 'flex', gap: 6 }}>
@@ -213,8 +213,8 @@ export default function AdminPortal({ onSwitchPortal }) {
       <main className="main-area">
         <header className="topbar">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <strong style={{ fontSize: 16, color: 'var(--text)' }}>{navItems.find((i) => i.id === activeTab)?.label || 'Admin Dashboard'}</strong>
-            <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Every Ride, A Moving Advertisement.</span>
+            <strong style={{ fontSize: 'var(--fs-lg)', color: 'var(--text)' }}>{navItems.find((i) => i.id === activeTab)?.label || 'Admin Dashboard'}</strong>
+            <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-muted)' }}>Every Ride, A Moving Advertisement.</span>
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <ThemeToggle />

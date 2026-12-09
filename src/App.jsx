@@ -40,15 +40,15 @@ export default function App() {
         </div>
         <div style={{ textAlign: 'center', marginBottom: 34 }}>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10, marginBottom: 12, flexWrap: 'wrap', justifyContent: 'center' }}>
-            <div className="sidebar-logo-mark" style={{ width: 42, height: 42, fontSize: 16 }}>eV</div>
-            <span className="badge badge-blue" style={{ fontSize: 12, padding: '6px 14px' }}>
+            <div className="sidebar-logo-mark" style={{ width: 42, height: 42, fontSize: 'var(--fs-lg)' }}>eV</div>
+            <span className="badge badge-blue" style={{ fontSize: 'var(--fs-sm)', padding: '6px 14px' }}>
               Vehicle Advertising • Driver Wallet • Google Maps Live Tracking
             </span>
           </div>
-          <h1 style={{ margin: '6px 0 8px', fontSize: 'clamp(32px, 5vw, 46px)', fontWeight: 800, letterSpacing: '-0.025em', color: 'var(--text)' }}>
+          <h1 style={{ margin: '6px 0 8px', fontSize: 'clamp(28px, 4.5vw, 46px)', fontWeight: 800, letterSpacing: '-0.025em', color: 'var(--text)' }}>
             eVijay Ads Platform
           </h1>
-          <p style={{ margin: 0, fontSize: 16, color: 'var(--text-muted)' }}>
+          <p style={{ margin: 0, fontSize: 'var(--fs-lg)', color: 'var(--text-muted)' }}>
             Every Ride, A Moving Advertisement. Choose your workspace below.
           </p>
         </div>
@@ -62,11 +62,11 @@ export default function App() {
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="7" height="9" rx="1" /><rect x="14" y="3" width="7" height="5" rx="1" /><rect x="14" y="12" width="7" height="9" rx="1" /><rect x="3" y="16" width="7" height="5" rx="1" /></svg>
                 </span>
               </div>
-              <h2 style={{ margin: '0 0 8px', fontSize: 20, color: 'var(--text)' }}>Admin Web Dashboard</h2>
-              <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '0 0 14px' }}>
+              <h2 style={{ margin: '0 0 8px', fontSize: 'var(--fs-2xl)', color: 'var(--text)' }}>Admin Web Dashboard</h2>
+              <p style={{ fontSize: 'var(--fs-md)', color: 'var(--text-muted)', margin: '0 0 14px' }}>
                 Manage E-Rickshaw & Taxi/Cab spaces, city-wise pricing, one-shop-per-vehicle bookings, Google Maps live tracking, driver withdrawals & billing.
               </p>
-              <ul style={{ margin: '0 0 18px', paddingLeft: 18, fontSize: 12.5, color: 'var(--text-muted)', lineHeight: 1.8 }}>
+              <ul style={{ margin: '0 0 18px', paddingLeft: 18, fontSize: 'var(--fs-sm)', color: 'var(--text-muted)', lineHeight: 1.8 }}>
                 <li>City-wise E-Rickshaw & Cab ad space pricing</li>
                 <li>Google Maps live fleet tracking & Socket.IO sync</li>
                 <li>Withdrawal approvals, invoices & audit trail</li>
@@ -85,11 +85,11 @@ export default function App() {
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></svg>
                 </span>
               </div>
-              <h2 style={{ margin: '0 0 8px', fontSize: 20, color: 'var(--text)' }}>Client / Advertiser Portal</h2>
-              <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '0 0 14px' }}>
+              <h2 style={{ margin: '0 0 8px', fontSize: 'var(--fs-2xl)', color: 'var(--text)' }}>Client / Advertiser Portal</h2>
+              <p style={{ fontSize: 'var(--fs-md)', color: 'var(--text-muted)', margin: '0 0 14px' }}>
                 Isolated advertiser workspace to monitor active campaigns, filter vehicles on Google Maps by city, track route history & download invoices.
               </p>
-              <ul style={{ margin: '0 0 18px', paddingLeft: 18, fontSize: 12.5, color: 'var(--text-muted)', lineHeight: 1.8 }}>
+              <ul style={{ margin: '0 0 18px', paddingLeft: 18, fontSize: 'var(--fs-sm)', color: 'var(--text-muted)', lineHeight: 1.8 }}>
                 <li>Real-time Google Map filtered by city & campaign</li>
                 <li>Multi-space campaign breakdown & vehicle logs</li>
                 <li>CSV exports, GST invoices & receipts</li>
@@ -108,11 +108,11 @@ export default function App() {
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="5" width="20" height="14" rx="2" /><line x1="2" y1="10" x2="22" y2="10" /></svg>
                 </span>
               </div>
-              <h2 style={{ margin: '0 0 8px', fontSize: 20, color: 'var(--text)' }}>Partner Mobile App</h2>
-              <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '0 0 14px' }}>
+              <h2 style={{ margin: '0 0 8px', fontSize: 'var(--fs-2xl)', color: 'var(--text)' }}>Partner Mobile App</h2>
+              <p style={{ fontSize: 'var(--fs-md)', color: 'var(--text-muted)', margin: '0 0 14px' }}>
                 Responsive mobile & tablet driver app with active campaign spotlight, ad-wise earnings wallet, bank/UPI withdrawals & live GPS upload.
               </p>
-              <ul style={{ margin: '0 0 18px', paddingLeft: 18, fontSize: 12.5, color: 'var(--text-muted)', lineHeight: 1.8 }}>
+              <ul style={{ margin: '0 0 18px', paddingLeft: 18, fontSize: 'var(--fs-sm)', color: 'var(--text-muted)', lineHeight: 1.8 }}>
                 <li>Available vs future earnings wallet breakdown</li>
                 <li>Instant bank/UPI withdrawal request & tracking</li>
                 <li>Consent-gated live mobile GPS tracking</li>

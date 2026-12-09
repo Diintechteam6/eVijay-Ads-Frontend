@@ -139,7 +139,7 @@ export default function AdminCampaigns() {
       <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
           <h3 className="card-title" style={{ margin: 0 }}>Campaigns & Stepney Cover Creatives</h3>
-          <div style={{ fontSize: 12, color: '#64748b' }}>Each campaign belongs to one client. Partner daily rate is configured independently from client billing.</div>
+          <div style={{ fontSize: 'var(--fs-sm)', color: '#64748b' }}>Each campaign belongs to one client. Partner daily rate is configured independently from client billing.</div>
         </div>
         <button type="button" className="btn btn-primary" onClick={() => setShowCreate(true)}>+ Create Campaign</button>
       </div>
@@ -165,15 +165,15 @@ export default function AdminCampaigns() {
                 <td><strong>{c.campaign_code}</strong></td>
                 <td>
                   <div style={{ fontWeight: 700 }}>{c.name}</div>
-                  <div style={{ fontSize: 11, color: '#64748b' }}>{c.client_name} ({c.client_code})</div>
+                  <div style={{ fontSize: 'var(--fs-xs)', color: '#64748b' }}>{c.client_name} ({c.client_code})</div>
                 </td>
-                <td>{c.city}<div style={{ fontSize: 11, color: '#64748b' }}>{c.target_areas || 'All zones'}</div></td>
+                <td>{c.city}<div style={{ fontSize: 'var(--fs-xs)', color: '#64748b' }}>{c.target_areas || 'All zones'}</div></td>
                 <td>{formatDate(c.start_date)} → {formatDate(c.end_date)}</td>
                 <td>
                   <strong>{c.running_count}</strong> running / {c.target_vehicle_capacity} target
-                  <div style={{ fontSize: 11, color: '#64748b' }}>{c.stopped_count} stopped · {c.remaining_inventory} remaining</div>
+                  <div style={{ fontSize: 'var(--fs-xs)', color: '#64748b' }}>{c.stopped_count} stopped · {c.remaining_inventory} remaining</div>
                 </td>
-                <td>{c.billing_model}<div style={{ fontSize: 11, color: '#64748b' }}>Budget: {formatCurrency(c.campaign_budget)}</div></td>
+                <td>{c.billing_model}<div style={{ fontSize: 'var(--fs-xs)', color: '#64748b' }}>Budget: {formatCurrency(c.campaign_budget)}</div></td>
                 <td>{formatCurrency(c.default_partner_daily_rate)}/day</td>
                 <td><ApprovalBadge status={c.status} /></td>
                 <td><button type="button" className="btn btn-sm" onClick={() => openCampaign(c.id)}>Details & Creatives</button></td>
@@ -188,19 +188,19 @@ export default function AdminCampaigns() {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
             <div>
               <h3 className="card-title" style={{ margin: 0 }}>{selected.campaign.name} ({selected.campaign.campaign_code})</h3>
-              <div style={{ fontSize: 12, color: '#64748b' }}>Client: {selected.campaign.client_name} · Objective: {selected.campaign.objective}</div>
+              <div style={{ fontSize: 'var(--fs-sm)', color: '#64748b' }}>Client: {selected.campaign.client_name} · Objective: {selected.campaign.objective}</div>
             </div>
             <button type="button" className="btn btn-sm" onClick={() => setSelected(null)}>Close</button>
           </div>
 
           <div className="grid-2">
             <div>
-              <h4 style={{ margin: '0 0 10px', fontSize: 14 }}>Stepney Cover Creatives ({selected.creatives.length})</h4>
+              <h4 style={{ margin: '0 0 10px', fontSize: 'var(--fs-base)' }}>Stepney Cover Creatives ({selected.creatives.length})</h4>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 14 }}>
                 {selected.creatives.map((cr) => (
                   <div key={cr.id} style={{ display: 'flex', gap: 12, padding: 10, border: '1px solid #e2e8f0', borderRadius: 10, alignItems: 'center' }}>
                     {cr.artwork_url && <img src={cr.artwork_url} alt={cr.title} style={{ width: 64, height: 64, borderRadius: 8, objectFit: 'cover' }} />}
-                    <div style={{ fontSize: 12 }}>
+                    <div style={{ fontSize: 'var(--fs-sm)' }}>
                       <div style={{ fontWeight: 700 }}>{cr.creative_code} · {cr.title} ({cr.version})</div>
                       <div>{cr.cover_size} · {cr.material}</div>
                       <div style={{ color: '#64748b' }}>Vendor: {cr.print_vendor || 'N/A'} · Batch: {cr.production_batch || 'N/A'}</div>
@@ -210,7 +210,7 @@ export default function AdminCampaigns() {
               </div>
 
               <form onSubmit={handleAddCreative} style={{ background: '#f8fafc', padding: 12, borderRadius: 10, border: '1px solid #e2e8f0' }}>
-                <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>Upload Creative & Production Details</div>
+                <div style={{ fontWeight: 700, fontSize: 'var(--fs-md)', marginBottom: 8 }}>Upload Creative & Production Details</div>
                 <div className="grid-2">
                   <div className="field"><label>Creative Title *</label><input className="input" required value={creativeForm.title} onChange={(e) => setCreativeForm({ ...creativeForm, title: e.target.value })} /></div>
                   <div className="field"><label>Version</label><input className="input" value={creativeForm.version} onChange={(e) => setCreativeForm({ ...creativeForm, version: e.target.value })} /></div>
@@ -224,14 +224,14 @@ export default function AdminCampaigns() {
             </div>
 
             <div>
-              <h4 style={{ margin: '0 0 10px', fontSize: 14 }}>Assigned Vehicles ({selected.assignments.length})</h4>
+              <h4 style={{ margin: '0 0 10px', fontSize: 'var(--fs-base)' }}>Assigned Vehicles ({selected.assignments.length})</h4>
               <div className="table-wrap" style={{ maxHeight: 360, overflowY: 'auto' }}>
                 <table className="data-table">
                   <thead><tr><th>Vehicle</th><th>Partner</th><th>Rate</th><th>Status</th><th>GPS</th></tr></thead>
                   <tbody>
                     {selected.assignments.map((a) => (
                       <tr key={a.id}>
-                        <td><strong>{a.vehicle_code}</strong><div style={{ fontSize: 11, color: '#64748b' }}>{a.registration_number}</div></td>
+                        <td><strong>{a.vehicle_code}</strong><div style={{ fontSize: 'var(--fs-xs)', color: '#64748b' }}>{a.registration_number}</div></td>
                         <td>{a.partner_name}</td>
                         <td>{formatCurrency(a.partner_daily_rate)}/d</td>
                         <td><ApprovalBadge status={a.status} /></td>
@@ -282,7 +282,7 @@ export default function AdminCampaigns() {
               </div>
               <div className="field"><label>Objective / Description</label><textarea className="textarea" rows={2} value={form.objective} onChange={(e) => setForm({ ...form, objective: e.target.value })} /></div>
               <hr style={{ border: 'none', borderTop: '1px solid #e2e8f0', margin: '12px 0' }} />
-              <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>Initial Stepney Cover Creative (Optional)</div>
+              <div style={{ fontWeight: 700, fontSize: 'var(--fs-md)', marginBottom: 8 }}>Initial Stepney Cover Creative (Optional)</div>
               <div className="grid-2">
                 <div className="field"><label>Creative Title</label><input className="input" value={form.creative_title} onChange={(e) => setForm({ ...form, creative_title: e.target.value })} /></div>
                 <div className="field"><label>Artwork Upload</label><input className="input" type="file" accept="image/*" onChange={async (e) => {

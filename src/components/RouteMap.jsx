@@ -367,7 +367,7 @@ export default function RouteMap({
         textAlign: 'center'
       }}>
         <strong>GPS Location Sharing Disabled for Client Policy</strong>
-        <p style={{ margin: '6px 0 0', fontSize: 13 }}>
+        <p style={{ margin: '6px 0 0', fontSize: 'var(--fs-md)' }}>
           Admin has configured this client account with location detail level: DISABLED.
         </p>
       </div>
@@ -385,7 +385,7 @@ export default function RouteMap({
         padding: '8px 12px',
         background: 'var(--surface)',
         borderBottom: '1px solid var(--border)',
-        fontSize: 11,
+        fontSize: 'var(--fs-xs)',
         fontWeight: 600,
         display: 'flex',
         justifyContent: 'space-between',
@@ -415,7 +415,7 @@ export default function RouteMap({
             border: '1px solid var(--info-border)',
             background: 'var(--info-bg)',
             color: 'var(--info-text)',
-            fontSize: 12.5
+            fontSize: 'var(--fs-sm)'
           }}>
             <strong>
               {loadError === 'MISSING_API_KEY'
@@ -447,7 +447,7 @@ export default function RouteMap({
                       borderRadius: 10,
                       padding: '10px 12px',
                       cursor: onSelectVehicle ? 'pointer' : 'default',
-                      fontSize: 12
+                      fontSize: 'var(--fs-sm)'
                     }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
@@ -466,7 +466,7 @@ export default function RouteMap({
                       {v.operating_zone || 'City Route'}, {v.city || '—'}
                       {gpsDetailLevel !== 'AREA_ONLY' && coords ? ` (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)})` : ''}
                     </div>
-                    <div style={{ marginTop: 5, fontSize: 11, color: 'var(--text-muted)' }}>
+                    <div style={{ marginTop: 5, fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>
                       Update: {v.last_gps_at ? formatDateTime(v.last_gps_at) : 'GPS Unavailable'} • {formatRelativeTime(v.last_gps_at)}
                     </div>
                   </div>
@@ -480,7 +480,7 @@ export default function RouteMap({
       )}
 
       {unavailableVehicles.length > 0 && !loadError && (
-        <div style={{ background: 'var(--surface)', borderTop: '1px solid var(--border)', padding: '8px 12px', fontSize: 11.5, color: 'var(--text-muted)' }}>
+        <div style={{ background: 'var(--surface)', borderTop: '1px solid var(--border)', padding: '8px 12px', fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>
           <strong>GPS Unavailable / Offline ({unavailableVehicles.length}):</strong>{' '}
           {unavailableVehicles.slice(0, 6).map((v, i) => (
             <span key={v.id || v.vehicle_id || i}>
@@ -495,7 +495,7 @@ export default function RouteMap({
       )}
 
       {gaps.length > 0 && (
-        <div style={{ background: '#fffbeb', borderTop: '1px solid #fde68a', padding: '8px 12px', fontSize: 12, color: '#92400e' }}>
+        <div style={{ background: '#fffbeb', borderTop: '1px solid #fde68a', padding: '8px 12px', fontSize: 'var(--fs-sm)', color: '#92400e' }}>
           <strong>Tracking Gaps Detected ({gaps.length}):</strong>{' '}
           {gaps.map((g, i) => (
             <span key={i}>

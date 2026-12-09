@@ -206,7 +206,7 @@ export default function AdminPricing() {
       <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
         <div>
           <h3 className="card-title" style={{ margin: 0 }}>City-Wise Pricing & Advertisement Spaces</h3>
-          <div style={{ fontSize: 12, color: '#64748b' }}>
+          <div style={{ fontSize: 'var(--fs-sm)', color: '#64748b' }}>
             Configure daily advertiser price, driver payout/day, package discounts, and vehicle spaces per city.
           </div>
         </div>
@@ -229,7 +229,7 @@ export default function AdminPricing() {
           <option value="E_RICKSHAW">E-Rickshaw</option>
           <option value="TAXI_CAB">Taxi / Cab</option>
         </select>
-        <span style={{ fontSize: 12, color: '#64748b' }}>
+        <span style={{ fontSize: 'var(--fs-sm)', color: '#64748b' }}>
           Showing {pricingRows.length} city pricing rule(s)
         </span>
       </div>
@@ -266,7 +266,7 @@ export default function AdminPricing() {
                   <td><strong>{row.ad_space}</strong></td>
                   <td style={{ fontWeight: 700, color: '#0f172a' }}>{formatCurrency(row.advertiser_price_per_day)}</td>
                   <td style={{ fontWeight: 700, color: '#15803d' }}>{formatCurrency(row.driver_payment_per_day)}</td>
-                  <td style={{ fontSize: 12, color: '#475569' }}>
+                  <td style={{ fontSize: 'var(--fs-sm)', color: '#475569' }}>
                     {row.monthly_discount_pct || 0}% · {row.quarterly_discount_pct || 0}% · {row.half_yearly_discount_pct || 0}%
                   </td>
                   <td>
@@ -291,11 +291,11 @@ export default function AdminPricing() {
       <div className="card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
           <h4 className="card-title" style={{ margin: 0 }}>Advertisement Space Catalog ({spaces.length})</h4>
-          <span style={{ fontSize: 12, color: '#64748b' }}>E-Rickshaw supports 4-space combo (₹200/day default); Taxi/Cab supports extensible spaces.</span>
+          <span style={{ fontSize: 'var(--fs-sm)', color: '#64748b' }}>E-Rickshaw supports 4-space combo (₹200/day default); Taxi/Cab supports extensible spaces.</span>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 10 }}>
           {spaces.map((sp) => (
-            <div key={sp.id} style={{ border: '1px solid #e2e8f0', borderRadius: 10, padding: 12, background: '#f8fafc', fontSize: 12 }}>
+            <div key={sp.id} style={{ border: '1px solid #e2e8f0', borderRadius: 10, padding: 12, background: '#f8fafc', fontSize: 'var(--fs-sm)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                 <strong>{sp.name}</strong>
                 <span className={`badge ${sp.vehicle_category === 'TAXI_CAB' ? 'badge-blue' : 'badge-green'}`}>

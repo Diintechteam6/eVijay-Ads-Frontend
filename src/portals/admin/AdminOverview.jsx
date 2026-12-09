@@ -91,8 +91,8 @@ export default function AdminOverview({ onNavigate }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
       <div className="dash-welcome-bar">
         <div>
-          <div style={{ fontSize: 18, fontWeight: 800, color: '#ffffff' }}>Operations Command Center</div>
-          <div style={{ fontSize: 12.5, color: '#e2e8f0', marginTop: 3 }}>
+          <div style={{ fontSize: 'var(--fs-xl)', fontWeight: 800, color: '#ffffff' }}>Operations Command Center</div>
+          <div style={{ fontSize: 'var(--fs-sm)', color: '#e2e8f0', marginTop: 3 }}>
             Live fleet telemetry, city-wise ad spaces, driver wallets & advertiser revenue in one structured view.
           </div>
         </div>
@@ -153,10 +153,10 @@ export default function AdminOverview({ onNavigate }) {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, gap: 8, flexWrap: 'wrap' }}>
             <div>
               <h3 className="card-title" style={{ margin: 0 }}>Live Fleet GPS Map ({filteredMapVehicles.length} Vehicles)</h3>
-              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Real-time Google Maps tracking with Socket.IO live coordinate stream</div>
+              <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-muted)' }}>Real-time Google Maps tracking with Socket.IO live coordinate stream</div>
             </div>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <select className="select" style={{ width: 'auto', padding: '5px 10px', fontSize: 12 }} value={cityFilter} onChange={(e) => { setCityFilter(e.target.value); setSelectedVehicle(null); }}>
+              <select className="select" style={{ width: 'auto', padding: '5px 10px', fontSize: 'var(--fs-sm)' }} value={cityFilter} onChange={(e) => { setCityFilter(e.target.value); setSelectedVehicle(null); }}>
                 <option value="">All Cities ({vehicles.length})</option>
                 {cityOptions.map((ct) => (
                   <option key={ct.label} value={ct.label}>{ct.label} ({ct.count})</option>
@@ -175,7 +175,7 @@ export default function AdminOverview({ onNavigate }) {
             onSelectVehicle={(v) => setSelectedVehicle(v)}
           />
           {selectedVehicle && (
-            <div className="alert-tile" style={{ marginTop: 10, fontSize: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+            <div className="alert-tile" style={{ marginTop: 10, fontSize: 'var(--fs-sm)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
               <div>
                 <strong>{selectedVehicle.vehicle_code}</strong> ({selectedVehicle.registration_number}) · Partner: {selectedVehicle.partner_name} ·{' '}
                 Ad: <strong>{selectedVehicle.ad_state}</strong> · Cover: <strong>{selectedVehicle.physical_cover_status}</strong>
@@ -191,7 +191,7 @@ export default function AdminOverview({ onNavigate }) {
             <div className="mini-stat-grid">
               <div className="mini-stat-tile">
                 <div className="stat-label">GPS Signals</div>
-                <div style={{ fontSize: 14, fontWeight: 800, marginTop: 4 }}>
+                <div style={{ fontSize: 'var(--fs-base)', fontWeight: 800, marginTop: 4 }}>
                   <span style={{ color: 'var(--success)' }}>{vs.gps_online} Live</span> ·{' '}
                   <span style={{ color: 'var(--warning)' }}>{vs.gps_stale} Stale</span> ·{' '}
                   <span style={{ color: 'var(--text-muted)' }}>{vs.gps_unavailable} Off</span>
@@ -199,17 +199,17 @@ export default function AdminOverview({ onNavigate }) {
               </div>
               <div className="mini-stat-tile">
                 <div className="stat-label">Client Outstanding</div>
-                <div style={{ fontSize: 16, fontWeight: 800, marginTop: 3, color: financials.client_outstanding_balance > 0 ? 'var(--warning)' : 'var(--text)' }}>
+                <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 800, marginTop: 3, color: financials.client_outstanding_balance > 0 ? 'var(--warning)' : 'var(--text)' }}>
                   {formatCurrency(financials.client_outstanding_balance)}
                 </div>
               </div>
               <div className="mini-stat-tile">
                 <div className="stat-label">Partner Payable</div>
-                <div style={{ fontSize: 16, fontWeight: 800, marginTop: 3 }}>{formatCurrency(financials.partner_payable)}</div>
+                <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 800, marginTop: 3 }}>{formatCurrency(financials.partner_payable)}</div>
               </div>
               <div className="mini-stat-tile">
                 <div className="stat-label">Payouts Settled</div>
-                <div style={{ fontSize: 16, fontWeight: 800, marginTop: 3, color: 'var(--success)' }}>{formatCurrency(financials.payouts_made)}</div>
+                <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 800, marginTop: 3, color: 'var(--success)' }}>{formatCurrency(financials.payouts_made)}</div>
               </div>
             </div>
           </div>
@@ -220,11 +220,11 @@ export default function AdminOverview({ onNavigate }) {
               <button type="button" className="btn btn-sm" onClick={load}>Refresh</button>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 13 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 'var(--fs-md)' }}>
               <div className={`alert-tile ${alerts.pending_ad_requests > 0 ? 'alert-tile-danger' : ''}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
                 <div>
                   <strong>Red Button Ad Requests: {alerts.pending_ad_requests}</strong>
-                  <div style={{ color: 'var(--text-muted)', fontSize: 12, marginTop: 2 }}>Partners waiting for ad assignment</div>
+                  <div style={{ color: 'var(--text-muted)', fontSize: 'var(--fs-sm)', marginTop: 2 }}>Partners waiting for ad assignment</div>
                 </div>
                 <button type="button" className="btn btn-sm" onClick={() => onNavigate('support')}>Open Queue</button>
               </div>
@@ -233,7 +233,7 @@ export default function AdminOverview({ onNavigate }) {
                 <strong>Unresolved Tickets: {alerts.unresolved_tickets}</strong> •{' '}
                 <strong>Missing/Stale GPS: {alerts.missing_gps_updates.length}</strong>
                 {alerts.missing_gps_updates.slice(0, 3).map((m) => (
-                  <div key={m.vehicle_id} style={{ fontSize: 12, marginTop: 4 }}>
+                  <div key={m.vehicle_id} style={{ fontSize: 'var(--fs-sm)', marginTop: 4 }}>
                     • {m.vehicle_code} ({m.registration_number}): {m.gps_status}
                   </div>
                 ))}
@@ -242,10 +242,10 @@ export default function AdminOverview({ onNavigate }) {
               <div className="alert-tile">
                 <strong>Campaigns Ending Soon ({alerts.campaigns_ending_soon.length})</strong>
                 {alerts.campaigns_ending_soon.length === 0 ? (
-                  <div style={{ color: 'var(--text-muted)', fontSize: 12, marginTop: 4 }}>No active campaigns ending within 14 days.</div>
+                  <div style={{ color: 'var(--text-muted)', fontSize: 'var(--fs-sm)', marginTop: 4 }}>No active campaigns ending within 14 days.</div>
                 ) : (
                   alerts.campaigns_ending_soon.map((c) => (
-                    <div key={c.id} style={{ fontSize: 12, marginTop: 4 }}>
+                    <div key={c.id} style={{ fontSize: 'var(--fs-sm)', marginTop: 4 }}>
                       • <strong>{c.name}</strong> ({c.client_name}) — ends {formatDate(c.end_date)}
                     </div>
                   ))
@@ -255,10 +255,10 @@ export default function AdminOverview({ onNavigate }) {
               <div className="alert-tile">
                 <strong>Recently Stopped/Paused Ads ({alerts.stopped_ads.length})</strong>
                 {alerts.stopped_ads.length === 0 ? (
-                  <div style={{ color: 'var(--text-muted)', fontSize: 12, marginTop: 4 }}>No recently stopped ads.</div>
+                  <div style={{ color: 'var(--text-muted)', fontSize: 'var(--fs-sm)', marginTop: 4 }}>No recently stopped ads.</div>
                 ) : (
                   alerts.stopped_ads.slice(0, 3).map((s) => (
-                    <div key={s.id} style={{ fontSize: 12, marginTop: 4 }}>
+                    <div key={s.id} style={{ fontSize: 'var(--fs-sm)', marginTop: 4 }}>
                       • {s.vehicle_code} ({s.campaign_name}): {s.stop_reason || 'No reason noted'}
                     </div>
                   ))
