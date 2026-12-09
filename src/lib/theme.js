@@ -1,11 +1,11 @@
-const THEME_KEY = 'evijay_theme';
+const THEME_KEY = 'evijay_theme_v2';
 
 export function getSavedTheme() {
   try {
     const val = localStorage.getItem(THEME_KEY);
-    return val === 'light' ? 'light' : 'dark';
+    return val === 'dark' ? 'dark' : 'light';
   } catch {
-    return 'dark';
+    return 'light';
   }
 }
 

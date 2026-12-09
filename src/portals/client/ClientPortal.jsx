@@ -197,14 +197,17 @@ export default function ClientPortal({ onSwitchPortal }) {
 
   if (!session) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, background: 'linear-gradient(135deg, #0c4a6e 0%, #1e3a8a 100%)' }}>
-        <div className="card" style={{ maxWidth: 460, width: '100%', padding: 26 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, background: 'var(--hub-bg)' }}>
+        <div className="card" style={{ maxWidth: 460, width: '100%', padding: 28 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, gap: 8 }}>
             <span className="badge badge-blue">Client / Advertiser Portal</span>
-            <button type="button" className="btn btn-sm" onClick={() => onSwitchPortal('/')}>All Portals</button>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button type="button" className="btn btn-sm" onClick={() => onSwitchPortal('/')}>Home</button>
+              <button type="button" className="btn btn-sm btn-mauve" onClick={() => onSwitchPortal('/login')}>Switch Role</button>
+            </div>
           </div>
-          <h2 style={{ margin: '0 0 4px' }}>Advertiser Workspace Login</h2>
-          <p style={{ margin: '0 0 14px', fontSize: 13, color: '#64748b' }}>Strict multi-tenant isolated campaign & GPS route tracking</p>
+          <h2 style={{ margin: '0 0 4px', color: 'var(--text-strong)' }}>Advertiser Workspace Login</h2>
+          <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--text-muted)' }}>Strict multi-tenant isolated campaign & GPS route tracking</p>
 
           {authError && <div className="alert-banner alert-error">{authError}</div>}
 
@@ -292,10 +295,10 @@ export default function ClientPortal({ onSwitchPortal }) {
             <div className="sidebar-logo-mark">{String(client?.brand_name || user?.client_name || 'CL').slice(0, 2).toUpperCase()}</div>
           )}
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <div className="sidebar-brand-title" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {client?.brand_name || user?.client_name}
             </div>
-            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{user?.client_code} • Advertiser Portal</div>
+            <div className="sidebar-brand-sub">{user?.client_code} • Advertiser Portal</div>
           </div>
         </div>
         <div className="sidebar-nav">
@@ -321,11 +324,11 @@ export default function ClientPortal({ onSwitchPortal }) {
         </div>
         <div className="sidebar-footer">
           <div style={{ marginBottom: 10 }}>
-            <div style={{ fontWeight: 700, color: 'var(--text)' }}>{user?.name}</div>
-            <div style={{ color: 'var(--text-muted)', fontSize: 11 }}>{user?.client_role}</div>
+            <div style={{ fontWeight: 700, color: '#FFFFFF' }}>{user?.name}</div>
+            <div style={{ color: 'var(--secondary-peach)', fontSize: 11 }}>{user?.client_role}</div>
           </div>
           <div style={{ display: 'flex', gap: 6 }}>
-            <button type="button" className="btn btn-sm" style={{ flex: 1 }} onClick={() => onSwitchPortal('/')}>Portals</button>
+            <button type="button" className="btn btn-sm" style={{ flex: 1 }} onClick={() => onSwitchPortal('/')}>Home</button>
             <button type="button" className="btn btn-sm btn-danger" style={{ flex: 1 }} onClick={handleLogout}>Logout</button>
           </div>
         </div>
@@ -354,12 +357,12 @@ export default function ClientPortal({ onSwitchPortal }) {
                   <div style={{ fontSize: 18, fontWeight: 800, color: '#ffffff' }}>
                     Welcome, {client?.brand_name || client?.company_name || 'Advertiser'}
                   </div>
-                  <div style={{ fontSize: 12.5, color: '#e2e8f0', marginTop: 3 }}>
+                  <div style={{ fontSize: 12.5, color: '#FCE8E2', marginTop: 3 }}>
                     Track your active vehicle advertisements, live Google Map routes, and campaign billing in real time.
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <button type="button" className="btn btn-sm" style={{ background: '#ffffff', color: '#0f172a', borderColor: '#ffffff' }} onClick={() => setTab('map')}>Open Live City Map →</button>
+                  <button type="button" className="btn btn-sm" style={{ background: '#ffffff', color: '#542B4B', borderColor: '#ffffff' }} onClick={() => setTab('map')}>Open Live City Map →</button>
                   <button type="button" className="btn btn-sm" style={{ background: 'rgba(255,255,255,0.14)', color: '#ffffff', borderColor: 'rgba(255,255,255,0.28)' }} onClick={() => setTab('campaigns')}>Inspect All Vehicles</button>
                 </div>
               </div>
@@ -416,7 +419,7 @@ export default function ClientPortal({ onSwitchPortal }) {
                       <tbody>
                         {homeData.campaigns.map((c) => (
                           <tr key={c.id}>
-                            <td><strong>{c.name}</strong><div style={{ fontSize: 11, color: '#64748b' }}>{c.campaign_code} · {c.city}</div></td>
+                            <td><strong>{c.name}</strong><div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{c.campaign_code} · {c.city}</div></td>
                             <td style={{ fontSize: 12 }}>{formatDate(c.start_date)} → {formatDate(c.end_date)}</td>
                             <td>{c.running_ads} / {c.assigned_vehicles}</td>
                             <td><ApprovalBadge status={c.status} /></td>
@@ -435,12 +438,12 @@ export default function ClientPortal({ onSwitchPortal }) {
                 <div className="card">
                   <h3 className="card-title">Recent Vehicle Ad Activity</h3>
                   {homeData.recent_activity.map((act) => (
-                    <div key={act.id} style={{ padding: '8px 0', borderBottom: '1px solid #f1f5f9', fontSize: 12, display: 'flex', justifyContent: 'space-between', gap: 10 }}>
+                    <div key={act.id} style={{ padding: '8px 0', borderBottom: '1px solid var(--border-subtle)', fontSize: 12, display: 'flex', justifyContent: 'space-between', gap: 10 }}>
                       <div>
                         <strong>{act.masked_identifier}</strong> · {act.campaign_name}
-                        <div style={{ color: '#64748b' }}>{act.old_status || 'NEW'} → <strong>{act.new_status}</strong> {act.reason ? `(${act.reason})` : ''}</div>
+                        <div style={{ color: 'var(--text-muted)' }}>{act.old_status || 'NEW'} → <strong>{act.new_status}</strong> {act.reason ? `(${act.reason})` : ''}</div>
                       </div>
-                      <span style={{ color: '#64748b', whiteSpace: 'nowrap' }}>{formatDateTime(act.changed_at)}</span>
+                      <span style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{formatDateTime(act.changed_at)}</span>
                     </div>
                   ))}
                 </div>
@@ -458,21 +461,21 @@ export default function ClientPortal({ onSwitchPortal }) {
                 </div>
                 <div className="stat-card">
                   <div className="stat-label">Live GPS in City</div>
-                  <div className="stat-value" style={{ color: '#15803d' }}>
+                  <div className="stat-value" style={{ color: 'var(--success)' }}>
                     {allAssignedMapVehicles.filter((v) => v.gps_freshness?.status === 'ONLINE').length} Live
                   </div>
                   <div className="stat-sub">Recently updated coordinates</div>
                 </div>
                 <div className="stat-card">
                   <div className="stat-label">Stale GPS</div>
-                  <div className="stat-value" style={{ color: '#b45309' }}>
+                  <div className="stat-value" style={{ color: 'var(--warning-text)' }}>
                     {allAssignedMapVehicles.filter((v) => v.gps_freshness?.status === 'STALE').length} Stale
                   </div>
                   <div className="stat-sub">Not updated in last few mins</div>
                 </div>
                 <div className="stat-card">
                   <div className="stat-label">GPS Unavailable</div>
-                  <div className="stat-value" style={{ color: '#64748b' }}>
+                  <div className="stat-value" style={{ color: 'var(--text-muted)' }}>
                     {allAssignedMapVehicles.filter((v) => !v.gps_freshness || v.gps_freshness.status === 'UNAVAILABLE').length} Off
                   </div>
                   <div className="stat-sub">Policy: {client?.gps_detail_level || 'PRECISE'}</div>
@@ -525,7 +528,7 @@ export default function ClientPortal({ onSwitchPortal }) {
                 <div className="card" style={{ padding: 14 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                     <h3 className="card-title" style={{ margin: 0 }}>City Live Fleet Map ({filteredMapVehicles.length} Vehicles)</h3>
-                    <span style={{ fontSize: 12, color: '#64748b' }}>Click any vehicle pin to see saved path</span>
+                    <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Click any vehicle pin to see saved path</span>
                   </div>
                   <RouteMap
                     vehicles={filteredMapVehicles}
@@ -542,8 +545,8 @@ export default function ClientPortal({ onSwitchPortal }) {
                       marginTop: 12,
                       padding: 12,
                       borderRadius: 10,
-                      background: '#f8fafc',
-                      border: '1px solid #cbd5e1',
+                      background: 'var(--surface-muted)',
+                      border: '1px solid var(--border)',
                       display: 'flex',
                       justifyContent: 'space-between',
                       alignItems: 'center',
@@ -552,12 +555,12 @@ export default function ClientPortal({ onSwitchPortal }) {
                     }}>
                       <div style={{ fontSize: 12 }}>
                         <div style={{ fontWeight: 700, fontSize: 14 }}>{selectedMapVehicle.masked_identifier}</div>
-                        <div style={{ color: '#475569' }}>
+                        <div style={{ color: 'var(--text-muted)' }}>
                           Campaign: <strong>{selectedMapVehicle.active_campaign_name}</strong> · Zone: {selectedMapVehicle.operating_zone || selectedMapVehicle.city}
                           {' · '}{selectedMapVehicle.vehicle_category === 'TAXI_CAB' ? 'Taxi / Cab' : 'E-Rickshaw'}
                           {selectedMapVehicle.ad_spaces?.length > 0 ? ` (${selectedMapVehicle.ad_spaces.join(', ')})` : ''}
                         </div>
-                        <div style={{ color: '#64748b', marginTop: 2 }}>
+                        <div style={{ color: 'var(--text-muted)', marginTop: 2 }}>
                           Last Update: {formatDateTime(selectedMapVehicle.last_gps_at)} ({formatRelativeTime(selectedMapVehicle.last_gps_at)}) · Active Days: {selectedMapVehicle.active_days}
                         </div>
                       </div>
@@ -583,7 +586,7 @@ export default function ClientPortal({ onSwitchPortal }) {
                   <h4 className="card-title" style={{ marginBottom: 10 }}>Assigned Vehicles ({filteredMapVehicles.length})</h4>
                   <div style={{ overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 8 }}>
                     {filteredMapVehicles.length === 0 ? (
-                      <div style={{ fontSize: 13, color: '#64748b' }}>No vehicles match the selected filter.</div>
+                      <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>No vehicles match the selected filter.</div>
                     ) : (
                       filteredMapVehicles.map((v) => {
                         const isSel = selectedMapVehicle?.id === v.id;
@@ -594,8 +597,8 @@ export default function ClientPortal({ onSwitchPortal }) {
                             style={{
                               padding: 10,
                               borderRadius: 9,
-                              border: isSel ? '2px solid #2563eb' : '1px solid #e2e8f0',
-                              background: isSel ? '#eff6ff' : '#ffffff',
+                              border: isSel ? '2px solid var(--accent-coral)' : '1px solid var(--border)',
+                              background: isSel ? 'var(--light-pink)' : 'var(--surface)',
                               cursor: 'pointer',
                               fontSize: 12
                             }}
@@ -604,12 +607,12 @@ export default function ClientPortal({ onSwitchPortal }) {
                               <strong>{v.masked_identifier}</strong>
                               <AssignmentStatusBadge status={v.ad_status} />
                             </div>
-                            <div style={{ color: '#475569', marginBottom: 4 }}>
+                            <div style={{ color: 'var(--text-muted)', marginBottom: 4 }}>
                               {v.operating_zone || 'City'} ({v.city}) · {v.active_campaign_name}
                             </div>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
                               <GpsFreshnessBadge freshness={v.gps_freshness} />
-                              <span style={{ fontSize: 11, color: '#64748b' }}>{formatDateTime(v.last_gps_at)}</span>
+                              <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{formatDateTime(v.last_gps_at)}</span>
                             </div>
                           </div>
                         );
@@ -650,7 +653,7 @@ export default function ClientPortal({ onSwitchPortal }) {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 10 }}>
                     <div>
                       <h3 className="card-title" style={{ margin: 0 }}>{camp.name} ({camp.campaign_code})</h3>
-                      <div style={{ fontSize: 12, color: '#64748b' }}>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                         {camp.city} · {camp.target_areas} · {formatDate(camp.start_date)} to {formatDate(camp.end_date)} ·{' '}
                         <strong>Showing all {camp.vehicles.length} assigned vehicles</strong>
                       </div>
@@ -680,7 +683,7 @@ export default function ClientPortal({ onSwitchPortal }) {
                         {camp.vehicles.map((v, idx) => (
                           <tr key={v.assignment_id}>
                             <td>{idx + 1}</td>
-                            <td><strong>{v.masked_identifier}</strong><div style={{ fontSize: 11, color: '#64748b' }}>{v.creative_title}</div></td>
+                            <td><strong>{v.masked_identifier}</strong><div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{v.creative_title}</div></td>
                             <td>{v.operating_zone || v.city}</td>
                             <td><AssignmentStatusBadge status={v.status} /></td>
                             <td style={{ fontSize: 12 }}>{formatDate(v.start_at)} → {formatDate(v.actual_end_at || v.planned_end_at)}</td>
@@ -688,7 +691,7 @@ export default function ClientPortal({ onSwitchPortal }) {
                             <td>{v.physical_verified ? <span className="badge badge-green">Verified</span> : <span className="badge badge-amber">Pending</span>}</td>
                             <td>
                               <GpsFreshnessBadge freshness={v.gps_freshness} />
-                              <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>{formatDateTime(v.last_gps_at)}</div>
+                              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>{formatDateTime(v.last_gps_at)}</div>
                             </td>
                             <td>
                               <button type="button" className="btn btn-sm btn-primary" onClick={() => openVehicleDetail(v.assignment_id)}>
@@ -713,7 +716,7 @@ export default function ClientPortal({ onSwitchPortal }) {
                   <h3 className="card-title" style={{ margin: 0 }}>
                     {selectedVehicle.vehicle_assignment.masked_identifier} · {selectedVehicle.vehicle_assignment.campaign_name}
                   </h3>
-                  <div style={{ fontSize: 12, color: '#64748b' }}>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                     Active Days: <strong>{selectedVehicle.vehicle_assignment.active_days}</strong> ·{' '}
                     Permitted Route Window: {formatDate(selectedVehicle.gps_policy.permitted_from)} → {formatDate(selectedVehicle.gps_policy.permitted_to)}
                   </div>
@@ -776,7 +779,7 @@ export default function ClientPortal({ onSwitchPortal }) {
                 <div className="card">
                   <h4 className="card-title">Stepney Cover Installation Evidence</h4>
                   {selectedVehicle.verifications.length === 0 ? (
-                    <div style={{ color: '#64748b', fontSize: 13 }}>Installation photo evidence pending.</div>
+                    <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>Installation photo evidence pending.</div>
                   ) : (
                     selectedVehicle.verifications.map((ver) => (
                       <div key={ver.id} style={{ display: 'flex', gap: 12, alignItems: 'center', marginBottom: 10 }}>
@@ -863,12 +866,12 @@ export default function ClientPortal({ onSwitchPortal }) {
               <div className="card">
                 <h3 className="card-title">Your Request History</h3>
                 {tickets.map((t) => (
-                  <div key={t.id} style={{ padding: '10px 0', borderBottom: '1px solid #f1f5f9', fontSize: 13 }}>
+                  <div key={t.id} style={{ padding: '10px 0', borderBottom: '1px solid var(--border-subtle)', fontSize: 13 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <strong>{t.ticket_code} · {t.subject}</strong>
                       <ApprovalBadge status={t.status} />
                     </div>
-                    <div style={{ color: '#64748b', fontSize: 12 }}>{t.resolution_notes || t.description}</div>
+                    <div style={{ color: 'var(--text-muted)', fontSize: 12 }}>{t.resolution_notes || t.description}</div>
                   </div>
                 ))}
               </div>

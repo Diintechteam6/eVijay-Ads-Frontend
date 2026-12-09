@@ -191,11 +191,11 @@ export default function AdminClients() {
                     {c.logo_url && <img src={c.logo_url} alt="" style={{ width: 28, height: 28, borderRadius: 6, objectFit: 'cover' }} />}
                     <div>
                       <div style={{ fontWeight: 700 }}>{c.company_name}</div>
-                      <div style={{ fontSize: 11, color: '#64748b' }}>GSTIN: {c.gstin || 'N/A'}</div>
+                      <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>GSTIN: {c.gstin || 'N/A'}</div>
                     </div>
                   </div>
                 </td>
-                <td>{c.contact_person}<div style={{ fontSize: 11, color: '#64748b' }}>{c.email} · {c.mobile}</div></td>
+                <td>{c.contact_person}<div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{c.email} · {c.mobile}</div></td>
                 <td><ApprovalBadge status={c.status} /></td>
                 <td><span className="badge badge-blue">{c.gps_detail_level}</span></td>
                 <td>{c.active_campaign_count} / {c.campaign_count}</td>
@@ -223,7 +223,7 @@ export default function AdminClients() {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
             <div>
               <h3 className="card-title" style={{ margin: 0 }}>{selected.client.company_name} ({selected.client.client_code})</h3>
-              <div style={{ fontSize: 12, color: '#64748b' }}>{selected.client.billing_address} · GSTIN: {selected.client.gstin || 'N/A'}</div>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{selected.client.billing_address} · GSTIN: {selected.client.gstin || 'N/A'}</div>
             </div>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               <select
@@ -252,7 +252,7 @@ export default function AdminClients() {
                     {selected.users.map((u) => (
                       <tr key={u.id}>
                         <td>{u.name}</td>
-                        <td>{u.email || u.mobile}{u.invite_token ? <div style={{ fontSize: 10, color: '#2563eb' }}>Invite: {u.invite_token.slice(0, 12)}...</div> : null}</td>
+                        <td>{u.email || u.mobile}{u.invite_token ? <div style={{ fontSize: 10, color: 'var(--accent-coral)' }}>Invite: {u.invite_token.slice(0, 12)}...</div> : null}</td>
                         <td><span className="badge badge-blue">{u.client_role}</span></td>
                         <td><ApprovalBadge status={u.status} /></td>
                       </tr>
@@ -261,7 +261,7 @@ export default function AdminClients() {
                 </table>
               </div>
 
-              <form onSubmit={handleAddClientUser} style={{ background: '#f8fafc', padding: 12, borderRadius: 10, border: '1px solid #e2e8f0' }}>
+              <form onSubmit={handleAddClientUser} style={{ background: 'var(--surface-muted)', padding: 12, borderRadius: 10, border: '1px solid var(--border)' }}>
                 <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>Add / Invite Client Portal User</div>
                 <div className="grid-2">
                   <div className="field"><label>Full Name</label><input className="input" required value={userForm.name} onChange={(e) => setUserForm({ ...userForm, name: e.target.value })} /></div>
@@ -353,7 +353,7 @@ export default function AdminClients() {
                 <label><input type="checkbox" checked={form.allow_campaign_creation} onChange={(e) => setForm({ ...form, allow_campaign_creation: e.target.checked })} /> Allow self-campaign creation</label>
                 <label><input type="checkbox" checked={form.allow_support_requests} onChange={(e) => setForm({ ...form, allow_support_requests: e.target.checked })} /> Allow support requests</label>
               </div>
-              <hr style={{ border: 'none', borderTop: '1px solid #e2e8f0', margin: '12px 0' }} />
+              <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: '12px 0' }} />
               <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>Initial Client Portal Owner Login</div>
               <div className="grid-3">
                 <div className="field"><label>Owner Name</label><input className="input" value={form.owner_name} onChange={(e) => setForm({ ...form, owner_name: e.target.value })} /></div>

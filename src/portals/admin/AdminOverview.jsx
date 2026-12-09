@@ -92,12 +92,12 @@ export default function AdminOverview({ onNavigate }) {
       <div className="dash-welcome-bar">
         <div>
           <div style={{ fontSize: 18, fontWeight: 800, color: '#ffffff' }}>Operations Command Center</div>
-          <div style={{ fontSize: 12.5, color: '#e2e8f0', marginTop: 3 }}>
+          <div style={{ fontSize: 12.5, color: '#FCE8E2', marginTop: 3 }}>
             Live fleet telemetry, city-wise ad spaces, driver wallets & advertiser revenue in one structured view.
           </div>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" className="btn btn-sm" style={{ background: '#ffffff', color: '#0f172a', borderColor: '#ffffff' }} onClick={() => onNavigate('assignments')}>+ Assign Advertisement</button>
+          <button type="button" className="btn btn-sm" style={{ background: '#ffffff', color: '#542B4B', borderColor: '#ffffff' }} onClick={() => onNavigate('assignments')}>+ Assign Advertisement</button>
           <button type="button" className="btn btn-sm" style={{ background: 'rgba(255,255,255,0.14)', color: '#ffffff', borderColor: 'rgba(255,255,255,0.28)' }} onClick={() => onNavigate('pricing')}>City Pricing</button>
           <button type="button" className="btn btn-sm" style={{ background: 'rgba(255,255,255,0.14)', color: '#ffffff', borderColor: 'rgba(255,255,255,0.28)' }} onClick={() => onNavigate('finance')}>Withdrawals</button>
         </div>

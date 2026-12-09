@@ -69,7 +69,7 @@ export function AdminSupport() {
       <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
         <div>
           <h3 className="card-title" style={{ margin: 0 }}>Operations Support & Red-Button Ad Requests</h3>
-          <div style={{ fontSize: 12, color: '#64748b' }}>Includes requests from partner app's red "I WANT AN AD" button, damaged cover, GPS issues, and client requests.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Includes requests from partner app's red "I WANT AN AD" button, damaged cover, GPS issues, and client requests.</div>
         </div>
         <select className="select" style={{ width: 'auto' }} value={filterType} onChange={(e) => setFilterType(e.target.value)}>
           <option value="">All Requests & Tickets</option>
@@ -99,16 +99,16 @@ export function AdminSupport() {
                 <td><strong>{t.ticket_code}</strong></td>
                 <td>
                   <span className={`badge ${t.ticket_type === 'AD_REQUEST' ? 'badge-red' : 'badge-blue'}`}>{t.ticket_type}</span>
-                  <div style={{ fontSize: 11, color: '#64748b', marginTop: 3 }}>{t.category}</div>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 3 }}>{t.category}</div>
                 </td>
                 <td>
                   <div style={{ fontWeight: 700 }}>{t.subject}</div>
-                  <div style={{ fontSize: 11, color: '#64748b' }}>{t.description}</div>
-                  {t.call_notes && <div style={{ fontSize: 11, color: '#0369a1' }}>Call: {t.call_notes}</div>}
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{t.description}</div>
+                  {t.call_notes && <div style={{ fontSize: 11, color: 'var(--info-purple)' }}>Call: {t.call_notes}</div>}
                 </td>
                 <td>
                   {t.partner_name ? `${t.partner_name} (${t.partner_mobile})` : t.client_name || '—'}
-                  {t.vehicle_code && <div style={{ fontSize: 11, color: '#64748b' }}>{t.vehicle_code}</div>}
+                  {t.vehicle_code && <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{t.vehicle_code}</div>}
                 </td>
                 <td><ApprovalBadge status={t.priority === 'HIGH' || t.priority === 'URGENT' ? 'OPEN' : 'IN_PROGRESS'} /></td>
                 <td><ApprovalBadge status={t.status} /></td>
@@ -383,7 +383,7 @@ export function AdminFinance() {
                     <td><strong>{w.withdrawal_code}</strong></td>
                     <td>
                       <strong>{w.partner_name}</strong> ({w.partner_code})
-                      <div style={{ fontSize: 11, color: '#64748b' }}>{w.partner_mobile} · {w.payout_masked}</div>
+                      <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{w.partner_mobile} · {w.payout_masked}</div>
                     </td>
                     <td style={{ fontWeight: 800 }}>{formatCurrency(w.amount)}</td>
                     <td style={{ fontSize: 12 }}>{formatDateTime(w.requested_at)}</td>
@@ -391,12 +391,12 @@ export function AdminFinance() {
                       {w.status === 'PAID' ? (
                         <>
                           <strong>{w.payment_method}</strong> · {w.transaction_id}
-                          <div style={{ color: '#15803d', fontSize: 11 }}>Paid: {formatDateTime(w.paid_at)}</div>
+                          <div style={{ color: 'var(--success)', fontSize: 11 }}>Paid: {formatDateTime(w.paid_at)}</div>
                         </>
                       ) : w.status === 'REJECTED' ? (
-                        <span style={{ color: '#b91c1c' }}>{w.rejection_reason || 'Rejected'}</span>
+                        <span style={{ color: 'var(--danger)' }}>{w.rejection_reason || 'Rejected'}</span>
                       ) : (
-                        <span style={{ color: '#64748b' }}>{w.payout_method} requested</span>
+                        <span style={{ color: 'var(--text-muted)' }}>{w.payout_method} requested</span>
                       )}
                     </td>
                     <td><ApprovalBadge status={w.status} /></td>
@@ -439,8 +439,8 @@ export function AdminFinance() {
                     <td><strong>{s.full_name}</strong> ({s.partner_code})</td>
                     <td>{s.payout_masked}</td>
                     <td>{formatCurrency(s.gross_earned)}</td>
-                    <td style={{ fontWeight: 700, color: s.pending_payout > 0 ? '#b45309' : '#64748b' }}>{formatCurrency(s.pending_payout)}</td>
-                    <td style={{ color: '#15803d' }}>{formatCurrency(s.paid_amount)}</td>
+                    <td style={{ fontWeight: 700, color: s.pending_payout > 0 ? 'var(--warning-text)' : 'var(--text-muted)' }}>{formatCurrency(s.pending_payout)}</td>
+                    <td style={{ color: 'var(--success)' }}>{formatCurrency(s.paid_amount)}</td>
                     <td>
                       <button type="button" className="btn btn-sm btn-primary" disabled={s.pending_payout <= 0} onClick={() => setPayoutModal(s)}>
                         Pay Pending
@@ -482,7 +482,7 @@ export function AdminFinance() {
                 {invoicesData.invoices.map((inv) => (
                   <tr key={inv.id}>
                     <td><strong>{inv.invoice_number}</strong></td>
-                    <td>{inv.client_name}<div style={{ fontSize: 11, color: '#64748b' }}>{inv.campaign_name}</div></td>
+                    <td>{inv.client_name}<div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{inv.campaign_name}</div></td>
                     <td>{formatCurrency(inv.subtotal_amount)} + {formatCurrency(inv.tax_amount)} ({inv.tax_percent}%)</td>
                     <td><strong>{formatCurrency(inv.total_amount)}</strong></td>
                     <td>{formatCurrency(inv.paid_amount)}</td>
@@ -720,7 +720,7 @@ export function AdminSettingsAudit() {
               <tbody>
                 {staff.map((u) => (
                   <tr key={u.id}>
-                    <td>{u.name}<div style={{ fontSize: 11, color: '#64748b' }}>{u.email}</div></td>
+                    <td>{u.name}<div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{u.email}</div></td>
                     <td><span className="badge badge-blue">{u.role_code}</span></td>
                     <td>
                       <button type="button" className="btn btn-sm" onClick={() => toggle2FA(u)}>
@@ -733,7 +733,7 @@ export function AdminSettingsAudit() {
               </tbody>
             </table>
           </div>
-          <form onSubmit={createStaff} style={{ background: '#f8fafc', padding: 12, borderRadius: 10 }}>
+          <form onSubmit={createStaff} style={{ background: 'var(--surface-muted)', padding: 12, borderRadius: 10 }}>
             <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>Add Staff User</div>
             <div className="grid-2">
               <div className="field"><label>Name</label><input className="input" required value={staffForm.name} onChange={(e) => setStaffForm({ ...staffForm, name: e.target.value })} /></div>
@@ -778,7 +778,7 @@ export function AdminSettingsAudit() {
               {logs.map((l) => (
                 <tr key={l.id}>
                   <td style={{ fontSize: 12 }}>{formatDateTime(l.created_at)}</td>
-                  <td>{l.actor_name} <span style={{ fontSize: 11, color: '#64748b' }}>({l.actor_role || 'SYS'})</span></td>
+                  <td>{l.actor_name} <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>({l.actor_role || 'SYS'})</span></td>
                   <td><strong>{l.action}</strong></td>
                   <td>{l.entity_type} #{l.entity_id}</td>
                 </tr>

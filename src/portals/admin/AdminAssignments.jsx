@@ -320,7 +320,7 @@ export default function AdminAssignments() {
       <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
         <div>
           <h3 className="card-title" style={{ margin: 0 }}>Advertisement Management & Vehicle Assignments</h3>
-          <div style={{ fontSize: 12, color: '#64748b' }}>
+          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
             One shop/company per vehicle strictly enforced. Multiple spaces allowed per shop. Free approved vehicles: <strong>{allVehicles.filter((v) => v.approval_status === 'APPROVED' && !v.active_assignment_id).length}</strong>.
           </div>
         </div>
@@ -349,7 +349,7 @@ export default function AdminAssignments() {
           <option value="STOPPED">STOPPED</option>
           <option value="EXPIRED">EXPIRED</option>
         </select>
-        <span style={{ fontSize: 12, color: '#64748b' }}>Showing {assignments.length} advertisement(s)</span>
+        <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Showing {assignments.length} advertisement(s)</span>
       </div>
 
       <div className="table-wrap">
@@ -373,11 +373,11 @@ export default function AdminAssignments() {
                 <td><strong>{a.assignment_code}</strong></td>
                 <td>
                   <div style={{ fontWeight: 700 }}>{a.client_name}</div>
-                  <div style={{ fontSize: 11, color: '#475569' }}>{a.campaign_name} · {a.creative_title}</div>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{a.campaign_name} · {a.creative_title}</div>
                 </td>
                 <td>
                   <strong>{a.vehicle_code}</strong> ({a.registration_number})
-                  <div style={{ fontSize: 11, color: '#64748b' }}>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
                     {a.vehicle_category === 'TAXI_CAB' ? 'Taxi / Cab' : 'E-Rickshaw'} · {a.partner_name}
                   </div>
                 </td>
@@ -391,14 +391,14 @@ export default function AdminAssignments() {
                 </td>
                 <td style={{ fontSize: 11 }}>
                   <div>{formatDateTime(a.start_at)}</div>
-                  <div style={{ color: '#64748b' }}>→ {formatDateTime(a.actual_end_at || a.planned_end_at)}</div>
+                  <div style={{ color: 'var(--text-muted)' }}>→ {formatDateTime(a.actual_end_at || a.planned_end_at)}</div>
                   <div style={{ marginTop: 2, fontWeight: 600 }}>
                     {a.total_valid_days || 0}d total · {a.completed_days || 0}d done · {a.remaining_days || 0}d left
                   </div>
                 </td>
                 <td style={{ fontSize: 12 }}>
                   <div>Adv: <strong>{formatCurrency(a.advertiser_price_per_day)}/d</strong> ({formatCurrency(a.total_advertiser_price)})</div>
-                  <div style={{ color: '#15803d', fontSize: 11 }}>
+                  <div style={{ color: 'var(--success)', fontSize: 11 }}>
                     Driver: {formatCurrency(a.partner_daily_rate)}/d · Earned: {formatCurrency(a.earned_to_date ?? a.total_earned)}
                   </div>
                 </td>
@@ -530,8 +530,8 @@ export default function AdminAssignments() {
                       <label key={sp.id} style={{
                         display: 'flex', alignItems: 'center', gap: 6, fontSize: 12,
                         padding: '7px 10px', borderRadius: 8, cursor: 'pointer',
-                        border: `1px solid ${checked ? '#2563eb' : '#cbd5e1'}`,
-                        background: checked ? '#eff6ff' : '#f8fafc'
+                        border: `1px solid ${checked ? 'var(--accent-coral)' : 'var(--border)'}`,
+                        background: checked ? 'var(--light-pink)' : 'var(--surface-muted)'
                       }}>
                         <input type="checkbox" checked={checked} onChange={() => toggleFormSpace(sp.name)} />
                         <span><strong>{sp.name}</strong> ({getSpacePriceLabel(sp.name, form.vehicle_category)})</span>
@@ -583,20 +583,20 @@ export default function AdminAssignments() {
                     No free approved vehicles in category {form.vehicle_category}. Expire, complete, or stop an active ad first.
                   </div>
                 ) : (
-                  <div style={{ maxHeight: 165, overflowY: 'auto', border: '1px solid #cbd5e1', borderRadius: 8, padding: 8, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 6 }}>
+                  <div style={{ maxHeight: 165, overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 8, padding: 8, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 6 }}>
                     {eligibleFreeVehicles.map((v) => (
-                      <label key={v.id} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, padding: 6, borderRadius: 6, background: form.vehicle_ids.includes(v.id) ? '#eff6ff' : '#f8fafc', cursor: 'pointer' }}>
+                      <label key={v.id} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, padding: 6, borderRadius: 6, background: form.vehicle_ids.includes(v.id) ? 'var(--light-pink)' : 'var(--surface-muted)', cursor: 'pointer' }}>
                         <input type="checkbox" checked={form.vehicle_ids.includes(v.id)} onChange={() => toggleVehicleSelection(v.id)} />
                         <span>
                           <strong>{v.vehicle_code}</strong> ({v.registration_number})
-                          <div style={{ fontSize: 10, color: '#64748b' }}>{v.partner_name} · {v.city}</div>
+                          <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>{v.partner_name} · {v.city}</div>
                         </span>
                       </label>
                     ))}
                   </div>
                 )}
                 {busyVehicles.length > 0 && (
-                  <div style={{ fontSize: 11, color: '#64748b', marginTop: 6 }}>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 6 }}>
                     Busy vehicles (blocked from second shop):{' '}
                     {busyVehicles.slice(0, 4).map((bv) => `${bv.vehicle_code} (${bv.active_client_name || 'Active'})`).join(', ')}
                     {busyVehicles.length > 4 ? ` +${busyVehicles.length - 4} more` : ''}
@@ -622,7 +622,7 @@ export default function AdminAssignments() {
               <h3 style={{ margin: 0 }}>Update Ad Spaces — {editSpacesModal.vehicle_code}</h3>
               <button type="button" className="btn btn-sm" onClick={() => setEditSpacesModal(null)}>Close</button>
             </div>
-            <p style={{ fontSize: 12, color: '#475569' }}>
+            <p style={{ fontSize: 12, color: 'var(--text-muted)' }}>
               Active Shop/Company: <strong>{editSpacesModal.client_name}</strong> ({editSpacesModal.assignment_code}). Only this shop&apos;s spaces can run on this vehicle.
             </p>
             <form onSubmit={handleUpdateSpacesSubmit}>
@@ -632,7 +632,7 @@ export default function AdminAssignments() {
                   .map((sp) => {
                     const checked = editSpacesSelection.includes(sp.name);
                     return (
-                      <label key={sp.id} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '7px 10px', borderRadius: 8, border: '1px solid #cbd5e1', background: checked ? '#eff6ff' : '#f8fafc', fontSize: 12, cursor: 'pointer' }}>
+                      <label key={sp.id} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '7px 10px', borderRadius: 8, border: '1px solid var(--border)', background: checked ? 'var(--light-pink)' : 'var(--surface-muted)', fontSize: 12, cursor: 'pointer' }}>
                         <input
                           type="checkbox"
                           checked={checked}
@@ -719,7 +719,7 @@ export default function AdminAssignments() {
             </div>
             <h4 style={{ margin: '0 0 6px', fontSize: 13 }}>Installation Verifications ({selectedHistory.verifications.length})</h4>
             {selectedHistory.verifications.map((v) => (
-              <div key={v.id} style={{ display: 'flex', gap: 12, padding: 10, border: '1px solid #e2e8f0', borderRadius: 8, marginBottom: 8 }}>
+              <div key={v.id} style={{ display: 'flex', gap: 12, padding: 10, border: '1px solid var(--border)', borderRadius: 8, marginBottom: 8 }}>
                 {v.photo_url && <img src={v.photo_url} alt="" style={{ width: 64, height: 64, borderRadius: 8, objectFit: 'cover' }} />}
                 <div style={{ fontSize: 12 }}>
                   <strong>{v.verification_type}</strong> by {v.installer_name} · {formatDateTime(v.verified_at)}

@@ -430,9 +430,12 @@ export default function PartnerPortal({ onSwitchPortal }) {
             <div className="partner-header-inner">
               <div>
                 <div style={{ fontWeight: 800, fontSize: 16 }}>eVijay Ads Partner</div>
-                <div style={{ fontSize: 11, color: '#94a3b8' }}>Driver & Vehicle Owner App</div>
+                <div style={{ fontSize: 11, color: 'var(--secondary-peach)' }}>Driver & Vehicle Owner App</div>
               </div>
-              <button type="button" className="btn btn-sm" onClick={() => onSwitchPortal('/')}>Portals</button>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button type="button" className="btn btn-sm" onClick={() => onSwitchPortal('/')}>Home</button>
+                <button type="button" className="btn btn-sm btn-primary" onClick={() => onSwitchPortal('/login')}>Switch Role</button>
+              </div>
             </div>
           </div>
 
@@ -491,7 +494,7 @@ export default function PartnerPortal({ onSwitchPortal }) {
                     if (e.target.files?.[0]) setRegForm({ ...regForm, vehicle_photo: await fileToDataUrl(e.target.files[0]) });
                   }} /></div>
                   <div className="field"><label>Password *</label><input className="input" type="password" required value={regForm.password} onChange={(e) => setRegForm({ ...regForm, password: e.target.value })} placeholder="Create login password" /></div>
-                  <div style={{ background: '#eff6ff', padding: 10, borderRadius: 8, fontSize: 11, marginBottom: 12 }}>
+                  <div style={{ background: 'var(--light-pink)', border: '1px solid var(--secondary-peach)', padding: 10, borderRadius: 8, fontSize: 11, marginBottom: 12, color: 'var(--text)' }}>
                     <label style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
                       <input type="checkbox" checked={regForm.gps_consent_given} onChange={(e) => setRegForm({ ...regForm, gps_consent_given: e.target.checked })} />
                       <span>I consent to eVijay Ads background GPS tracking during active Stepney Cover campaigns to verify route coverage and daily earnings.</span>
@@ -522,8 +525,8 @@ export default function PartnerPortal({ onSwitchPortal }) {
                 width: 36,
                 height: 36,
                 borderRadius: '50%',
-                background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
-                color: '#fff',
+                background: 'linear-gradient(135deg, var(--accent-coral) 0%, var(--secondary-peach) 100%)',
+                color: '#3D1D35',
                 fontWeight: 800,
                 fontSize: 13,
                 display: 'flex',
@@ -542,7 +545,7 @@ export default function PartnerPortal({ onSwitchPortal }) {
                 <div style={{ fontWeight: 800, fontSize: 14.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {profileData?.partner?.full_name || session.user?.name}
                 </div>
-                <div style={{ fontSize: 11, color: '#94a3b8' }}>
+                <div style={{ fontSize: 11, color: 'var(--secondary-peach)' }}>
                   {adsData?.vehicle?.vehicle_code || 'Vehicle'} · {adsData?.vehicle?.registration_number || 'Pending'}
                 </div>
               </div>
@@ -550,7 +553,7 @@ export default function PartnerPortal({ onSwitchPortal }) {
             <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexShrink: 0 }}>
               <ThemeToggle compact />
               <ApprovalBadge status={adsData?.partner_approval_status || 'PENDING'} />
-              <button type="button" className="btn btn-sm" onClick={() => onSwitchPortal('/')}>Portals</button>
+              <button type="button" className="btn btn-sm" onClick={() => onSwitchPortal('/')}>Home</button>
             </div>
           </div>
         </div>
@@ -700,7 +703,7 @@ export default function PartnerPortal({ onSwitchPortal }) {
                   ) : (
                     <div className="partner-spotlight-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                       <div style={{
-                        background: 'linear-gradient(135deg, #991b1b 0%, #dc2626 100%)',
+                        background: 'linear-gradient(135deg, var(--primary-mauve) 0%, var(--danger) 100%)',
                         color: '#fff',
                         padding: '12px 16px',
                         display: 'flex',
@@ -748,14 +751,14 @@ export default function PartnerPortal({ onSwitchPortal }) {
                               <strong style={{ fontSize: 13, color: 'var(--text)' }}>{pa.brand_name || pa.campaign_name}</strong>
                               <AssignmentStatusBadge status={pa.status} />
                             </div>
-                            <div style={{ color: '#475569', marginTop: 4 }}>
+                            <div style={{ color: 'var(--text-muted)', marginTop: 4 }}>
                               {formatDate(pa.start_at)} → {formatDate(pa.actual_end_at || pa.planned_end_at)}
                             </div>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6, paddingTop: 6, borderTop: '1px solid #e2e8f0', fontSize: 12 }}>
-                              <span style={{ color: '#64748b' }}>{pa.active_days} active day(s)</span>
-                              <strong style={{ color: '#15803d' }}>{formatCurrency(pa.earned_amount)}</strong>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6, paddingTop: 6, borderTop: '1px solid var(--border)', fontSize: 12 }}>
+                              <span style={{ color: 'var(--text-muted)' }}>{pa.active_days} active day(s)</span>
+                              <strong style={{ color: 'var(--success)' }}>{formatCurrency(pa.earned_amount)}</strong>
                             </div>
-                            {pa.stop_reason && <div style={{ color: '#b91c1c', fontSize: 11, marginTop: 4 }}>Reason: {pa.stop_reason}</div>}
+                            {pa.stop_reason && <div style={{ color: 'var(--danger)', fontSize: 11, marginTop: 4 }}>Reason: {pa.stop_reason}</div>}
                           </div>
                         ))}
                       </div>
@@ -769,14 +772,14 @@ export default function PartnerPortal({ onSwitchPortal }) {
           {tab === 'earnings' && earningsData && summary && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div className="partner-kpi-grid">
-                <div className="stat-card" style={{ padding: 12, borderLeft: '4px solid #0f172a' }}>
+                <div className="stat-card" style={{ padding: 12, borderLeft: '4px solid var(--primary-mauve)' }}>
                   <div className="stat-label">Total Earnings</div>
                   <div className="stat-value" style={{ fontSize: 20 }}>{formatCurrency(summary.total_earnings ?? summary.gross_earned)}</div>
                   <div className="stat-sub">Completed days earned</div>
                 </div>
-                <div className="stat-card" style={{ padding: 12, borderLeft: '4px solid #16a34a' }}>
+                <div className="stat-card" style={{ padding: 12, borderLeft: '4px solid var(--success)' }}>
                   <div className="stat-label">Available Balance</div>
-                  <div className="stat-value" style={{ fontSize: 20, color: '#15803d' }}>{formatCurrency(summary.available_balance)}</div>
+                  <div className="stat-value" style={{ fontSize: 20, color: 'var(--success)' }}>{formatCurrency(summary.available_balance)}</div>
                   <div className="stat-sub">Ready to withdraw</div>
                 </div>
                 <div className="stat-card" style={{ padding: 12 }}>
@@ -785,11 +788,11 @@ export default function PartnerPortal({ onSwitchPortal }) {
                 </div>
                 <div className="stat-card" style={{ padding: 12 }}>
                   <div className="stat-label">Pending Withdrawal</div>
-                  <div className="stat-value" style={{ fontSize: 18, color: '#b45309' }}>{formatCurrency(summary.pending_withdrawal)}</div>
+                  <div className="stat-value" style={{ fontSize: 18, color: 'var(--warning-text)' }}>{formatCurrency(summary.pending_withdrawal)}</div>
                 </div>
                 <div className="stat-card" style={{ padding: 12 }}>
                   <div className="stat-label">Future Earning</div>
-                  <div className="stat-value" style={{ fontSize: 18, color: '#475569' }}>{formatCurrency(summary.future_earning)}</div>
+                  <div className="stat-value" style={{ fontSize: 18, color: 'var(--text-muted)' }}>{formatCurrency(summary.future_earning)}</div>
                   <div className="stat-sub">Not withdrawable until days complete</div>
                 </div>
                 <div className="stat-card" style={{ padding: 12 }}>
@@ -802,11 +805,11 @@ export default function PartnerPortal({ onSwitchPortal }) {
               </div>
 
               {/* Withdrawal Request Card */}
-              <div className="card" style={{ padding: 12, border: '1px solid #cbd5e1' }}>
+              <div className="card" style={{ padding: 12, border: '1px solid var(--border)' }}>
                 <h4 className="card-title" style={{ marginBottom: 6 }}>Withdraw to Bank / UPI</h4>
-                <div style={{ fontSize: 11.5, color: '#475569', marginBottom: 10 }}>
+                <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginBottom: 10 }}>
                   Registered Payout Account: <strong>{profileData?.partner?.payout_masked || 'Default Payout'}</strong> ·{' '}
-                  Max Withdrawable: <strong style={{ color: '#15803d' }}>{formatCurrency(summary.available_balance)}</strong>
+                  Max Withdrawable: <strong style={{ color: 'var(--success)' }}>{formatCurrency(summary.available_balance)}</strong>
                 </div>
                 <form onSubmit={handleRequestWithdrawal}>
                   <div className="grid-2" style={{ gap: 8 }}>
@@ -847,23 +850,23 @@ export default function PartnerPortal({ onSwitchPortal }) {
               <div className="card" style={{ padding: 12 }}>
                 <h4 className="card-title" style={{ marginBottom: 8 }}>Advertisement-Wise Earnings ({(summary.ad_wise_earnings || []).length})</h4>
                 {(summary.ad_wise_earnings || []).length === 0 ? (
-                  <div style={{ fontSize: 12, color: '#64748b' }}>No advertisements assigned yet.</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>No advertisements assigned yet.</div>
                 ) : (
                   (summary.ad_wise_earnings || []).map((ad) => (
-                    <div key={ad.assignment_id} style={{ padding: '8px 0', borderBottom: '1px solid #f1f5f9', fontSize: 12 }}>
+                    <div key={ad.assignment_id} style={{ padding: '8px 0', borderBottom: '1px solid var(--border-subtle)', fontSize: 12 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <strong>{ad.shop_name || ad.campaign_name}</strong>
                         <AssignmentStatusBadge status={ad.status} />
                       </div>
-                      <div style={{ color: '#475569' }}>
+                      <div style={{ color: 'var(--text-muted)' }}>
                         {ad.campaign_name} · {ad.assignment_code} · ₹{ad.driver_payment_per_day}/day
                       </div>
                       {Array.isArray(ad.ad_spaces) && ad.ad_spaces.length > 0 && (
-                        <div style={{ fontSize: 11, color: '#1d4ed8', marginTop: 2 }}>Spaces: {ad.ad_spaces.join(', ')}</div>
+                        <div style={{ fontSize: 11, color: 'var(--info-purple)', marginTop: 2 }}>Spaces: {ad.ad_spaces.join(', ')}</div>
                       )}
                       <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 4, fontSize: 11.5 }}>
                         <span>Valid: {ad.total_valid_days}d · Done: <strong>{ad.completed_days}d</strong> · Left: {ad.remaining_days}d</span>
-                        <span>Earned: <strong style={{ color: '#15803d' }}>{formatCurrency(ad.earned_to_date)}</strong> · Future: {formatCurrency(ad.future_earning)}</span>
+                        <span>Earned: <strong style={{ color: 'var(--success)' }}>{formatCurrency(ad.earned_to_date)}</strong> · Future: {formatCurrency(ad.future_earning)}</span>
                       </div>
                     </div>
                   ))
@@ -874,21 +877,21 @@ export default function PartnerPortal({ onSwitchPortal }) {
               <div className="card" style={{ padding: 12 }}>
                 <h4 className="card-title" style={{ marginBottom: 8 }}>Withdrawal History ({(earningsData.withdrawals || []).length})</h4>
                 {(earningsData.withdrawals || []).length === 0 ? (
-                  <div style={{ fontSize: 12, color: '#64748b' }}>No withdrawal requests submitted yet.</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>No withdrawal requests submitted yet.</div>
                 ) : (
                   (earningsData.withdrawals || []).map((w) => (
-                    <div key={w.id} style={{ padding: '8px 0', borderBottom: '1px solid #f1f5f9', fontSize: 12 }}>
+                    <div key={w.id} style={{ padding: '8px 0', borderBottom: '1px solid var(--border-subtle)', fontSize: 12 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <strong>{formatCurrency(w.amount)} ({w.payment_method || w.payout_method})</strong>
                         <ApprovalBadge status={w.status} />
                       </div>
-                      <div style={{ color: '#64748b', fontSize: 11 }}>
+                      <div style={{ color: 'var(--text-muted)', fontSize: 11 }}>
                         {w.withdrawal_code} · Requested: {formatDateTime(w.requested_at)}
                         {w.paid_at ? ` · Paid: ${formatDateTime(w.paid_at)}` : ''}
                       </div>
-                      {w.transaction_id && <div style={{ color: '#15803d', fontSize: 11 }}>Txn ID: {w.transaction_id}</div>}
+                      {w.transaction_id && <div style={{ color: 'var(--success)', fontSize: 11 }}>Txn ID: {w.transaction_id}</div>}
                       {w.status === 'REJECTED' && w.rejection_reason && (
-                        <div style={{ color: '#b91c1c', fontSize: 11 }}>Rejected: {w.rejection_reason} (Restored to Available Balance)</div>
+                        <div style={{ color: 'var(--danger)', fontSize: 11 }}>Rejected: {w.rejection_reason} (Restored to Available Balance)</div>
                       )}
                     </div>
                   ))
@@ -898,15 +901,15 @@ export default function PartnerPortal({ onSwitchPortal }) {
               <div className="card" style={{ padding: 12 }}>
                 <h4 className="card-title" style={{ marginBottom: 8 }}>Direct Payout Batches ({earningsData.payouts.length})</h4>
                 {earningsData.payouts.length === 0 ? (
-                  <div style={{ fontSize: 12, color: '#64748b' }}>No direct payouts processed yet.</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>No direct payouts processed yet.</div>
                 ) : (
                   earningsData.payouts.map((py) => (
-                    <div key={py.id} style={{ padding: '8px 0', borderBottom: '1px solid #f1f5f9', fontSize: 12 }}>
+                    <div key={py.id} style={{ padding: '8px 0', borderBottom: '1px solid var(--border-subtle)', fontSize: 12 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                         <strong>{formatCurrency(py.amount)} ({py.payment_method})</strong>
                         <span className="badge badge-green">{py.status}</span>
                       </div>
-                      <div style={{ color: '#64748b' }}>Ref: {py.transaction_reference} · {formatDateTime(py.paid_at)}</div>
+                      <div style={{ color: 'var(--text-muted)' }}>Ref: {py.transaction_reference} · {formatDateTime(py.paid_at)}</div>
                     </div>
                   ))
                 )}
@@ -915,10 +918,10 @@ export default function PartnerPortal({ onSwitchPortal }) {
               <div className="card" style={{ padding: 12 }}>
                 <h4 className="card-title" style={{ marginBottom: 8 }}>Daily Earnings Ledger</h4>
                 {earningsData.ledger.slice(0, 10).map((e) => (
-                  <div key={e.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, padding: '6px 0', borderBottom: '1px solid #f1f5f9' }}>
+                  <div key={e.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, padding: '6px 0', borderBottom: '1px solid var(--border-subtle)' }}>
                     <div>
                       <strong>{e.earning_date}</strong> · {e.campaign_name}
-                      <div style={{ fontSize: 11, color: '#64748b' }}>{e.policy_note}</div>
+                      <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{e.policy_note}</div>
                     </div>
                     <div style={{ textAlign: 'right' }}>
                       <strong>{formatCurrency(e.amount)}</strong>
@@ -936,12 +939,12 @@ export default function PartnerPortal({ onSwitchPortal }) {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div>
                     <div style={{ fontWeight: 800 }}>{profileData.partner.full_name}</div>
-                    <div style={{ fontSize: 12, color: '#64748b' }}>{profileData.partner.partner_code} · {profileData.partner.mobile}</div>
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{profileData.partner.partner_code} · {profileData.partner.mobile}</div>
                     <div style={{ fontSize: 12 }}>{profileData.partner.city} · {profileData.partner.operating_zone}</div>
                   </div>
                   <button type="button" className="btn btn-sm btn-danger" onClick={handleLogout}>Logout</button>
                 </div>
-                <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid #f1f5f9', fontSize: 12 }}>
+                <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border-subtle)', fontSize: 12 }}>
                   <strong>Payout Account:</strong> {profileData.partner.payout_masked}
                 </div>
               </div>
@@ -952,7 +955,7 @@ export default function PartnerPortal({ onSwitchPortal }) {
                   <strong style={{ fontSize: 13 }}>Real-Time Mobile GPS Tracking</strong>
                   <GpsFreshnessBadge freshness={profileData.vehicle?.gps_freshness} />
                 </div>
-                <div style={{ fontSize: 11, color: '#475569', background: '#f8fafc', padding: 8, borderRadius: 8, marginBottom: 8 }}>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)', background: 'var(--surface-muted)', padding: 8, borderRadius: 8, marginBottom: 8 }}>
                   {profileData.gps_config.battery_guidance}
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, fontSize: 12 }}>
@@ -1049,13 +1052,13 @@ export default function PartnerPortal({ onSwitchPortal }) {
                 <div style={{ marginTop: 12 }}>
                   <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>My Ad Requests & Tickets ({ticketsData.tickets.length})</div>
                   {ticketsData.tickets.map((t) => (
-                    <div key={t.id} style={{ padding: '7px 0', borderBottom: '1px solid #f1f5f9', fontSize: 12 }}>
+                    <div key={t.id} style={{ padding: '7px 0', borderBottom: '1px solid var(--border-subtle)', fontSize: 12 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                         <strong>{t.ticket_code} · {t.category}</strong>
                         <ApprovalBadge status={t.status} />
                       </div>
                       <div>{t.subject}</div>
-                      {t.resolution_notes && <div style={{ color: '#15803d', fontSize: 11 }}>Update: {t.resolution_notes}</div>}
+                      {t.resolution_notes && <div style={{ color: 'var(--success)', fontSize: 11 }}>Update: {t.resolution_notes}</div>}
                     </div>
                   ))}
                 </div>

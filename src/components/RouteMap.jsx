@@ -68,8 +68,8 @@ function getVehicleCoords(v) {
 
 function buildInfoWindowHtml(v, gpsDetailLevel) {
   const status = v.gps_freshness?.status || 'UNAVAILABLE';
-  const badgeBg = status === 'ONLINE' ? '#dcfce7' : status === 'STALE' ? '#fef3c7' : '#f1f5f9';
-  const badgeColor = status === 'ONLINE' ? '#166534' : status === 'STALE' ? '#92400e' : '#475569';
+  const badgeBg = status === 'ONLINE' ? '#E6F4EC' : status === 'STALE' ? '#FEF3E2' : '#F3EAF0';
+  const badgeColor = status === 'ONLINE' ? '#2E8B57' : status === 'STALE' ? '#B86E12' : '#806A7B';
   const statusLabel = status === 'ONLINE' ? 'LIVE GPS' : status === 'STALE' ? 'STALE GPS' : 'GPS Unavailable';
   const vehicleNumber = v.registration_number || v.masked_identifier || v.vehicle_code;
   const catLabel = v.vehicle_category === 'TAXI_CAB' ? 'Taxi / Cab' : 'E-Rickshaw';
@@ -79,19 +79,19 @@ function buildInfoWindowHtml(v, gpsDetailLevel) {
   const coords = getVehicleCoords(v);
 
   return `
-    <div style="font-family:system-ui,-apple-system,sans-serif;min-width:230px;max-width:290px;color:#0f172a;font-size:12px;line-height:1.45;">
+    <div style="font-family:system-ui,-apple-system,sans-serif;min-width:230px;max-width:290px;color:#302331;font-size:12px;line-height:1.45;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
-        <strong style="font-size:13px;">${escapeHtml(vehicleNumber)}</strong>
+        <strong style="font-size:13px;color:#3D1D35;">${escapeHtml(vehicleNumber)}</strong>
         <span style="padding:2px 7px;border-radius:999px;font-size:10px;font-weight:700;background:${badgeBg};color:${badgeColor};">${escapeHtml(statusLabel)}</span>
       </div>
-      <div style="color:#475569;margin-bottom:4px;">Code: <strong>${escapeHtml(v.vehicle_code)}</strong> • ${escapeHtml(catLabel)}</div>
+      <div style="color:#806A7B;margin-bottom:4px;">Code: <strong>${escapeHtml(v.vehicle_code)}</strong> • ${escapeHtml(catLabel)}</div>
       ${v.partner_name ? `<div><strong>Driver:</strong> ${escapeHtml(v.partner_name)}</div>` : ''}
       ${v.partner_mobile ? `<div><strong>Mobile:</strong> ${escapeHtml(v.partner_mobile)}</div>` : ''}
       <div><strong>Location:</strong> ${escapeHtml(v.operating_zone || 'City Route')}, ${escapeHtml(v.city || '—')}</div>
-      ${gpsDetailLevel !== 'AREA_ONLY' && coords ? `<div style="color:#64748b;font-size:11px;">Coords: ${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}${v.last_gps_speed ? ` • ${Number(v.last_gps_speed).toFixed(0)} km/h` : ''}</div>` : ''}
+      ${gpsDetailLevel !== 'AREA_ONLY' && coords ? `<div style="color:#806A7B;font-size:11px;">Coords: ${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}${v.last_gps_speed ? ` • ${Number(v.last_gps_speed).toFixed(0)} km/h` : ''}</div>` : ''}
       ${v.active_campaign_name ? `<div style="margin-top:4px;"><strong>Active Ad:</strong> ${escapeHtml(v.active_campaign_name)}${v.active_client_name ? ` (${escapeHtml(v.active_client_name)})` : ''}</div>` : ''}
-      ${spacesText ? `<div style="color:#334155;"><strong>Spaces:</strong> ${escapeHtml(spacesText)}</div>` : ''}
-      <div style="margin-top:6px;padding-top:5px;border-top:1px solid #e2e8f0;color:#475569;font-size:11px;">
+      ${spacesText ? `<div style="color:#542B4B;"><strong>Spaces:</strong> ${escapeHtml(spacesText)}</div>` : ''}
+      <div style="margin-top:6px;padding-top:5px;border-top:1px solid #EADDE5;color:#806A7B;font-size:11px;">
         <div><strong>Last Location Update:</strong> ${escapeHtml(v.last_gps_at ? formatDateTime(v.last_gps_at) : 'GPS Unavailable')}</div>
         <div><strong>Last Active Time:</strong> ${escapeHtml(formatRelativeTime(v.last_gps_at))}</div>
       </div>
@@ -201,11 +201,11 @@ export default function RouteMap({
             map,
             center: { lat, lng },
             radius: 900,
-            strokeColor: '#2563eb',
-            strokeOpacity: 0.8,
+            strokeColor: '#E87963',
+            strokeOpacity: 0.85,
             strokeWeight: 1.5,
-            fillColor: '#2563eb',
-            fillOpacity: 0.12
+            fillColor: '#E87963',
+            fillOpacity: 0.14
           });
           circle.addListener('click', () => {
             infoWindowRef.current?.setContent(
@@ -233,7 +233,7 @@ export default function RouteMap({
             map,
             path: pathCoords,
             geodesic: true,
-            strokeColor: '#2563eb',
+            strokeColor: '#542B4B',
             strokeOpacity: 0.9,
             strokeWeight: 4
           });
@@ -246,7 +246,7 @@ export default function RouteMap({
             icon: {
               path: gmaps.SymbolPath.CIRCLE,
               scale: 6,
-              fillColor: '#0f172a',
+              fillColor: '#3D1D35',
               fillOpacity: 1,
               strokeColor: '#ffffff',
               strokeWeight: 2
@@ -262,7 +262,7 @@ export default function RouteMap({
             icon: {
               path: gmaps.SymbolPath.CIRCLE,
               scale: 8,
-              fillColor: '#16a34a',
+              fillColor: '#2E8B57',
               fillOpacity: 1,
               strokeColor: '#ffffff',
               strokeWeight: 2.5
@@ -291,17 +291,17 @@ export default function RouteMap({
           map,
           center: coords,
           radius: 1000,
-          strokeColor: '#2563eb',
+          strokeColor: '#E87963',
           strokeOpacity: 0.75,
           strokeWeight: 1.5,
-          fillColor: '#2563eb',
-          fillOpacity: 0.1
+          fillColor: '#E87963',
+          fillOpacity: 0.12
         });
         overlaysRef.current.push(zoneCircle);
       }
 
       const status = v.gps_freshness?.status || 'UNAVAILABLE';
-      const fillColor = status === 'ONLINE' ? '#16a34a' : status === 'STALE' ? '#d97706' : '#64748b';
+      const fillColor = status === 'ONLINE' ? '#2E8B57' : status === 'STALE' ? '#F4A340' : '#806A7B';
       const isSelected = Boolean(selectedVehicleId) && String(selectedVehicleId) === vid;
 
       const marker = new gmaps.Marker({
@@ -313,12 +313,12 @@ export default function RouteMap({
           scale: isSelected ? 11 : 8.5,
           fillColor,
           fillOpacity: 1,
-          strokeColor: isSelected ? '#0f172a' : '#ffffff',
+          strokeColor: isSelected ? '#542B4B' : '#ffffff',
           strokeWeight: isSelected ? 3 : 2
         },
         label: {
           text: String(v.vehicle_code || ''),
-          color: '#0f172a',
+          color: '#302331',
           fontSize: '10px',
           fontWeight: '700'
         },
@@ -356,14 +356,14 @@ export default function RouteMap({
       <div style={{
         height,
         borderRadius: 12,
-        border: '1px dashed #cbd5e1',
-        background: '#f8fafc',
+        border: '1px dashed var(--input-border)',
+        background: 'var(--surface-muted)',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
         padding: 20,
-        color: '#64748b',
+        color: 'var(--text-muted)',
         textAlign: 'center'
       }}>
         <strong>GPS Location Sharing Disabled for Client Policy</strong>
@@ -495,7 +495,7 @@ export default function RouteMap({
       )}
 
       {gaps.length > 0 && (
-        <div style={{ background: '#fffbeb', borderTop: '1px solid #fde68a', padding: '8px 12px', fontSize: 12, color: '#92400e' }}>
+        <div style={{ background: 'var(--warning-bg)', borderTop: '1px solid var(--warning)', padding: '8px 12px', fontSize: 12, color: 'var(--warning-text)' }}>
           <strong>Tracking Gaps Detected ({gaps.length}):</strong>{' '}
           {gaps.map((g, i) => (
             <span key={i}>

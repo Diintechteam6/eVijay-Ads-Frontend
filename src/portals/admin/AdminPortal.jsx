@@ -72,14 +72,17 @@ export default function AdminPortal({ onSwitchPortal }) {
 
   if (!session) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, background: '#0f172a' }}>
-        <div className="card" style={{ maxWidth: 440, width: '100%', padding: 26 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, background: 'var(--hub-bg)' }}>
+        <div className="card" style={{ maxWidth: 440, width: '100%', padding: 28 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, gap: 8 }}>
             <span className="badge badge-blue">Admin Web Dashboard</span>
-            <button type="button" className="btn btn-sm" onClick={() => onSwitchPortal('/')}>All Portals</button>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button type="button" className="btn btn-sm" onClick={() => onSwitchPortal('/')}>Home</button>
+              <button type="button" className="btn btn-sm btn-mauve" onClick={() => onSwitchPortal('/login')}>Switch Role</button>
+            </div>
           </div>
-          <h2 style={{ margin: '0 0 4px' }}>eVijay Ads Admin Login</h2>
-          <p style={{ margin: '0 0 18px', fontSize: 13, color: '#64748b' }}>Super Admin, Operations, Finance & Support Staff access</p>
+          <h2 style={{ margin: '0 0 4px', color: 'var(--text-strong)' }}>eVijay Ads Admin Login</h2>
+          <p style={{ margin: '0 0 18px', fontSize: 13, color: 'var(--text-muted)' }}>Super Admin, Operations, Finance & Support Staff access</p>
 
           {error && <div className="alert-banner alert-error">{error}</div>}
 
@@ -168,13 +171,13 @@ export default function AdminPortal({ onSwitchPortal }) {
   return (
     <div className="portal-shell">
       <aside className="sidebar">
-        <div className="sidebar-brand">
-          <div className="sidebar-logo-mark">eV</div>
-          <div>
-            <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)', lineHeight: 1.2 }}>eVijay Ads</div>
-            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Admin Operations</div>
+          <div className="sidebar-brand">
+            <div className="sidebar-logo-mark">eV</div>
+            <div>
+              <div className="sidebar-brand-title">eVijay Ads</div>
+              <div className="sidebar-brand-sub">Admin Operations</div>
+            </div>
           </div>
-        </div>
         <div className="sidebar-nav">
           {navItems.map((item, idx) => {
             const showHeader = idx === 0 || navItems[idx - 1].section !== item.section;
@@ -195,16 +198,16 @@ export default function AdminPortal({ onSwitchPortal }) {
         </div>
         <div className="sidebar-footer">
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-            <div style={{ width: 32, height: 32, borderRadius: '50%', background: 'var(--primary-soft)', border: '1px solid var(--primary-border)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 11, flexShrink: 0 }}>
+            <div style={{ width: 32, height: 32, borderRadius: '50%', background: 'var(--accent-coral)', border: '1px solid rgba(255,255,255,0.25)', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 11, flexShrink: 0 }}>
               {String(user?.name || 'AD').split(' ').slice(0, 2).map((p) => p[0]).join('').toUpperCase()}
             </div>
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontWeight: 700, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user?.name}</div>
-              <div style={{ color: 'var(--text-muted)', fontSize: 11 }}>{user?.role_display_name}</div>
+              <div style={{ fontWeight: 700, color: '#FFFFFF', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user?.name}</div>
+              <div style={{ color: 'var(--secondary-peach)', fontSize: 11 }}>{user?.role_display_name}</div>
             </div>
           </div>
           <div style={{ display: 'flex', gap: 6 }}>
-            <button type="button" className="btn btn-sm" style={{ flex: 1 }} onClick={() => onSwitchPortal('/')}>Portals</button>
+            <button type="button" className="btn btn-sm" style={{ flex: 1 }} onClick={() => onSwitchPortal('/')}>Home</button>
             <button type="button" className="btn btn-sm btn-danger" style={{ flex: 1 }} onClick={handleLogout}>Logout</button>
           </div>
         </div>
