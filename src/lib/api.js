@@ -1,10 +1,12 @@
+import { APP_ENV } from './env';
+
 const STORAGE_KEYS = {
   ADMIN: 'evijay_admin_session',
   CLIENT: 'evijay_client_session',
   PARTNER: 'evijay_partner_session'
 };
 
-export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+export const API_BASE_URL = APP_ENV.apiBaseUrl;
 
 export function apiUrl(path) {
   if (!path || path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:')) {

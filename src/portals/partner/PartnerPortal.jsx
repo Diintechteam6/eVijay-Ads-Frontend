@@ -10,6 +10,7 @@ import {
   getStoredSession,
   saveStoredSession
 } from '../../lib/api';
+import { APP_ENV } from '../../lib/env';
 import {
   INITIAL_MARKETPLACE,
   getAdSpaceLabel,
@@ -1819,7 +1820,7 @@ export default function PartnerPortal({ onSwitchPortal }) {
           {activePage === 'help' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <a
-                href={`tel:${profileData?.support_phone || '+91-9876543210'}`}
+                href={`tel:${profileData?.support_phone || APP_ENV.supportPhone}`}
                 style={{
                   background: 'linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)',
                   color: '#ffffff',
@@ -1838,7 +1839,7 @@ export default function PartnerPortal({ onSwitchPortal }) {
                   </div>
                   <div>
                     <div style={{ fontSize: 'var(--fs-2xl)', fontWeight: 900, lineHeight: 1.1 }}>SOS</div>
-                    <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 700 }}>{t.callNow} ({profileData?.support_phone || '+91-9876543210'})</div>
+                    <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 700 }}>{t.callNow} ({profileData?.support_phone || APP_ENV.supportPhone})</div>
                   </div>
                 </div>
                 <span style={{ fontSize: 'var(--fs-3xl)' }}>🚨</span>

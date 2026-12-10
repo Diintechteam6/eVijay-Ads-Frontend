@@ -105,6 +105,8 @@ function buildInfoWindowHtml(v, gpsDetailLevel) {
  * 2) Clickable markers with InfoWindow (Vehicle Number, Driver, Mobile, Location Details, Last Update & Active Time)
  * 3) Saved GPS route Polyline & privacy Zone-Only Circle mode (never falls back to another map library)
  */
+import { APP_ENV } from '../lib/env';
+
 export default function RouteMap({
   vehicles = [],
   routePoints = [],
@@ -115,7 +117,7 @@ export default function RouteMap({
   onSelectVehicle = null,
   selectedVehicleId = null
 }) {
-  const apiKey = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '').trim();
+  const apiKey = APP_ENV.googleMapsApiKey;
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const overlaysRef = useRef([]);

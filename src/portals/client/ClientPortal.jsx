@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   apiRequest,
   apiUrl,
   clearStoredSession,
+  compressImageToDataUrl,
   formatCurrency,
   formatDate,
   formatDateTime,
@@ -10,11 +11,13 @@ import {
   getStoredSession,
   saveStoredSession
 } from '../../lib/api';
+import { APP_ENV } from '../../lib/env';
 import { createPortalSocket } from '../../lib/socket';
 import { ApprovalBadge, AssignmentStatusBadge, GpsFreshnessBadge } from '../../components/Badges';
 import RouteMap from '../../components/RouteMap';
 import ThemeToggle from '../../components/ThemeToggle';
 import GoogleSignInButton from '../../components/GoogleSignInButton';
+import { CLIENT_I18N } from './clientI18n';
 
 export default function ClientPortal({ onSwitchPortal }) {
   const [session, setSession] = useState(() => getStoredSession('CLIENT'));
@@ -23,6 +26,14 @@ export default function ClientPortal({ onSwitchPortal }) {
   const [authError, setAuthError] = useState('');
 
   const [tab, setTab] = useState('home'); // home | map | campaigns | billing | requests
+  const [lang, setLang] = useState('en'); // en | hi
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [photoUploading, setPhotoUploading] = useState(false);
+  const [profileFeedback, setProfileFeedback] = useState('');
+  const [profileForm, setProfileForm] = useState({ name: '', mobile: '', brand_name: '', contact_person: '' });
+  const avatarInputRef = useRef(null);
   const [homeData, setHomeData] = useState(null);
   const [campaignsData, setCampaignsData] = useState([]);
   const [billingData, setBillingData] = useState(null);
@@ -198,14 +209,14 @@ export default function ClientPortal({ onSwitchPortal }) {
 
   if (!session) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, background: 'var(--hub-bg)' }}>
-        <div className="card" style={{ maxWidth: 460, width: '100%', padding: 28 }}>
+      <div className="client-login-shell" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, background: 'var(--hub-bg)' }}>
+        <div className="card client-login-card" style={{ maxWidth: 460, width: '100%', padding: 28 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, gap: 8 }}>
             <span className="badge badge-blue">Client / Advertiser Portal</span>
             <button type="button" className="btn btn-sm" onClick={() => onSwitchPortal('/')}>Home</button>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '0 0 4px' }}>
-            <img src="/images/evijay-logo.jpg" alt="eVijay Ads" className="brand-logo-img" style={{ width: 38, height: 38 }} />
+            <img src="/images/evijay-logo.jpg" alt={APP_ENV.appName} className="brand-logo-img" style={{ width: 38, height: 38 }} />
             <h2 style={{ margin: 0, color: 'var(--text-strong)' }}>Advertiser Workspace Login</h2>
           </div>
           <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--text-muted)' }}>Strict multi-tenant isolated campaign & GPS route tracking</p>
@@ -296,9 +307,102 @@ export default function ClientPortal({ onSwitchPortal }) {
     requests: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
   };
 
+  const ct = CLIENT_I18N[lang];
+  const allowSupport = Boolean(user?.client_settings?.allow_support_requests);
+  const mobileNavTabs = [
+    { id: 'home', label: ct.tabs.home, icon: clientNavIcons.home },
+    { id: 'map', label: ct.tabs.map, icon: clientNavIcons.map },
+    { id: 'campaigns', label: ct.tabs.campaigns, icon: clientNavIcons.campaigns },
+    { id: 'billing', label: ct.tabs.billing, icon: clientNavIcons.billing },
+    ...(allowSupport ? [{ id: 'requests', label: ct.tabs.requests, icon: clientNavIcons.requests }] : [])
+  ];
+
+  const avatarRaw = user?.avatar_url || client?.logo_url || '';
+  const avatarSrc = avatarRaw ? apiUrl(avatarRaw) : '';
+  const userInitials = String(user?.name || client?.brand_name || 'CL').trim().slice(0, 2).toUpperCase();
+
+  function openProfileDrawer(startEditing = false) {
+    setProfileForm({
+      name: user?.name || '',
+      mobile: user?.mobile || client?.mobile || '',
+      brand_name: client?.brand_name || user?.brand_name || '',
+      contact_person: client?.contact_person || user?.name || ''
+    });
+    setProfileFeedback('');
+    setEditingProfile(startEditing);
+    setMobileMenuOpen(true);
+  }
+
+  async function handleAvatarChange(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setPhotoUploading(true);
+    setProfileFeedback('');
+    setError('');
+    try {
+      const dataUrl = await compressImageToDataUrl(file, 420, 0.85);
+      const res = await apiRequest('CLIENT', '/api/client/profile', {
+        method: 'PATCH',
+        body: { avatar_photo: dataUrl }
+      });
+      if (res?.user) {
+        const nextSession = { ...session, user: res.user };
+        saveStoredSession('CLIENT', nextSession);
+        setSession(nextSession);
+      }
+      if (res?.client) {
+        setHomeData((prev) => (prev ? { ...prev, client: res.client } : prev));
+      }
+      setProfileFeedback(ct.profile.photoSuccess);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setPhotoUploading(false);
+    }
+  }
+
+  async function handleSaveProfile(e) {
+    e.preventDefault();
+    setProfileSaving(true);
+    setProfileFeedback('');
+    setError('');
+    try {
+      const res = await apiRequest('CLIENT', '/api/client/profile', {
+        method: 'PATCH',
+        body: profileForm
+      });
+      if (res?.user) {
+        const nextSession = { ...session, user: res.user };
+        saveStoredSession('CLIENT', nextSession);
+        setSession(nextSession);
+      }
+      if (res?.client) {
+        setHomeData((prev) => (prev ? { ...prev, client: res.client } : prev));
+      }
+      setEditingProfile(false);
+      setProfileFeedback(ct.profile.saveSuccess);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setProfileSaving(false);
+    }
+  }
+
+  function toggleLang() {
+    setLang((prev) => (prev === 'en' ? 'hi' : 'en'));
+  }
+
+  function selectClientTab(nextTab) {
+    setTab(nextTab);
+    setSelectedVehicle(null);
+    setMobileMenuOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
   return (
-    <div className="portal-shell">
-      <aside className="sidebar">
+    <div className="portal-shell client-portal-shell">
+      <aside className="sidebar client-desktop-sidebar">
         <div className="sidebar-brand">
           {client?.logo_url ? (
             <img src={client.logo_url} alt="" style={{ width: 38, height: 38, borderRadius: 10, objectFit: 'cover', flexShrink: 0 }} />
@@ -309,124 +413,193 @@ export default function ClientPortal({ onSwitchPortal }) {
             <div className="sidebar-brand-title" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {client?.brand_name || user?.client_name}
             </div>
-            <div className="sidebar-brand-sub">{user?.client_code} • Advertiser Portal</div>
+            <div className="sidebar-brand-sub">{user?.client_code} • {ct.portalTag}</div>
           </div>
         </div>
         <div className="sidebar-nav">
-          <div className="sidebar-section-label">Workspace</div>
-          <button type="button" className={`nav-item ${tab === 'home' ? 'active' : ''}`} onClick={() => { setTab('home'); setSelectedVehicle(null); }}>
-            <span style={{ display: 'inline-flex' }}>{clientNavIcons.home}</span><span>Home Overview</span>
+          <div className="sidebar-section-label">{ct.sections.workspace}</div>
+          <button type="button" className={`nav-item ${tab === 'home' ? 'active' : ''}`} onClick={() => selectClientTab('home')}>
+            <span style={{ display: 'inline-flex' }}>{clientNavIcons.home}</span><span>{ct.tabs.homeFull}</span>
           </button>
-          <button type="button" className={`nav-item ${tab === 'map' ? 'active' : ''}`} onClick={() => { setTab('map'); setSelectedVehicle(null); }}>
-            <span style={{ display: 'inline-flex' }}>{clientNavIcons.map}</span><span>Live Map</span>
+          <button type="button" className={`nav-item ${tab === 'map' ? 'active' : ''}`} onClick={() => selectClientTab('map')}>
+            <span style={{ display: 'inline-flex' }}>{clientNavIcons.map}</span><span>{ct.tabs.map}</span>
           </button>
-          <button type="button" className={`nav-item ${tab === 'campaigns' ? 'active' : ''}`} onClick={() => setTab('campaigns')}>
-            <span style={{ display: 'inline-flex' }}>{clientNavIcons.campaigns}</span><span>Campaigns & Vehicles</span>
+          <button type="button" className={`nav-item ${tab === 'campaigns' ? 'active' : ''}`} onClick={() => selectClientTab('campaigns')}>
+            <span style={{ display: 'inline-flex' }}>{clientNavIcons.campaigns}</span><span>{ct.tabs.campaignsFull}</span>
           </button>
-          <div className="sidebar-section-label">Account & Billing</div>
-          <button type="button" className={`nav-item ${tab === 'billing' ? 'active' : ''}`} onClick={() => { setTab('billing'); setSelectedVehicle(null); }}>
-            <span style={{ display: 'inline-flex' }}>{clientNavIcons.billing}</span><span>Billing & Invoices</span>
+          <div className="sidebar-section-label">{ct.sections.accountBilling}</div>
+          <button type="button" className={`nav-item ${tab === 'billing' ? 'active' : ''}`} onClick={() => selectClientTab('billing')}>
+            <span style={{ display: 'inline-flex' }}>{clientNavIcons.billing}</span><span>{ct.tabs.billingFull}</span>
           </button>
-          {user?.client_settings?.allow_support_requests && (
-            <button type="button" className={`nav-item ${tab === 'requests' ? 'active' : ''}`} onClick={() => { setTab('requests'); setSelectedVehicle(null); }}>
-              <span style={{ display: 'inline-flex' }}>{clientNavIcons.requests}</span><span>Requests & Support</span>
+          {allowSupport && (
+            <button type="button" className={`nav-item ${tab === 'requests' ? 'active' : ''}`} onClick={() => selectClientTab('requests')}>
+              <span style={{ display: 'inline-flex' }}>{clientNavIcons.requests}</span><span>{ct.tabs.requestsFull}</span>
             </button>
           )}
         </div>
         <div className="sidebar-footer">
-          <div style={{ marginBottom: 10 }}>
-            <div style={{ fontWeight: 700, color: '#FFFFFF' }}>{user?.name}</div>
-            <div style={{ color: 'var(--secondary-peach)', fontSize: 11 }}>{user?.client_role}</div>
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={() => openProfileDrawer(false)}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') openProfileDrawer(false); }}
+            style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, cursor: 'pointer', padding: '6px 8px', borderRadius: 10, background: 'rgba(255,255,255,0.08)' }}
+          >
+            {avatarSrc ? (
+              <img src={avatarSrc} alt={user?.name || 'Profile'} style={{ width: 34, height: 34, borderRadius: '50%', objectFit: 'cover', border: '1.5px solid var(--secondary-peach)', flexShrink: 0 }} />
+            ) : (
+              <div className="sidebar-logo-mark" style={{ width: 34, height: 34, borderRadius: '50%', fontSize: 12 }}>{userInitials}</div>
+            )}
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div style={{ fontWeight: 700, color: '#FFFFFF', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user?.name}</div>
+              <div style={{ color: 'var(--secondary-peach)', fontSize: 11 }}>{user?.client_role} · {ct.profile.title}</div>
+            </div>
           </div>
           <div style={{ display: 'flex', gap: 6 }}>
-            <button type="button" className="btn btn-sm" style={{ flex: 1 }} onClick={() => onSwitchPortal('/')}>Home</button>
-            <button type="button" className="btn btn-sm btn-danger" style={{ flex: 1 }} onClick={handleLogout}>Logout</button>
+            <button type="button" className="btn btn-sm" style={{ flex: 1 }} onClick={() => onSwitchPortal('/')}>{ct.home}</button>
+            <button type="button" className="btn btn-sm btn-danger" style={{ flex: 1 }} onClick={handleLogout}>{ct.logout}</button>
           </div>
         </div>
       </aside>
 
+      {/* Fixed Compact Phone Header (Profile Avatar at top-right where menu button sits) */}
+      <header className="client-mobile-header">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0, flex: 1 }}>
+          {client?.logo_url ? (
+            <img src={apiUrl(client.logo_url)} alt="" className="client-mobile-avatar" />
+          ) : (
+            <img src="/images/evijay-logo.jpg" alt={APP_ENV.appName} className="brand-logo-img" style={{ width: 34, height: 34 }} />
+          )}
+          <div style={{ minWidth: 0 }}>
+            <div className="client-mobile-brand">{client?.brand_name || client?.company_name || APP_ENV.appName}</div>
+            <div className="client-mobile-sub">
+              <span>{mobileNavTabs.find((m) => m.id === tab)?.label || ct.tabs.home}</span>
+              {client?.gps_detail_level && <span className="client-mobile-gps-dot">• {client.gps_detail_level}</span>}
+            </div>
+          </div>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+          {tab !== 'map' && (
+            <button type="button" className="client-mobile-quick-btn" onClick={() => selectClientTab('map')} aria-label={ct.tabs.map} title={ct.tabs.map}>
+              {clientNavIcons.map}
+            </button>
+          )}
+          <button
+            type="button"
+            className="client-profile-trigger"
+            onClick={() => openProfileDrawer(false)}
+            aria-label={ct.profile.title}
+            title={ct.profile.title}
+          >
+            {avatarSrc ? (
+              <img src={avatarSrc} alt={user?.name || 'Profile'} className="client-profile-trigger-img" />
+            ) : (
+              <span className="client-profile-trigger-initials">{userInitials}</span>
+            )}
+            <span className="client-profile-trigger-dot" />
+          </button>
+        </div>
+      </header>
+
       <main className="main-area">
-        <header className="topbar">
+        <header className="topbar client-desktop-topbar">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <strong style={{ fontSize: 16, color: 'var(--text)' }}>{client?.company_name || 'Advertiser Workspace'}</strong>
-            <span className="badge badge-blue">GPS Policy: {client?.gps_detail_level}</span>
+            <strong style={{ fontSize: 16, color: 'var(--text)' }}>{client?.company_name || ct.workspaceTitle}</strong>
+            <span className="badge badge-blue">{ct.gpsPolicy}: {client?.gps_detail_level}</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <button type="button" className="btn btn-sm lp-lang-btn" onClick={toggleLang}>
+              {ct.langToggleBtn}
+            </button>
             <ThemeToggle />
-            <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Tenant Isolated Workspace</span>
+            <button
+              type="button"
+              className="client-profile-trigger client-desktop-profile-btn"
+              onClick={() => openProfileDrawer(false)}
+              aria-label={ct.profile.title}
+              title={ct.profile.title}
+            >
+              {avatarSrc ? (
+                <img src={avatarSrc} alt={user?.name || 'Profile'} className="client-profile-trigger-img" />
+              ) : (
+                <span className="client-profile-trigger-initials">{userInitials}</span>
+              )}
+              <span className="client-profile-trigger-dot" />
+            </button>
           </div>
         </header>
 
-        <div className="content-pad">
+        <div className="content-pad client-content-pad">
           {error && <div className="alert-banner alert-error">{error}</div>}
           {msg && <div className="alert-banner alert-success">{msg}</div>}
 
           {tab === 'home' && summary && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+            <div key="client-home" className="client-tab-pane" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               <div className="dash-welcome-bar">
                 <div>
-                  <div style={{ fontSize: 18, fontWeight: 800, color: '#ffffff' }}>
-                    Welcome, {client?.brand_name || client?.company_name || 'Advertiser'}
+                  <div style={{ fontSize: 'clamp(16px, 4vw, 19px)', fontWeight: 800, color: '#ffffff' }}>
+                    {ct.welcomePrefix} {client?.brand_name || client?.company_name || 'Advertiser'}
                   </div>
-                  <div style={{ fontSize: 12.5, color: '#FCE8E2', marginTop: 3 }}>
-                    Track your active vehicle advertisements, live Google Map routes, and campaign billing in real time.
+                  <div style={{ fontSize: 12.5, color: '#FCE8E2', marginTop: 3, lineHeight: 1.45 }}>
+                    {ct.welcomeSub}
                   </div>
                 </div>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <button type="button" className="btn btn-sm" style={{ background: '#ffffff', color: '#542B4B', borderColor: '#ffffff' }} onClick={() => setTab('map')}>Open Live City Map →</button>
-                  <button type="button" className="btn btn-sm" style={{ background: 'rgba(255,255,255,0.14)', color: '#ffffff', borderColor: 'rgba(255,255,255,0.28)' }} onClick={() => setTab('campaigns')}>Inspect All Vehicles</button>
+                <div className="client-welcome-actions" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button type="button" className="btn btn-sm" style={{ background: '#ffffff', color: '#542B4B', borderColor: '#ffffff' }} onClick={() => selectClientTab('map')}>{ct.btnLiveMap}</button>
+                  <button type="button" className="btn btn-sm" style={{ background: 'rgba(255,255,255,0.14)', color: '#ffffff', borderColor: 'rgba(255,255,255,0.28)' }} onClick={() => selectClientTab('campaigns')}>{ct.btnInspectVehicles}</button>
                 </div>
               </div>
 
-              <div className="grid-4">
+              <div className="grid-4 client-kpi-grid">
                 <div className="stat-card">
                   <div className="stat-card-head">
-                    <div className="stat-label">Active Campaigns</div>
+                    <div className="stat-label">{ct.kpis.activeCampaigns}</div>
                     <span className="stat-icon" style={{ background: 'var(--primary-soft)', color: 'var(--primary)' }}>
                       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 11l18-5v12L3 14v-3z" /></svg>
                     </span>
                   </div>
                   <div className="stat-value">{summary.active_campaigns}</div>
-                  <div className="stat-sub">{summary.total_campaigns} total campaigns</div>
+                  <div className="stat-sub">{summary.total_campaigns} {ct.kpis.totalCampaigns}</div>
                 </div>
                 <div className="stat-card">
                   <div className="stat-card-head">
-                    <div className="stat-label">Assigned Vehicles</div>
+                    <div className="stat-label">{ct.kpis.assignedVehicles}</div>
                     <span className="stat-icon" style={{ background: 'var(--info-bg)', color: 'var(--info-text)' }}>
                       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="1" y="3" width="15" height="13" rx="2" /><path d="M16 8h4l3 3v5h-7V8z" /><circle cx="5.5" cy="18.5" r="2.5" /><circle cx="18.5" cy="18.5" r="2.5" /></svg>
                     </span>
                   </div>
                   <div className="stat-value">{summary.assigned_vehicles}</div>
-                  <div className="stat-sub">All assigned vehicles tracked</div>
+                  <div className="stat-sub">{ct.kpis.allTracked}</div>
                 </div>
                 <div className="stat-card">
                   <div className="stat-card-head">
-                    <div className="stat-label">Running vs Stopped Ads</div>
+                    <div className="stat-label">{ct.kpis.runningVsStopped}</div>
                     <span className="stat-icon" style={{ background: 'var(--success-bg)', color: 'var(--success)' }}>
                       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12" /></svg>
                     </span>
                   </div>
-                  <div className="stat-value" style={{ color: 'var(--success)' }}>{summary.running_ads} Running</div>
-                  <div className="stat-sub">{summary.stopped_ads} stopped / paused</div>
+                  <div className="stat-value" style={{ color: 'var(--success)' }}>{summary.running_ads} {ct.kpis.runningSuffix}</div>
+                  <div className="stat-sub">{summary.stopped_ads} {ct.kpis.stoppedSuffix}</div>
                 </div>
                 <div className="stat-card">
                   <div className="stat-card-head">
-                    <div className="stat-label">Billing Balance</div>
+                    <div className="stat-label">{ct.kpis.billingBalance}</div>
                     <span className="stat-icon" style={{ background: 'var(--warning-bg)', color: 'var(--warning)' }}>
                       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="5" width="20" height="14" rx="2" /><line x1="2" y1="10" x2="22" y2="10" /></svg>
                     </span>
                   </div>
                   <div className="stat-value">{formatCurrency(summary.outstanding_balance)}</div>
-                  <div className="stat-sub">Invoiced: {formatCurrency(summary.total_invoiced)} · Paid: {formatCurrency(summary.total_paid)}</div>
+                  <div className="stat-sub">{ct.kpis.invoiced}: {formatCurrency(summary.total_invoiced)} · {ct.kpis.paid}: {formatCurrency(summary.total_paid)}</div>
                 </div>
               </div>
 
               <div className="dash-asymmetric-grid">
-                <div className="card">
-                  <h3 className="card-title">Your Campaigns & Downloadable Reports</h3>
-                  <div className="table-wrap">
+                <div className="card client-overview-card">
+                  <h3 className="card-title">{ct.overview.campaignsTitle}</h3>
+                  {/* Desktop Table */}
+                  <div className="table-wrap client-desktop-table">
                     <table className="data-table">
-                      <thead><tr><th>Campaign</th><th>Dates</th><th>Vehicles</th><th>Status</th><th>Report</th></tr></thead>
+                      <thead><tr><th>{ct.overview.colCampaign}</th><th>{ct.overview.colDates}</th><th>{ct.overview.colVehicles}</th><th>{ct.overview.colStatus}</th><th>{ct.overview.colReport}</th></tr></thead>
                       <tbody>
                         {homeData.campaigns.map((c) => (
                           <tr key={c.id}>
@@ -436,7 +609,7 @@ export default function ClientPortal({ onSwitchPortal }) {
                             <td><ApprovalBadge status={c.status} /></td>
                             <td>
                               <button type="button" className="btn btn-sm" onClick={() => triggerDownload(`/api/client/campaigns/${c.id}/report`)}>
-                                Download CSV
+                                {ct.overview.downloadCsv}
                               </button>
                             </td>
                           </tr>
@@ -444,56 +617,88 @@ export default function ClientPortal({ onSwitchPortal }) {
                       </tbody>
                     </table>
                   </div>
+                  {/* Clean Responsive Phone Campaign Cards */}
+                  <div className="client-mobile-campaign-list">
+                    {homeData.campaigns.length === 0 ? (
+                      <div className="empty-state">{ct.overview.noCampaigns}</div>
+                    ) : (
+                      homeData.campaigns.map((c) => (
+                        <div key={c.id} className="client-mobile-camp-card">
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                            <div style={{ minWidth: 0 }}>
+                              <div style={{ fontWeight: 800, fontSize: 13.5, color: 'var(--text-strong)' }}>{c.name}</div>
+                              <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 1 }}>{c.campaign_code} · {c.city}</div>
+                            </div>
+                            <ApprovalBadge status={c.status} />
+                          </div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 8, paddingTop: 8, borderTop: '1px solid var(--border-subtle)', flexWrap: 'wrap' }}>
+                            <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                              <strong style={{ color: 'var(--primary-mauve)' }}>{c.running_ads}/{c.assigned_vehicles}</strong> {ct.overview.colVehicles} · {formatDate(c.start_date)} → {formatDate(c.end_date)}
+                            </div>
+                            <button type="button" className="btn btn-sm btn-mauve" onClick={() => triggerDownload(`/api/client/campaigns/${c.id}/report`)}>
+                              {ct.overview.downloadCsv}
+                            </button>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
                 </div>
 
-                <div className="card">
-                  <h3 className="card-title">Recent Vehicle Ad Activity</h3>
-                  {homeData.recent_activity.map((act) => (
-                    <div key={act.id} style={{ padding: '8px 0', borderBottom: '1px solid var(--border-subtle)', fontSize: 12, display: 'flex', justifyContent: 'space-between', gap: 10 }}>
-                      <div>
-                        <strong>{act.masked_identifier}</strong> · {act.campaign_name}
-                        <div style={{ color: 'var(--text-muted)' }}>{act.old_status || 'NEW'} → <strong>{act.new_status}</strong> {act.reason ? `(${act.reason})` : ''}</div>
+                <div className="card client-overview-card">
+                  <h3 className="card-title">{ct.overview.recentTitle}</h3>
+                  {homeData.recent_activity.length === 0 ? (
+                    <div className="empty-state">{ct.overview.noActivity}</div>
+                  ) : (
+                    homeData.recent_activity.map((act) => (
+                      <div key={act.id} className="client-activity-row">
+                        <div style={{ minWidth: 0 }}>
+                          <strong style={{ color: 'var(--text-strong)' }}>{act.masked_identifier}</strong> · {act.campaign_name}
+                          <div style={{ color: 'var(--text-muted)', marginTop: 2 }}>
+                            {act.old_status || 'NEW'} → <strong style={{ color: 'var(--accent-coral)' }}>{act.new_status}</strong> {act.reason ? `(${act.reason})` : ''}
+                          </div>
+                        </div>
+                        <span className="client-activity-time">{formatDateTime(act.changed_at)}</span>
                       </div>
-                      <span style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{formatDateTime(act.changed_at)}</span>
-                    </div>
-                  ))}
+                    ))
+                  )}
                 </div>
               </div>
             </div>
           )}
 
           {tab === 'map' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <div className="grid-4">
+            <div key="client-map" className="client-tab-pane" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <div className="grid-4 client-kpi-grid">
                 <div className="stat-card">
-                  <div className="stat-label">Vehicles on Ads</div>
+                  <div className="stat-label">{ct.map.vehiclesOnAds}</div>
                   <div className="stat-value">{allAssignedMapVehicles.length}</div>
-                  <div className="stat-sub">{allAssignedMapVehicles.filter((v) => v.ad_status === 'ACTIVE').length} running ads</div>
+                  <div className="stat-sub">{allAssignedMapVehicles.filter((v) => v.ad_status === 'ACTIVE').length} {ct.map.runningAds}</div>
                 </div>
                 <div className="stat-card">
-                  <div className="stat-label">Live GPS in City</div>
+                  <div className="stat-label">{ct.map.liveGpsCity}</div>
                   <div className="stat-value" style={{ color: 'var(--success)' }}>
-                    {allAssignedMapVehicles.filter((v) => v.gps_freshness?.status === 'ONLINE').length} Live
+                    {allAssignedMapVehicles.filter((v) => v.gps_freshness?.status === 'ONLINE').length} {ct.map.liveSuffix}
                   </div>
-                  <div className="stat-sub">Recently updated coordinates</div>
+                  <div className="stat-sub">{ct.map.recentCoords}</div>
                 </div>
                 <div className="stat-card">
-                  <div className="stat-label">Stale GPS</div>
+                  <div className="stat-label">{ct.map.staleGps}</div>
                   <div className="stat-value" style={{ color: 'var(--warning-text)' }}>
-                    {allAssignedMapVehicles.filter((v) => v.gps_freshness?.status === 'STALE').length} Stale
+                    {allAssignedMapVehicles.filter((v) => v.gps_freshness?.status === 'STALE').length} {ct.map.staleSuffix}
                   </div>
-                  <div className="stat-sub">Not updated in last few mins</div>
+                  <div className="stat-sub">{ct.map.staleSub}</div>
                 </div>
                 <div className="stat-card">
-                  <div className="stat-label">GPS Unavailable</div>
+                  <div className="stat-label">{ct.map.gpsOff}</div>
                   <div className="stat-value" style={{ color: 'var(--text-muted)' }}>
-                    {allAssignedMapVehicles.filter((v) => !v.gps_freshness || v.gps_freshness.status === 'UNAVAILABLE').length} Off
+                    {allAssignedMapVehicles.filter((v) => !v.gps_freshness || v.gps_freshness.status === 'UNAVAILABLE').length} {ct.map.offSuffix}
                   </div>
-                  <div className="stat-sub">Policy: {client?.gps_detail_level || 'PRECISE'}</div>
+                  <div className="stat-sub">{ct.gpsPolicy}: {client?.gps_detail_level || 'PRECISE'}</div>
                 </div>
               </div>
 
-              <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+              <div className="card client-filter-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
                 <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
                   <select className="select" style={{ width: 'auto' }} value={mapCityFilter} onChange={(e) => { setMapCityFilter(e.target.value); setSelectedMapVehicle(null); }}>
                     <option value="">All Cities ({campaignScopedVehicles.length})</option>
@@ -516,7 +721,7 @@ export default function ClientPortal({ onSwitchPortal }) {
                 <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
                   <label style={{ fontSize: 12, display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
                     <input type="checkbox" checked={showMapRoute} onChange={(e) => { setShowMapRoute(e.target.checked); if (!e.target.checked) setSelectedMapRoute(null); }} />
-                    Show Saved Path
+                    {ct.map.showSavedPath}
                   </label>
                   <select className="select" style={{ width: 'auto' }} value={autoRefreshSeconds} onChange={(e) => setAutoRefreshSeconds(Number(e.target.value))}>
                     <option value="0">Auto-refresh: Off</option>
@@ -531,15 +736,15 @@ export default function ClientPortal({ onSwitchPortal }) {
                         .then((res) => setSelectedMapRoute(res))
                         .catch(() => { /* ignore */ });
                     }
-                  }}>Refresh Map</button>
+                  }}>{ct.map.refreshMap}</button>
                 </div>
               </div>
 
               <div className="client-map-split">
                 <div className="card" style={{ padding: 14 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                    <h3 className="card-title" style={{ margin: 0 }}>City Live Fleet Map ({filteredMapVehicles.length} Vehicles)</h3>
-                    <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Click any vehicle pin to see saved path</span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, gap: 8 }}>
+                    <h3 className="card-title" style={{ margin: 0 }}>{ct.map.cityMapHeading} ({filteredMapVehicles.length} {ct.map.vehiclesUnit})</h3>
+                    <span className="client-mobile-hide" style={{ fontSize: 12, color: 'var(--text-muted)' }}>{ct.map.pinHint}</span>
                   </div>
                   <RouteMap
                     vehicles={filteredMapVehicles}
@@ -575,7 +780,7 @@ export default function ClientPortal({ onSwitchPortal }) {
                           Last Update: {formatDateTime(selectedMapVehicle.last_gps_at)} ({formatRelativeTime(selectedMapVehicle.last_gps_at)}) · Active Days: {selectedMapVehicle.active_days}
                         </div>
                       </div>
-                      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                      <div className="client-date-bar" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                         <AssignmentStatusBadge status={selectedMapVehicle.ad_status} />
                         <GpsFreshnessBadge freshness={selectedMapVehicle.gps_freshness} />
                         <button
@@ -636,8 +841,8 @@ export default function ClientPortal({ onSwitchPortal }) {
           )}
 
           {tab === 'campaigns' && !selectedVehicle && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <div className="card" style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+            <div key="client-campaigns" className="client-tab-pane" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <div className="card client-filter-card" style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
                 <input
                   className="input"
                   style={{ maxWidth: 260 }}
@@ -669,7 +874,7 @@ export default function ClientPortal({ onSwitchPortal }) {
                         <strong>Showing all {camp.vehicles.length} assigned vehicles</strong>
                       </div>
                     </div>
-                    <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                    <div className="client-date-bar" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                       <ApprovalBadge status={camp.status} />
                       <button type="button" className="btn btn-sm" onClick={() => triggerDownload(`/api/client/campaigns/${camp.id}/report`)}>Export CSV</button>
                     </div>
@@ -721,7 +926,7 @@ export default function ClientPortal({ onSwitchPortal }) {
 
           {tab === 'campaigns' && selectedVehicle && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+              <div className="card client-filter-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
                 <div>
                   <button type="button" className="btn btn-sm" style={{ marginBottom: 6 }} onClick={() => setSelectedVehicle(null)}>← Back to All Vehicles</button>
                   <h3 className="card-title" style={{ margin: 0 }}>
@@ -745,7 +950,7 @@ export default function ClientPortal({ onSwitchPortal }) {
               <div className="card">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
                   <h4 className="card-title" style={{ margin: 0 }}>Permitted Route History ({selectedVehicle.route_points.length} points)</h4>
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <div className="client-date-bar" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                     <input type="date" className="input" style={{ width: 'auto' }} value={dateFilter.start_date} onChange={(e) => setDateFilter({ ...dateFilter, start_date: e.target.value })} />
                     <input type="date" className="input" style={{ width: 'auto' }} value={dateFilter.end_date} onChange={(e) => setDateFilter({ ...dateFilter, end_date: e.target.value })} />
                     <button type="button" className="btn btn-sm btn-primary" onClick={() => openVehicleDetail(selectedVehicle.vehicle_assignment.assignment_id, dateFilter)}>Filter Dates</button>
@@ -808,12 +1013,12 @@ export default function ClientPortal({ onSwitchPortal }) {
           )}
 
           {tab === 'billing' && billingData && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <div className="alert-banner alert-info" style={{ margin: 0 }}>
-                Client billing records are read-only. Download invoices and campaign reports below.
+            <div key="client-billing" className="client-tab-pane" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <div className="alert-banner alert-info client-mobile-hide" style={{ margin: 0 }}>
+                {ct.billing.readOnlyNotice}
               </div>
               <div className="card">
-                <h3 className="card-title">Invoices</h3>
+                <h3 className="card-title">{ct.billing.invoicesTitle}</h3>
                 <div className="table-wrap">
                   <table className="data-table">
                     <thead><tr><th>Invoice #</th><th>Campaign</th><th>Subtotal</th><th>GST</th><th>Total</th><th>Paid</th><th>Outstanding</th><th>Status</th><th>Download</th></tr></thead>
@@ -837,7 +1042,7 @@ export default function ClientPortal({ onSwitchPortal }) {
               </div>
 
               <div className="card">
-                <h3 className="card-title">Payment Receipts</h3>
+                <h3 className="card-title">{ct.billing.receiptsTitle}</h3>
                 <div className="table-wrap">
                   <table className="data-table">
                     <thead><tr><th>Receipt #</th><th>Invoice #</th><th>Amount</th><th>Method</th><th>Transaction Ref</th><th>Received At</th></tr></thead>
@@ -856,12 +1061,12 @@ export default function ClientPortal({ onSwitchPortal }) {
           )}
 
           {tab === 'requests' && (
-            <div className="grid-2">
+            <div key="client-requests" className="grid-2 client-tab-pane">
               <div className="card">
-                <h3 className="card-title">Submit Campaign / Support Request</h3>
+                <h3 className="card-title">{ct.requests.submitTitle}</h3>
                 <form onSubmit={submitClientRequest}>
                   <div className="field">
-                    <label>Request Type</label>
+                    <label>{ct.requests.typeLabel}</label>
                     <select className="select" value={reqForm.category} onChange={(e) => setReqForm({ ...reqForm, category: e.target.value })}>
                       <option value="ASSIGNMENT_REQUEST">Request More Vehicles / Assignment</option>
                       <option value="DAMAGED_COVER">Report Cover Issue</option>
@@ -869,13 +1074,13 @@ export default function ClientPortal({ onSwitchPortal }) {
                       <option value="OTHER">Other</option>
                     </select>
                   </div>
-                  <div className="field"><label>Subject *</label><input className="input" required value={reqForm.subject} onChange={(e) => setReqForm({ ...reqForm, subject: e.target.value })} /></div>
-                  <div className="field"><label>Details</label><textarea className="textarea" rows={3} value={reqForm.description} onChange={(e) => setReqForm({ ...reqForm, description: e.target.value })} /></div>
-                  <button type="submit" className="btn btn-primary">Send Request</button>
+                  <div className="field"><label>{ct.requests.subjectLabel}</label><input className="input" required value={reqForm.subject} onChange={(e) => setReqForm({ ...reqForm, subject: e.target.value })} /></div>
+                  <div className="field"><label>{ct.requests.detailsLabel}</label><textarea className="textarea" rows={3} value={reqForm.description} onChange={(e) => setReqForm({ ...reqForm, description: e.target.value })} /></div>
+                  <button type="submit" className="btn btn-primary">{ct.requests.sendBtn}</button>
                 </form>
               </div>
               <div className="card">
-                <h3 className="card-title">Your Request History</h3>
+                <h3 className="card-title">{ct.requests.historyTitle}</h3>
                 {tickets.map((t) => (
                   <div key={t.id} style={{ padding: '10px 0', borderBottom: '1px solid var(--border-subtle)', fontSize: 13 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -890,6 +1095,210 @@ export default function ClientPortal({ onSwitchPortal }) {
           )}
         </div>
       </main>
+
+      {/* Fixed Phone Bottom Navigation Bar */}
+      <nav className="client-mobile-bottom-nav" aria-label="Client Mobile Navigation">
+        <div
+          className="client-mobile-bottom-inner"
+          style={{ gridTemplateColumns: `repeat(${mobileNavTabs.length}, minmax(0, 1fr))` }}
+        >
+          {mobileNavTabs.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`lp-bottom-item ${tab === item.id ? 'active' : ''}`}
+              onClick={() => selectClientTab(item.id)}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </div>
+      </nav>
+
+      {/* Slide-Over Attractive Profile & Workspace Drawer */}
+      <input
+        ref={avatarInputRef}
+        type="file"
+        accept="image/*"
+        style={{ display: 'none' }}
+        onChange={handleAvatarChange}
+      />
+      {mobileMenuOpen && (
+        <div className="lp-profile-backdrop client-profile-backdrop" onClick={() => setMobileMenuOpen(false)}>
+          <aside className="lp-profile-drawer client-profile-drawer" onClick={(e) => e.stopPropagation()} aria-label={ct.profile.title}>
+            <div className="client-drawer-hero">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: 11, fontWeight: 800, color: '#FCE8E2', textTransform: 'uppercase', letterSpacing: '0.07em' }}>
+                  {ct.profile.title}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  aria-label="Close"
+                  style={{ border: 'none', background: 'rgba(255,255,255,0.2)', color: '#FFFFFF', borderRadius: 6, width: 28, height: 28, cursor: 'pointer', fontSize: 14, fontWeight: 700 }}
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="client-drawer-avatar-wrap">
+                <div className="client-drawer-avatar-box" onClick={() => avatarInputRef.current?.click()} title={ct.profile.uploadPicBtn}>
+                  {avatarSrc ? (
+                    <img src={avatarSrc} alt={user?.name || 'Profile'} className="client-drawer-avatar-img" />
+                  ) : (
+                    <div className="client-drawer-avatar-fallback">{userInitials}</div>
+                  )}
+                  <button
+                    type="button"
+                    className="client-avatar-cam-btn"
+                    onClick={(e) => { e.stopPropagation(); avatarInputRef.current?.click(); }}
+                    aria-label={ct.profile.uploadPicBtn}
+                    disabled={photoUploading}
+                  >
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                      <circle cx="12" cy="13" r="4" />
+                    </svg>
+                  </button>
+                </div>
+
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ fontWeight: 800, fontSize: 16, color: '#FFFFFF', lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {user?.name || client?.brand_name}
+                  </div>
+                  <div style={{ fontSize: 12, color: '#FCE8E2', marginTop: 2 }}>
+                    {client?.brand_name || client?.company_name}
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+                    <span className="client-drawer-role-pill">{user?.client_role || 'OWNER'}</span>
+                    <span className="client-drawer-role-pill">{user?.client_code}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="client-drawer-photo-actions">
+                <button
+                  type="button"
+                  className="btn btn-sm client-drawer-ghost-btn"
+                  disabled={photoUploading}
+                  onClick={() => avatarInputRef.current?.click()}
+                >
+                  📷 {photoUploading ? ct.profile.uploadingPic : ct.profile.uploadPicBtn}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm client-drawer-coral-btn"
+                  onClick={() => {
+                    if (!editingProfile) {
+                      setProfileForm({
+                        name: user?.name || '',
+                        mobile: user?.mobile || client?.mobile || '',
+                        brand_name: client?.brand_name || user?.brand_name || '',
+                        contact_person: client?.contact_person || user?.name || ''
+                      });
+                    }
+                    setEditingProfile((prev) => !prev);
+                    setProfileFeedback('');
+                  }}
+                >
+                  ✏️ {editingProfile ? ct.profile.cancelBtn : ct.profile.editBtn}
+                </button>
+              </div>
+            </div>
+
+            <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {profileFeedback && (
+                <div className="alert-banner alert-success" style={{ margin: 0, padding: '8px 10px', fontSize: 12 }}>
+                  {profileFeedback}
+                </div>
+              )}
+
+              {editingProfile ? (
+                <form className="client-profile-edit-card" onSubmit={handleSaveProfile}>
+                  <div className="field" style={{ marginBottom: 8 }}>
+                    <label>{ct.profile.nameLabel}</label>
+                    <input
+                      className="input"
+                      required
+                      value={profileForm.name}
+                      onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
+                    />
+                  </div>
+                  <div className="field" style={{ marginBottom: 8 }}>
+                    <label>{ct.profile.mobileLabel}</label>
+                    <input
+                      className="input"
+                      value={profileForm.mobile}
+                      onChange={(e) => setProfileForm({ ...profileForm, mobile: e.target.value })}
+                    />
+                  </div>
+                  <div className="field" style={{ marginBottom: 8 }}>
+                    <label>{ct.profile.brandLabel}</label>
+                    <input
+                      className="input"
+                      value={profileForm.brand_name}
+                      onChange={(e) => setProfileForm({ ...profileForm, brand_name: e.target.value })}
+                    />
+                  </div>
+                  <div className="field" style={{ marginBottom: 10 }}>
+                    <label>{ct.profile.contactLabel}</label>
+                    <input
+                      className="input"
+                      value={profileForm.contact_person}
+                      onChange={(e) => setProfileForm({ ...profileForm, contact_person: e.target.value })}
+                    />
+                  </div>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button type="submit" className="btn btn-sm btn-primary" style={{ flex: 1 }} disabled={profileSaving}>
+                      {profileSaving ? ct.profile.savingBtn : ct.profile.saveBtn}
+                    </button>
+                    <button type="button" className="btn btn-sm" style={{ flex: 1 }} onClick={() => setEditingProfile(false)}>
+                      {ct.profile.cancelBtn}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <div className="client-profile-info-card">
+                  <div className="client-profile-info-row">
+                    <span>{ct.profile.emailLabel}</span>
+                    <strong>{user?.email || client?.email || '—'}</strong>
+                  </div>
+                  <div className="client-profile-info-row">
+                    <span>{ct.profile.mobileLabel}</span>
+                    <strong>{user?.mobile || client?.mobile || '—'}</strong>
+                  </div>
+                  <div className="client-profile-info-row">
+                    <span>{ct.profile.brandLabel}</span>
+                    <strong>{client?.brand_name || '—'}</strong>
+                  </div>
+                  <div className="client-profile-info-row">
+                    <span>{ct.gpsPolicy}</span>
+                    <span className="badge badge-blue">{client?.gps_detail_level || 'PRECISE'}</span>
+                  </div>
+                </div>
+              )}
+
+              <div className="mini-stat-tile client-drawer-mobile-only" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>{ct.languageLabel}</span>
+                <button type="button" className="btn btn-sm lp-lang-btn" onClick={toggleLang}>
+                  {ct.langToggleBtn}
+                </button>
+              </div>
+
+              <div className="mini-stat-tile client-drawer-mobile-only" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>{ct.themeLabel}</span>
+                <ThemeToggle />
+              </div>
+
+              <div className="client-drawer-mobile-only" style={{ display: 'flex', gap: 8, paddingTop: 8, borderTop: '1px solid var(--border)' }}>
+                <button type="button" className="btn btn-sm" style={{ flex: 1 }} onClick={() => onSwitchPortal('/')}>{ct.landingHome}</button>
+                <button type="button" className="btn btn-sm btn-danger" style={{ flex: 1 }} onClick={handleLogout}>{ct.logout}</button>
+              </div>
+            </div>
+          </aside>
+        </div>
+      )}
     </div>
   );
 }

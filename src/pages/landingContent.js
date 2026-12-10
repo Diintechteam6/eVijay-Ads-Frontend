@@ -1,7 +1,9 @@
+import { APP_ENV } from '../lib/env';
+
 export const LANDING_CONTENT = {
   en: {
-    brandName: 'eVijay Ads',
-    brandTagline: 'Every Ride, A Moving Advertisement',
+    brandName: APP_ENV.appName,
+    brandTagline: APP_ENV.appTagline,
     langToggleLabel: 'हिंदी',
     langToggleAria: 'Switch language to Hindi',
     nav: {
@@ -325,7 +327,7 @@ export const LANDING_CONTENT = {
       exploreTitle: 'Explore',
       citiesTitle: 'Cities',
       contactTitle: 'Contact',
-      phone: '+91-9876543210',
+      phone: APP_ENV.supportPhone,
       email: 'hello@evijayads.com',
       location: 'Lucknow • Delhi NCR',
       copyright: 'All rights reserved.',
@@ -657,7 +659,7 @@ export const LANDING_CONTENT = {
       exploreTitle: 'लिंक्स',
       citiesTitle: 'शहर',
       contactTitle: 'संपर्क',
-      phone: '+91-9876543210',
+      phone: APP_ENV.supportPhone,
       email: 'hello@evijayads.com',
       location: 'लखनऊ • दिल्ली NCR',
       copyright: 'सर्वाधिकार सुरक्षित।',

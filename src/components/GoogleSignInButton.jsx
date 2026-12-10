@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { apiRequest } from '../lib/api';
+import { APP_ENV } from '../lib/env';
 
 let googleGsiPromise = null;
 
@@ -55,7 +56,7 @@ export default function GoogleSignInButton({
   loadingLabel = 'Signing in with Google...',
   locale = 'en'
 }) {
-  const clientId = (import.meta.env.VITE_GOOGLE_CLIENT_ID || '').trim();
+  const clientId = APP_ENV.googleClientId;
   const configured = isGoogleClientIdConfigured(clientId);
 
   const wrapperRef = useRef(null);
