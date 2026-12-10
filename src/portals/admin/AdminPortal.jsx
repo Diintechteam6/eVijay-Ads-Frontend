@@ -172,7 +172,7 @@ export default function AdminPortal({ onSwitchPortal }) {
     <div className="portal-shell">
       <aside className="sidebar">
           <div className="sidebar-brand">
-            <div className="sidebar-logo-mark">eV</div>
+            <img src="/images/evijay-logo.jpg" alt="eVijay Ads" className="brand-logo-img" />
             <div>
               <div className="sidebar-brand-title">eVijay Ads</div>
               <div className="sidebar-brand-sub">Admin Operations</div>

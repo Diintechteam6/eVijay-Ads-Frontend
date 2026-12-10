@@ -13,11 +13,35 @@ export const LANDING_CONTENT = {
       faq: 'FAQ',
       planBtn: 'Plan Campaign →',
       bottom: {
+        home: 'Home',
         cities: 'Cities',
-        formats: 'Formats',
+        tracking: 'Tracking',
         estimator: 'Budget',
-        howItWorks: 'Process',
-        faq: 'FAQ'
+        stories: 'Stories'
+      }
+    },
+    mobileHeader: {
+      brandPrefix: 'e',
+      brandSuffix: 'Vijay',
+      notificationsTitle: 'Live Updates',
+      notifications: [
+        '2,400+ GPS-verified vehicles active across 10+ cities',
+        'Real-time route tracking & photo-verified Stepney covers live'
+      ],
+      menuTitle: 'Menu & Preferences',
+      menuSubtitle: 'Language, Theme & Quick Links',
+      profileTitle: 'My Profile',
+      changePhotoBtn: 'Update Photo',
+      photoUpdatedMsg: 'Profile photo updated!',
+      logoutBtn: 'Logout',
+      activeCityLabel: 'Selected City',
+      languageLabel: 'Language',
+      themeLabel: 'Day / Night Mode',
+      quickLinksTitle: 'Quick Navigation',
+      roleLabels: {
+        ADMIN: 'Admin Account',
+        CLIENT: 'Client / Advertiser',
+        PARTNER: 'Driver Partner'
       }
     },
     hero: {
@@ -308,11 +332,35 @@ export const LANDING_CONTENT = {
       faq: 'सवाल-जवाब',
       planBtn: 'कैंपेन प्लान करें →',
       bottom: {
+        home: 'होम',
         cities: 'शहर',
-        formats: 'फॉर्मेट',
+        tracking: 'ट्रैकिंग',
         estimator: 'बजट',
-        howItWorks: 'तरीका',
-        faq: 'सवाल'
+        stories: 'अनुभव'
+      }
+    },
+    mobileHeader: {
+      brandPrefix: 'e',
+      brandSuffix: 'Vijay',
+      notificationsTitle: 'ताज़ा अपडेट',
+      notifications: [
+        '10+ शहरों में 2,400+ GPS-सत्यापित वाहन सक्रिय हैं',
+        'लाइव रूट ट्रैकिंग और फोटो-वेरिफाइड स्टेपनी कवर उपलब्ध'
+      ],
+      menuTitle: 'मेनू और सेटिंग्स',
+      menuSubtitle: 'भाषा, डे/नाइट मोड और त्वरित लिंक',
+      profileTitle: 'मेरी प्रोफ़ाइल',
+      changePhotoBtn: 'फ़ोटो बदलें',
+      photoUpdatedMsg: 'प्रोफ़ाइल फ़ोटो अपडेट हो गई!',
+      logoutBtn: 'लॉगआउट',
+      activeCityLabel: 'चयनित शहर',
+      languageLabel: 'भाषा बदलें',
+      themeLabel: 'डे / नाइट मोड',
+      quickLinksTitle: 'त्वरित नेविगेशन',
+      roleLabels: {
+        ADMIN: 'एडमिन अकाउंट',
+        CLIENT: 'क्लाइंट / विज्ञापनदाता',
+        PARTNER: 'ड्राइवर पार्टनर'
       }
     },
     hero: {

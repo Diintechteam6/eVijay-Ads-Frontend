@@ -246,7 +246,7 @@ export default function LoginPage({ onNavigate }) {
       <header className="lp-nav">
         <div className="lp-nav-inner">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }} onClick={() => onNavigate('/')}>
-            <div className="sidebar-logo-mark">eV</div>
+            <img src="/images/evijay-logo.jpg" alt="eVijay Ads" className="brand-logo-img" />
             <div>
               <div style={{ fontWeight: 800, fontSize: 16, color: 'var(--text-strong)', lineHeight: 1.1 }}>eVijay Ads</div>
               <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Unified Portal Sign-In</div>

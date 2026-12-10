@@ -4,7 +4,9 @@ import { LANDING_CONTENT } from './landingContent';
 
 export default function LandingPage() {
   const [lang, setLang] = useState('en'); // 'en' | 'hi'
-  const [activeNav, setActiveNav] = useState('cities');
+  const [activeNav, setActiveNav] = useState('home');
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
   const [activeFormatId, setActiveFormatId] = useState('stepney');
   const [selectedCityIdx, setSelectedCityIdx] = useState(0);
   const [howMode, setHowMode] = useState('advertiser'); // 'advertiser' | 'partner'
@@ -36,19 +38,29 @@ export default function LandingPage() {
     setPlanSavedMsg('');
   }
 
+  function scrollToTop() {
+    setActiveNav('home');
+    setDrawerOpen(false);
+    setNotifOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
   function scrollToSection(id) {
     setActiveNav(id);
+    setDrawerOpen(false);
+    setNotifOpen(false);
     const el = document.getElementById(id);
     if (el) el.scrollIntoView({ behavior: 'smooth' });
   }
 
   return (
     <div className="lp-shell">
-      {/* Top Sticky Navbar */}
+      {/* Top Fixed Navbar */}
       <header className="lp-nav">
+        {/* Desktop Header */}
         <div className="lp-nav-inner">
-          <div className="lp-brand-wrap" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
-            <div className="sidebar-logo-mark">eV</div>
+          <div className="lp-brand-wrap" onClick={scrollToTop}>
+            <img src="/images/evijay-logo.jpg" alt={t.brandName} className="brand-logo-img" />
             <div>
               <div style={{ fontWeight: 800, fontSize: 16.5, color: 'var(--text-strong)', lineHeight: 1.1 }}>{t.brandName}</div>
               <div className="lp-brand-sub">{t.brandTagline}</div>
@@ -56,12 +68,11 @@ export default function LandingPage() {
           </div>
 
           <nav className="lp-nav-links" aria-label="Main Navigation">
-            <span className="lp-nav-link" onClick={() => scrollToSection('cities')}>{t.nav.cities}</span>
-            <span className="lp-nav-link" onClick={() => scrollToSection('formats')}>{t.nav.formats}</span>
-            <span className="lp-nav-link" onClick={() => scrollToSection('estimator')}>{t.nav.estimator}</span>
-            <span className="lp-nav-link" onClick={() => scrollToSection('how-it-works')}>{t.nav.howItWorks}</span>
-            <span className="lp-nav-link" onClick={() => scrollToSection('stories')}>{t.nav.stories}</span>
-            <span className="lp-nav-link" onClick={() => scrollToSection('faq')}>{t.nav.faq}</span>
+            <span className={`lp-nav-link ${activeNav === 'home' ? 'active' : ''}`} onClick={scrollToTop}>{t.nav.bottom.home}</span>
+            <span className={`lp-nav-link ${activeNav === 'cities' ? 'active' : ''}`} onClick={() => scrollToSection('cities')}>{t.nav.cities}</span>
+            <span className={`lp-nav-link ${activeNav === 'how-it-works' ? 'active' : ''}`} onClick={() => scrollToSection('how-it-works')}>{t.nav.bottom.tracking}</span>
+            <span className={`lp-nav-link ${activeNav === 'estimator' ? 'active' : ''}`} onClick={() => scrollToSection('estimator')}>{t.nav.bottom.estimator}</span>
+            <span className={`lp-nav-link ${activeNav === 'stories' ? 'active' : ''}`} onClick={() => scrollToSection('stories')}>{t.nav.stories}</span>
           </nav>
 
           <div className="lp-nav-desktop-actions" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -78,18 +89,80 @@ export default function LandingPage() {
               {t.nav.planBtn}
             </button>
           </div>
+        </div>
 
-          <div className="lp-mobile-controls">
+        {/* Mobile Header (Brand + Tagline + City Pill on Left, Bell + Top Menu on Right) */}
+        <div className="lp-mobile-top-bar">
+          <div className="lp-mobile-top-row">
+            <div className="lp-mobile-brand" onClick={scrollToTop}>
+              <img src="/images/evijay-logo.jpg" alt={t.brandName} className="brand-logo-img brand-logo-sm" />
+              <div style={{ minWidth: 0 }}>
+                <div className="lp-mobile-brand-name">
+                  <span style={{ color: 'var(--accent-coral)' }}>{t.mobileHeader.brandPrefix}</span>
+                  <span>{t.mobileHeader.brandSuffix}</span>
+                </div>
+                <div className="lp-mobile-brand-tag">{t.brandTagline}</div>
+              </div>
+            </div>
+
+            <div className="lp-mobile-right-icons">
+              <button
+                type="button"
+                className="lp-icon-circle-btn"
+                aria-label={t.mobileHeader.notificationsTitle}
+                onClick={() => { setNotifOpen((o) => !o); setDrawerOpen(false); }}
+              >
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                  <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                </svg>
+                <span className="lp-bell-dot" />
+              </button>
+              <button
+                type="button"
+                className="lp-icon-circle-btn"
+                aria-label={t.mobileHeader.menuTitle}
+                onClick={() => { setDrawerOpen(true); setNotifOpen(false); }}
+              >
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="3" y1="6" x2="21" y2="6" />
+                  <line x1="3" y1="12" x2="21" y2="12" />
+                  <line x1="3" y1="18" x2="21" y2="18" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div className="lp-mobile-sub-row">
             <button
               type="button"
-              className="btn btn-sm lp-lang-btn"
-              onClick={toggleLanguage}
-              aria-label={t.langToggleAria}
+              className="lp-mobile-city-chip"
+              onClick={() => scrollToSection('cities')}
             >
-              {t.langToggleLabel}
+              <span className="lp-pin-dot">📍</span>
+              <span>{selectedCity.name}</span>
             </button>
-            <ThemeToggle compact />
           </div>
+
+          {notifOpen && (
+            <div className="lp-notif-popover">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                <strong style={{ fontSize: 12.5, color: 'var(--text-strong)' }}>{t.mobileHeader.notificationsTitle}</strong>
+                <button
+                  type="button"
+                  onClick={() => setNotifOpen(false)}
+                  style={{ border: 'none', background: 'transparent', color: 'var(--text-muted)', cursor: 'pointer', fontSize: 14, fontWeight: 700 }}
+                >
+                  ✕
+                </button>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {t.mobileHeader.notifications.map((note) => (
+                  <div key={note} className="lp-notif-item">{note}</div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </header>
 
@@ -525,7 +598,7 @@ export default function LandingPage() {
           <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 24, paddingBottom: 24, borderBottom: '1px solid rgba(224, 211, 221, 0.2)' }}>
             <div style={{ maxWidth: 380 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-                <div className="sidebar-logo-mark">eV</div>
+                <img src="/images/evijay-logo.jpg" alt={t.brandName} className="brand-logo-img" />
                 <div>
                   <div style={{ fontWeight: 800, fontSize: 18, color: '#FFFFFF' }}>{t.brandName}</div>
                   <div style={{ fontSize: 11.5, color: '#F5A28F' }}>{t.brandTagline}</div>
@@ -542,11 +615,11 @@ export default function LandingPage() {
                   {t.footer.exploreTitle}
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 7, fontSize: 13.5 }}>
+                  <span style={{ cursor: 'pointer', color: '#E0D3DD' }} onClick={scrollToTop}>{t.nav.bottom.home}</span>
                   <span style={{ cursor: 'pointer', color: '#E0D3DD' }} onClick={() => scrollToSection('cities')}>{t.nav.cities}</span>
-                  <span style={{ cursor: 'pointer', color: '#E0D3DD' }} onClick={() => scrollToSection('formats')}>{t.nav.formats}</span>
-                  <span style={{ cursor: 'pointer', color: '#E0D3DD' }} onClick={() => scrollToSection('estimator')}>{t.nav.estimator}</span>
-                  <span style={{ cursor: 'pointer', color: '#E0D3DD' }} onClick={() => scrollToSection('how-it-works')}>{t.nav.howItWorks}</span>
-                  <span style={{ cursor: 'pointer', color: '#E0D3DD' }} onClick={() => scrollToSection('faq')}>{t.nav.faq}</span>
+                  <span style={{ cursor: 'pointer', color: '#E0D3DD' }} onClick={() => scrollToSection('how-it-works')}>{t.nav.bottom.tracking}</span>
+                  <span style={{ cursor: 'pointer', color: '#E0D3DD' }} onClick={() => scrollToSection('estimator')}>{t.nav.bottom.estimator}</span>
+                  <span style={{ cursor: 'pointer', color: '#E0D3DD' }} onClick={() => scrollToSection('stories')}>{t.nav.stories}</span>
                 </div>
               </div>
               <div>
@@ -578,9 +651,20 @@ export default function LandingPage() {
         </div>
       </footer>
 
-      {/* Fixed Bottom Navigation Menu for Mobile/Phone */}
+      {/* Fixed Bottom Navigation Menu for Mobile/Phone (Home, Cities, Tracking, Budget, Stories) */}
       <nav className="lp-mobile-bottom-nav" aria-label="Mobile Bottom Navigation">
         <div className="lp-mobile-bottom-inner">
+          <button
+            type="button"
+            className={`lp-bottom-item ${activeNav === 'home' ? 'active' : ''}`}
+            onClick={scrollToTop}
+          >
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+              <polyline points="9 22 9 12 15 12 15 22" />
+            </svg>
+            <span>{t.nav.bottom.home}</span>
+          </button>
           <button
             type="button"
             className={`lp-bottom-item ${activeNav === 'cities' ? 'active' : ''}`}
@@ -594,15 +678,18 @@ export default function LandingPage() {
           </button>
           <button
             type="button"
-            className={`lp-bottom-item ${activeNav === 'formats' ? 'active' : ''}`}
-            onClick={() => scrollToSection('formats')}
+            className={`lp-bottom-item ${activeNav === 'how-it-works' ? 'active' : ''}`}
+            onClick={() => scrollToSection('how-it-works')}
           >
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="3" y="3" width="18" height="14" rx="2" />
-              <path d="M8 21h8" />
-              <path d="M12 17v4" />
+              <circle cx="12" cy="12" r="9" />
+              <circle cx="12" cy="12" r="3" />
+              <line x1="12" y1="2" x2="12" y2="5" />
+              <line x1="12" y1="19" x2="12" y2="22" />
+              <line x1="2" y1="12" x2="5" y2="12" />
+              <line x1="19" y1="12" x2="22" y2="12" />
             </svg>
-            <span>{t.nav.bottom.formats}</span>
+            <span>{t.nav.bottom.tracking}</span>
           </button>
           <button
             type="button"
@@ -621,28 +708,68 @@ export default function LandingPage() {
           </button>
           <button
             type="button"
-            className={`lp-bottom-item ${activeNav === 'how-it-works' ? 'active' : ''}`}
-            onClick={() => scrollToSection('how-it-works')}
+            className={`lp-bottom-item ${activeNav === 'stories' ? 'active' : ''}`}
+            onClick={() => scrollToSection('stories')}
           >
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
             </svg>
-            <span>{t.nav.bottom.howItWorks}</span>
-          </button>
-          <button
-            type="button"
-            className={`lp-bottom-item ${activeNav === 'faq' ? 'active' : ''}`}
-            onClick={() => scrollToSection('faq')}
-          >
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="12" cy="12" r="10" />
-              <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
-              <line x1="12" y1="17" x2="12.01" y2="17" />
-            </svg>
-            <span>{t.nav.bottom.faq}</span>
+            <span>{t.nav.bottom.stories}</span>
           </button>
         </div>
       </nav>
+
+      {/* Slide-Over Top-Right Menu & Preferences Drawer (No Profile/Login) */}
+      {drawerOpen && (
+        <div className="lp-profile-backdrop" onClick={() => setDrawerOpen(false)}>
+          <aside className="lp-profile-drawer" onClick={(e) => e.stopPropagation()} aria-label={t.mobileHeader.menuTitle}>
+            <div className="lp-profile-drawer-head">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: 11.5, fontWeight: 700, color: '#F5A28F', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                  {t.mobileHeader.menuTitle}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setDrawerOpen(false)}
+                  aria-label="Close"
+                  style={{ border: 'none', background: 'rgba(255,255,255,0.16)', color: '#FFFFFF', borderRadius: 4, width: 28, height: 28, cursor: 'pointer', fontSize: 15, fontWeight: 700 }}
+                >
+                  ✕
+                </button>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12 }}>
+                <img src="/images/evijay-logo.jpg" alt={t.brandName} className="brand-logo-img" />
+                <div>
+                  <div style={{ fontWeight: 800, fontSize: 16, color: '#FFFFFF' }}>{t.brandName}</div>
+                  <div style={{ fontSize: 11.5, color: '#F5A28F', marginTop: 2 }}>{t.mobileHeader.menuSubtitle}</div>
+                </div>
+              </div>
+            </div>
+
+            <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10, flex: 1 }}>
+              <div className="mini-stat-tile" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>{t.mobileHeader.activeCityLabel}</span>
+                <strong style={{ fontSize: 12.5, color: 'var(--accent-coral)' }}>📍 {selectedCity.name}</strong>
+              </div>
+
+              <div className="mini-stat-tile" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>{t.mobileHeader.languageLabel}</span>
+                <button type="button" className="btn btn-sm lp-lang-btn" onClick={toggleLanguage}>
+                  {t.langToggleLabel}
+                </button>
+              </div>
+
+              <div className="mini-stat-tile" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>{t.mobileHeader.themeLabel}</span>
+                <ThemeToggle />
+              </div>
+            </div>
+          </aside>
+        </div>
+      )}
     </div>
   );
 }
