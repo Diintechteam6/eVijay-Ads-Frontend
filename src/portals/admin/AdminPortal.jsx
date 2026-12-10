@@ -81,7 +81,10 @@ export default function AdminPortal({ onSwitchPortal }) {
               <button type="button" className="btn btn-sm btn-mauve" onClick={() => onSwitchPortal('/login')}>Switch Role</button>
             </div>
           </div>
-          <h2 style={{ margin: '0 0 4px', color: 'var(--text-strong)' }}>eVijay Ads Admin Login</h2>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '0 0 4px' }}>
+            <img src="/images/evijay-logo.jpg" alt="eVijay Ads" className="brand-logo-img" style={{ width: 38, height: 38 }} />
+            <h2 style={{ margin: 0, color: 'var(--text-strong)' }}>eVijay Ads Admin Login</h2>
+          </div>
           <p style={{ margin: '0 0 18px', fontSize: 13, color: 'var(--text-muted)' }}>Super Admin, Operations, Finance & Support Staff access</p>
 
           {error && <div className="alert-banner alert-error">{error}</div>}
