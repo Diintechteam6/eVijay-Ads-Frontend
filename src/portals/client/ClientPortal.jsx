@@ -14,6 +14,7 @@ import { createPortalSocket } from '../../lib/socket';
 import { ApprovalBadge, AssignmentStatusBadge, GpsFreshnessBadge } from '../../components/Badges';
 import RouteMap from '../../components/RouteMap';
 import ThemeToggle from '../../components/ThemeToggle';
+import GoogleSignInButton from '../../components/GoogleSignInButton';
 
 export default function ClientPortal({ onSwitchPortal }) {
   const [session, setSession] = useState(() => getStoredSession('CLIENT'));
@@ -206,7 +207,10 @@ export default function ClientPortal({ onSwitchPortal }) {
               <button type="button" className="btn btn-sm btn-mauve" onClick={() => onSwitchPortal('/login')}>Switch Role</button>
             </div>
           </div>
-          <h2 style={{ margin: '0 0 4px', color: 'var(--text-strong)' }}>Advertiser Workspace Login</h2>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '0 0 4px' }}>
+            <img src="/evijay-logo.png" alt="eVijay Logo" style={{ width: 38, height: 38, borderRadius: '50%', objectFit: 'cover', border: '1.5px solid #22c55e' }} />
+            <h2 style={{ margin: 0, color: 'var(--text-strong)' }}>Advertiser Workspace Login</h2>
+          </div>
           <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--text-muted)' }}>Strict multi-tenant isolated campaign & GPS route tracking</p>
 
           {authError && <div className="alert-banner alert-error">{authError}</div>}
@@ -216,6 +220,16 @@ export default function ClientPortal({ onSwitchPortal }) {
             <div className="field"><label>Password</label><input className="input" type="password" required placeholder="Enter password" value={password} onChange={(e) => setPassword(e.target.value)} /></div>
             <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>Sign In to Client Portal</button>
           </form>
+
+          <GoogleSignInButton
+            portal="CLIENT"
+            onSuccess={(res) => {
+              setAuthError('');
+              saveStoredSession('CLIENT', res);
+              setSession(res);
+            }}
+            onError={(errMsg) => setAuthError(errMsg)}
+          />
         </div>
       </div>
     );

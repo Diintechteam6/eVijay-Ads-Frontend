@@ -81,7 +81,10 @@ export default function AdminPortal({ onSwitchPortal }) {
               <button type="button" className="btn btn-sm btn-mauve" onClick={() => onSwitchPortal('/login')}>Switch Role</button>
             </div>
           </div>
-          <h2 style={{ margin: '0 0 4px', color: 'var(--text-strong)' }}>eVijay Ads Admin Login</h2>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '0 0 4px' }}>
+            <img src="/evijay-logo.png" alt="eVijay Logo" style={{ width: 38, height: 38, borderRadius: '50%', objectFit: 'cover', border: '1.5px solid #22c55e' }} />
+            <h2 style={{ margin: 0, color: 'var(--text-strong)' }}>eVijay Ads Admin Login</h2>
+          </div>
           <p style={{ margin: '0 0 18px', fontSize: 13, color: 'var(--text-muted)' }}>Super Admin, Operations, Finance & Support Staff access</p>
 
           {error && <div className="alert-banner alert-error">{error}</div>}
@@ -171,13 +174,17 @@ export default function AdminPortal({ onSwitchPortal }) {
   return (
     <div className="portal-shell">
       <aside className="sidebar">
-          <div className="sidebar-brand">
-            <div className="sidebar-logo-mark">eV</div>
-            <div>
-              <div className="sidebar-brand-title">eVijay Ads</div>
-              <div className="sidebar-brand-sub">Admin Operations</div>
-            </div>
+        <div className="sidebar-brand">
+          <img
+            src="/evijay-logo.png"
+            alt="eVijay Logo"
+            style={{ width: 40, height: 40, borderRadius: '50%', objectFit: 'cover', flexShrink: 0, border: '1.5px solid #22c55e' }}
+          />
+          <div>
+            <div className="sidebar-brand-title">eVijay Ads</div>
+            <div className="sidebar-brand-sub">Admin Operations</div>
           </div>
+        </div>
         <div className="sidebar-nav">
           {navItems.map((item, idx) => {
             const showHeader = idx === 0 || navItems[idx - 1].section !== item.section;

@@ -139,3 +139,46 @@ export function fileToDataUrl(file) {
     reader.readAsDataURL(file);
   });
 }
+
+export async function compressImageToDataUrl(file, { maxSize = 720, quality = 0.82 } = {}) {
+  const raw = await fileToDataUrl(file);
+  if (!raw || typeof raw !== 'string' || !raw.startsWith('data:image/') || raw.startsWith('data:image/svg+xml')) {
+    return raw;
+  }
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        let { width, height } = img;
+        if (!width || !height) {
+          resolve(raw);
+          return;
+        }
+        if (width > maxSize || height > maxSize) {
+          if (width >= height) {
+            height = Math.round((height * maxSize) / width);
+            width = maxSize;
+          } else {
+            width = Math.round((width * maxSize) / height);
+            height = maxSize;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(raw);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        const compressed = canvas.toDataURL('image/jpeg', quality);
+        resolve(compressed && compressed.startsWith('data:image/') ? compressed : raw);
+      } catch {
+        resolve(raw);
+      }
+    };
+    img.onerror = () => resolve(raw);
+    img.src = raw;
+  });
+}

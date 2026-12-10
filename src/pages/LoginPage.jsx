@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import ThemeToggle from '../components/ThemeToggle';
+import GoogleSignInButton from '../components/GoogleSignInButton';
 import { apiRequest, fileToDataUrl, getStoredSession, saveStoredSession } from '../lib/api';
 
 const ROLE_META = {
@@ -246,7 +247,7 @@ export default function LoginPage({ onNavigate }) {
       <header className="lp-nav">
         <div className="lp-nav-inner">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }} onClick={() => onNavigate('/')}>
-            <div className="sidebar-logo-mark">eV</div>
+            <img src="/evijay-logo.png" alt="eVijay Logo" style={{ width: 38, height: 38, borderRadius: '50%', objectFit: 'cover', border: '1.5px solid #22c55e' }} />
             <div>
               <div style={{ fontWeight: 800, fontSize: 16, color: 'var(--text-strong)', lineHeight: 1.1 }}>eVijay Ads</div>
               <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Unified Portal Sign-In</div>
@@ -392,36 +393,47 @@ export default function LoginPage({ onNavigate }) {
 
           {/* CLIENT LOGIN */}
           {role === 'client' && (
-            <form onSubmit={handleClientLogin}>
-              <h2 style={{ margin: '0 0 4px', fontSize: 20, color: 'var(--text-strong)' }}>Sign In as Client / Advertiser</h2>
-              <p style={{ margin: '0 0 16px', fontSize: 13, color: 'var(--text-muted)' }}>
-                Monitor your assigned vehicles, live Google Maps routes, and GST invoices.
-              </p>
-              <div className="field">
-                <label>Client Email or Mobile</label>
-                <input
-                  className="input"
-                  required
-                  placeholder="Enter client email or mobile"
-                  value={identifier}
-                  onChange={(e) => setIdentifier(e.target.value)}
-                />
-              </div>
-              <div className="field">
-                <label>Password</label>
-                <input
-                  className="input"
-                  type="password"
-                  required
-                  placeholder="Enter password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-              </div>
-              <button type="submit" className="btn btn-primary" style={{ width: '100%', padding: 12, fontSize: 14 }} disabled={loading}>
-                {loading ? 'Signing in...' : 'Sign In to Client Portal →'}
-              </button>
-            </form>
+            <>
+              <form onSubmit={handleClientLogin}>
+                <h2 style={{ margin: '0 0 4px', fontSize: 20, color: 'var(--text-strong)' }}>Sign In as Client / Advertiser</h2>
+                <p style={{ margin: '0 0 16px', fontSize: 13, color: 'var(--text-muted)' }}>
+                  Monitor your assigned vehicles, live Google Maps routes, and GST invoices.
+                </p>
+                <div className="field">
+                  <label>Client Email or Mobile</label>
+                  <input
+                    className="input"
+                    required
+                    placeholder="Enter client email or mobile"
+                    value={identifier}
+                    onChange={(e) => setIdentifier(e.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label>Password</label>
+                  <input
+                    className="input"
+                    type="password"
+                    required
+                    placeholder="Enter password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                </div>
+                <button type="submit" className="btn btn-primary" style={{ width: '100%', padding: 12, fontSize: 14 }} disabled={loading}>
+                  {loading ? 'Signing in...' : 'Sign In to Client Portal →'}
+                </button>
+              </form>
+              <GoogleSignInButton
+                portal="CLIENT"
+                onSuccess={(res) => {
+                  setError('');
+                  saveStoredSession('CLIENT', res);
+                  onNavigate('/client');
+                }}
+                onError={(errMsg) => setError(errMsg)}
+              />
+            </>
           )}
 
           {/* PARTNER LOGIN & REGISTER */}
@@ -506,6 +518,15 @@ export default function LoginPage({ onNavigate }) {
                       {loading ? 'Signing in...' : 'Open Partner App →'}
                     </button>
                   </form>
+                  <GoogleSignInButton
+                    portal="PARTNER"
+                    onSuccess={(res) => {
+                      setError('');
+                      saveStoredSession('PARTNER', res);
+                      onNavigate('/partner');
+                    }}
+                    onError={(errMsg) => setError(errMsg)}
+                  />
                 </>
               ) : (
                 <form onSubmit={handlePartnerRegister}>

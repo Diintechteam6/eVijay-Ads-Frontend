@@ -48,7 +48,7 @@ export default function LandingPage() {
       <header className="lp-nav">
         <div className="lp-nav-inner">
           <div className="lp-brand-wrap" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
-            <div className="sidebar-logo-mark">eV</div>
+            <img src="/evijay-logo.png" alt="eVijay Logo" style={{ width: 40, height: 40, borderRadius: '50%', objectFit: 'cover', border: '1.5px solid #22c55e', flexShrink: 0 }} />
             <div>
               <div style={{ fontWeight: 800, fontSize: 16.5, color: 'var(--text-strong)', lineHeight: 1.1 }}>{t.brandName}</div>
               <div className="lp-brand-sub">{t.brandTagline}</div>

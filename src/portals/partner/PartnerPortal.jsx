@@ -3,7 +3,7 @@ import {
   apiRequest,
   apiUrl,
   clearStoredSession,
-  fileToDataUrl,
+  compressImageToDataUrl,
   formatCurrency,
   formatDate,
   formatDateTime,
@@ -27,6 +27,7 @@ import {
   normalizeCondition,
   savePartnerLang
 } from './partnerI18n';
+import GoogleSignInButton from '../../components/GoogleSignInButton';
 
 function PartnerApprovalBadge({ status, lang }) {
   const { cls, label } = getApprovalBadgeMeta(status, lang);
@@ -220,18 +221,23 @@ export default function PartnerPortal({ onSwitchPortal }) {
   const [withdrawForm, setWithdrawForm] = useState({ amount: '', payout_method: 'UPI', notes: '' });
   const [submittingWithdraw, setSubmittingWithdraw] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [localPhotoPreview, setLocalPhotoPreview] = useState('');
+  const [photoFeedback, setPhotoFeedback] = useState({ type: '', text: '' });
+  const [installPrompt, setInstallPrompt] = useState(() => (typeof window !== 'undefined' ? window.__evijayInstallPrompt : null));
+  const [isInstalledApp, setIsInstalledApp] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return Boolean(window.matchMedia?.('(display-mode: standalone)')?.matches || window.navigator?.standalone);
+  });
+  const [installDismissed, setInstallDismissed] = useState(false);
+  const [installGuideText, setInstallGuideText] = useState('');
 
   const [marketFilter, setMarketFilter] = useState('ALL'); // ALL | NEW | USED
   const [marketSearchOpen, setMarketSearchOpen] = useState(false);
   const [marketSearch, setMarketSearch] = useState('');
-  const [listings, setListings] = useState(() => {
-    try {
-      const saved = localStorage.getItem('evijay_partner_listings');
-      return saved ? JSON.parse(saved) : INITIAL_MARKETPLACE;
-    } catch {
-      return INITIAL_MARKETPLACE;
-    }
-  });
+  const [backendListings, setBackendListings] = useState([]);
+  const [selectedListing, setSelectedListing] = useState(null);
+  const [detailPhotoIdx, setDetailPhotoIdx] = useState(0);
+  const [publishingSell, setPublishingSell] = useState(false);
   const [favoriteIds, setFavoriteIds] = useState(() => {
     try {
       const saved = localStorage.getItem('evijay_partner_favs');
@@ -241,12 +247,19 @@ export default function PartnerPortal({ onSwitchPortal }) {
     }
   });
   const [sellForm, setSellForm] = useState({
+    vehicle_category: 'E_RICKSHAW',
+    brand_model: '',
     year: '2024',
     km: '',
     price: '',
+    battery_info: '',
+    range_km: '',
+    ownership: '',
+    operating_area: '',
+    seller_mobile: '',
     details: '',
     condition: 'USED',
-    photo: ''
+    photos: []
   });
 
   // GPS tracking state
@@ -268,20 +281,43 @@ export default function PartnerPortal({ onSwitchPortal }) {
   useEffect(() => { offlineSimRef.current = offlineSim; }, [offlineSim]);
   useEffect(() => { tRef.current = t; }, [t]);
 
+  useEffect(() => {
+    const onPromptReady = () => setInstallPrompt(window.__evijayInstallPrompt || null);
+    const onInstalled = () => {
+      setInstallPrompt(null);
+      setIsInstalledApp(true);
+    };
+    const onBeforeInstall = (e) => {
+      e.preventDefault();
+      window.__evijayInstallPrompt = e;
+      setInstallPrompt(e);
+    };
+    window.addEventListener('evijay-pwa-prompt-ready', onPromptReady);
+    window.addEventListener('evijay-pwa-installed', onInstalled);
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    return () => {
+      window.removeEventListener('evijay-pwa-prompt-ready', onPromptReady);
+      window.removeEventListener('evijay-pwa-installed', onInstalled);
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+    };
+  }, []);
+
   const loadPartnerData = useCallback(async () => {
     if (!session) return;
     try {
       setError('');
-      const [a, e, p, t] = await Promise.all([
+      const [a, e, p, t, m] = await Promise.all([
         apiRequest('PARTNER', '/api/partner/ads'),
         apiRequest('PARTNER', '/api/partner/earnings'),
         apiRequest('PARTNER', '/api/partner/profile'),
-        apiRequest('PARTNER', '/api/partner/tickets')
+        apiRequest('PARTNER', '/api/partner/tickets'),
+        apiRequest('PARTNER', '/api/partner/marketplace').catch(() => ({ listings: [] }))
       ]);
       setAdsData(a);
       setEarningsData(e);
       setProfileData(p);
       setTicketsData(t);
+      setBackendListings(m?.listings || []);
     } catch (err) {
       setError(err.message);
     }
@@ -294,13 +330,15 @@ export default function PartnerPortal({ onSwitchPortal }) {
       apiRequest('PARTNER', '/api/partner/ads'),
       apiRequest('PARTNER', '/api/partner/earnings'),
       apiRequest('PARTNER', '/api/partner/profile'),
-      apiRequest('PARTNER', '/api/partner/tickets')
-    ]).then(([a, e, p, t]) => {
+      apiRequest('PARTNER', '/api/partner/tickets'),
+      apiRequest('PARTNER', '/api/partner/marketplace').catch(() => ({ listings: [] }))
+    ]).then(([a, e, p, t, m]) => {
       if (!active) return;
       setAdsData(a);
       setEarningsData(e);
       setProfileData(p);
       setTicketsData(t);
+      setBackendListings(m?.listings || []);
       setError('');
     }).catch((err) => {
       if (active) setError(err.message);
@@ -513,6 +551,8 @@ export default function PartnerPortal({ onSwitchPortal }) {
   async function handleLogout() {
     setLiveMode('off');
     setDrawerOpen(false);
+    setLocalPhotoPreview('');
+    setPhotoFeedback({ type: '', text: '' });
     try { await apiRequest('PARTNER', '/api/auth/logout', { method: 'POST' }); } catch { /* ignore */ }
     clearStoredSession('PARTNER');
     setSession(null);
@@ -712,58 +752,192 @@ export default function PartnerPortal({ onSwitchPortal }) {
     });
   }
 
-  function handlePublishSell(e) {
+  async function handlePublishSell(e) {
     e.preventDefault();
+    if (publishingSell) return;
     setError('');
     const priceNum = Number(sellForm.price);
     if (!Number.isFinite(priceNum) || priceNum <= 0) {
       setError(t.invalidPriceErr);
       return;
     }
-    const newItem = {
-      id: `MKT-${Date.now()}`,
-      condition: normalizeCondition(sellForm.condition),
-      price: priceNum,
-      city: activeCity,
-      metaHi: `${sellForm.year} · ${sellForm.km ? `${sellForm.km} किमी` : 'सत्यापित'} ${sellForm.details ? `· ${sellForm.details}` : ''}`,
-      metaEn: `${sellForm.year} · ${sellForm.km ? `${sellForm.km} km` : 'Verified'} ${sellForm.details ? `· ${sellForm.details}` : ''}`,
-      color: '#15803d',
-      photo: sellForm.photo
-    };
-    const nextListings = [newItem, ...listings];
-    setListings(nextListings);
-    try { localStorage.setItem('evijay_partner_listings', JSON.stringify(nextListings)); } catch { /* ignore */ }
-    setSellForm({ year: '2024', km: '', price: '', details: '', condition: 'USED', photo: '' });
-    setMsg(t.listingPublishedMsg);
-    setActivePage('buy');
+    setPublishingSell(true);
+    try {
+      const res = await apiRequest('PARTNER', '/api/partner/marketplace', {
+        method: 'POST',
+        body: {
+          vehicle_category: sellForm.vehicle_category,
+          brand_model: sellForm.brand_model || (sellForm.vehicle_category === 'TAXI_CAB' ? 'Taxi / Cab' : 'e-Rickshaw'),
+          condition: normalizeCondition(sellForm.condition),
+          year: sellForm.year,
+          km_driven: Number(sellForm.km || 0),
+          price: priceNum,
+          battery_info: sellForm.battery_info,
+          range_km: sellForm.range_km,
+          ownership: sellForm.ownership,
+          city: activeCity,
+          operating_area: sellForm.operating_area || profileData?.vehicle?.operating_zone || '',
+          seller_mobile: sellForm.seller_mobile || profileData?.partner?.mobile || '',
+          description: sellForm.details,
+          photos: sellForm.photos.length > 0
+            ? sellForm.photos.slice(0, 5)
+            : (profileData?.vehicle?.vehicle_photo_url ? [profileData.vehicle.vehicle_photo_url] : [])
+        }
+      });
+      if (res?.listing) {
+        setBackendListings((prev) => [res.listing, ...prev]);
+      }
+      setSellForm({
+        vehicle_category: 'E_RICKSHAW',
+        brand_model: '',
+        year: '2024',
+        km: '',
+        price: '',
+        battery_info: '',
+        range_km: '',
+        ownership: '',
+        operating_area: '',
+        seller_mobile: '',
+        details: '',
+        condition: 'USED',
+        photos: []
+      });
+      setMsg(t.listingPublishedMsg);
+      setActivePage('buysell');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setPublishingSell(false);
+    }
+  }
+
+  async function handleMarkListingSold(item) {
+    if (!item?.id || !item?.is_mine) return;
+    setError('');
+    try {
+      await apiRequest('PARTNER', `/api/partner/marketplace/${item.id}/status`, {
+        method: 'PATCH',
+        body: { status: 'SOLD' }
+      });
+      setBackendListings((prev) => prev.filter((x) => x.id !== item.id));
+      setSelectedListing(null);
+      setMsg(t.listingSoldMsg);
+    } catch (err) {
+      setError(err.message);
+    }
   }
 
   async function handleProfilePhotoChange(e) {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file || uploadingPhoto) return;
+    const inputEl = e.target;
+    const file = inputEl.files?.[0];
+    if (!file || uploadingPhoto) {
+      inputEl.value = '';
+      return;
+    }
     setError('');
     setMsg('');
+    setPhotoFeedback({ type: '', text: '' });
     setUploadingPhoto(true);
     try {
-      const dataUrl = await fileToDataUrl(file);
+      const dataUrl = await compressImageToDataUrl(file, { maxSize: 480, quality: 0.82 });
+      setLocalPhotoPreview(dataUrl);
       const updated = await apiRequest('PARTNER', '/api/partner/profile', {
         method: 'PATCH',
         body: { driver_photo: dataUrl }
       });
       setProfileData(updated);
-      if (session?.user && updated?.partner?.driver_photo_url) {
+      const nextUrl = updated?.partner?.driver_photo_url || dataUrl;
+      if (session?.user && nextUrl) {
         saveStoredSession('PARTNER', {
           ...session,
-          user: { ...session.user, driver_photo_url: updated.partner.driver_photo_url }
+          user: {
+            ...session.user,
+            driver_photo_url: nextUrl,
+            ...(session.user.partner ? { partner: { ...session.user.partner, driver_photo_url: nextUrl } } : {})
+          }
         });
       }
+      setLocalPhotoPreview('');
       setMsg(t.photoUpdatedMsg);
+      setPhotoFeedback({ type: 'success', text: t.photoUpdatedMsg });
     } catch (err) {
+      setLocalPhotoPreview('');
       setError(err.message);
+      setPhotoFeedback({ type: 'error', text: err.message });
     } finally {
+      inputEl.value = '';
       setUploadingPhoto(false);
     }
+  }
+
+  async function handleInstallAppClick() {
+    if (installPrompt && typeof installPrompt.prompt === 'function') {
+      try {
+        await installPrompt.prompt();
+        const choice = await installPrompt.userChoice;
+        window.__evijayInstallPrompt = null;
+        setInstallPrompt(null);
+        if (choice?.outcome === 'accepted') {
+          setIsInstalledApp(true);
+          setMsg(t.pwaInstalledMsg);
+        }
+        return;
+      } catch {
+        /* fallback to manual guide below */
+      }
+    }
+    const isIos = typeof navigator !== 'undefined' && /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+    setInstallGuideText(isIos ? t.pwaIosGuide : t.pwaBrowserGuide);
+  }
+
+  function handleDismissInstallPopup() {
+    setInstallDismissed(true);
+    setInstallGuideText('');
+  }
+
+  function renderInstallPopup(isAuth = false) {
+    if (isInstalledApp || installDismissed) return null;
+    return (
+      <div className={`partner-pwa-float ${isAuth ? 'auth-bottom' : ''}`} role="dialog" aria-label={t.pwaTitle}>
+        <div className="partner-pwa-card">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+              <img
+                src="/evijay-logo.png"
+                alt="eVijay App"
+                style={{ width: 38, height: 38, borderRadius: '50%', objectFit: 'cover', flexShrink: 0, border: '1.5px solid #542B4B' }}
+              />
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 800, fontSize: 'var(--fs-sm)', color: '#3D1D35', lineHeight: 1.25 }}>{t.pwaTitle}</div>
+              </div>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+              <button
+                type="button"
+                className="btn btn-sm"
+                style={{ background: 'linear-gradient(135deg, #542B4B 0%, #E86F52 100%)', borderColor: '#542B4B', color: '#ffffff', fontWeight: 800, borderRadius: 999 }}
+                onClick={handleInstallAppClick}
+              >
+                📲 {t.pwaInstallBtn}
+              </button>
+              <button
+                type="button"
+                aria-label="Close"
+                onClick={handleDismissInstallPopup}
+                style={{ border: '1px solid #F5A28F', background: '#FCE8E2', color: '#542B4B', borderRadius: '50%', width: 24, height: 24, fontSize: 12, fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+          {installGuideText && (
+            <div style={{ fontSize: 'var(--fs-2xs)', color: '#3D1D35', background: '#FCE8E2', border: '1px solid #F5A28F', padding: '5px 8px', borderRadius: 8, fontWeight: 600 }}>
+              {installGuideText}
+            </div>
+          )}
+        </div>
+      </div>
+    );
   }
 
   function goTo(page, subTab = null) {
@@ -778,35 +952,93 @@ export default function PartnerPortal({ onSwitchPortal }) {
   if (!session) {
     return (
       <div className="partner-app-shell">
-        <div className="partner-app-top-green">
+        <div className="partner-app-top-green" style={{ padding: '10px 12px' }}>
           <div className="partner-app-inner" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-            <div>
-              <div style={{ fontWeight: 800, fontSize: 'var(--fs-xl)' }}>{t.appTitle}</div>
-              <div style={{ fontSize: 'var(--fs-xs)', opacity: 0.9 }}>{t.appSub}</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
+              <img
+                src="/evijay-logo.png"
+                alt="eVijay Logo"
+                style={{ width: 32, height: 32, borderRadius: '50%', objectFit: 'cover', flexShrink: 0, border: '1.5px solid rgba(255,255,255,0.7)' }}
+              />
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 800, fontSize: 'clamp(13px, 3.6vw, 17px)', lineHeight: 1.15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {t.appTitle}
+                </div>
+                <div style={{ fontSize: 'clamp(9.5px, 2.3vw, 11px)', opacity: 0.88, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {t.appSub}
+                </div>
+              </div>
             </div>
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-              <button
-                type="button"
-                className="btn btn-sm"
-                style={{ background: 'rgba(255,255,255,0.18)', color: '#ffffff', borderColor: 'rgba(255,255,255,0.4)' }}
-                onClick={toggleLanguage}
-              >
-                🌐 {lang === 'hi' ? 'EN' : 'हिंदी'}
-              </button>
-              <button type="button" className="btn btn-sm" style={{ background: '#ffffff', color: '#3D1D35', borderColor: '#ffffff' }} onClick={() => onSwitchPortal('/')}>
-                {t.allPortals}
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={toggleLanguage}
+              style={{
+                background: 'rgba(255,255,255,0.16)',
+                color: '#ffffff',
+                border: '1px solid rgba(255,255,255,0.42)',
+                borderRadius: 999,
+                padding: '4px 10px',
+                fontSize: '11.5px',
+                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+                cursor: 'pointer'
+              }}
+            >
+              <span>🌐</span>
+              <span>{lang === 'hi' ? 'EN' : 'हिंदी'}</span>
+            </button>
           </div>
         </div>
 
-        <div className="partner-app-body">
-          <div className="partner-auth-inner">
-            <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+        <div
+          className="partner-app-body"
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'flex-start',
+            paddingTop: 14,
+            paddingBottom: !isInstalledApp && !installDismissed ? 88 : 24
+          }}
+        >
+          <div className="partner-auth-inner" style={{ margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {/* Centered App Brand Showcase above Login */}
+            <div style={{ textAlign: 'center', padding: '2px 8px' }}>
+              <img
+                src="/evijay-logo.png"
+                alt="eVijay Logo"
+                style={{
+                  width: 62,
+                  height: 62,
+                  borderRadius: '50%',
+                  objectFit: 'cover',
+                  border: '2.5px solid #542B4B',
+                  boxShadow: '0 8px 20px rgba(84, 43, 75, 0.22)',
+                  display: 'inline-block'
+                }}
+              />
+              <div style={{ fontWeight: 900, fontSize: 'var(--fs-lg)', color: '#3D1D35', marginTop: 6, lineHeight: 1.2 }}>
+                {t.appTitle}
+              </div>
+              <div style={{ fontSize: 'var(--fs-2xs)', color: '#6b4d63', fontWeight: 600, marginTop: 2 }}>
+                {t.appSub}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: 8 }}>
               <button
                 type="button"
                 className="btn"
-                style={{ flex: 1, background: authView === 'login' ? '#542B4B' : '#fff', color: authView === 'login' ? '#fff' : '#111827', borderColor: '#542B4B' }}
+                style={{
+                  flex: 1,
+                  background: authView === 'login' ? '#542B4B' : '#FFFFFF',
+                  color: authView === 'login' ? '#FFFFFF' : '#542B4B',
+                  borderColor: '#542B4B',
+                  fontWeight: 700
+                }}
                 onClick={() => setAuthView('login')}
               >
                 {t.partnerLogin}
@@ -814,21 +1046,53 @@ export default function PartnerPortal({ onSwitchPortal }) {
               <button
                 type="button"
                 className="btn"
-                style={{ flex: 1, background: authView === 'register' ? '#542B4B' : '#fff', color: authView === 'register' ? '#fff' : '#111827', borderColor: '#542B4B' }}
+                style={{
+                  flex: 1,
+                  background: authView === 'register' ? '#542B4B' : '#FFFFFF',
+                  color: authView === 'register' ? '#FFFFFF' : '#542B4B',
+                  borderColor: '#542B4B',
+                  fontWeight: 700
+                }}
                 onClick={() => setAuthView('register')}
               >
                 {t.newRegister}
               </button>
             </div>
 
-            {authError && <div className="alert-banner alert-error">{authError}</div>}
-            {authMsg && <div className="alert-banner alert-success">{authMsg}</div>}
+            {authError && <div className="alert-banner alert-error" style={{ marginBottom: 0 }}>{authError}</div>}
+            {authMsg && <div className="alert-banner alert-success" style={{ marginBottom: 0 }}>{authMsg}</div>}
 
             {authView === 'login' ? (
-              <div className="card">
-                <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
-                  <button type="button" className={`btn btn-sm ${loginMode === 'password' ? 'btn-success' : ''}`} onClick={() => setLoginMode('password')}>{t.mobilePassword}</button>
-                  <button type="button" className={`btn btn-sm ${loginMode === 'otp' ? 'btn-success' : ''}`} onClick={() => setLoginMode('otp')}>{t.mobileOtp}</button>
+              <div className="card" style={{ border: '1px solid #F5A28F', boxShadow: '0 8px 24px rgba(84, 43, 75, 0.08)' }}>
+                <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    style={{
+                      flex: 1,
+                      background: loginMode === 'password' ? '#542B4B' : '#FCE8E2',
+                      color: loginMode === 'password' ? '#FFFFFF' : '#542B4B',
+                      borderColor: loginMode === 'password' ? '#542B4B' : '#F5A28F',
+                      fontWeight: 700
+                    }}
+                    onClick={() => setLoginMode('password')}
+                  >
+                    {t.mobilePassword}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    style={{
+                      flex: 1,
+                      background: loginMode === 'otp' ? '#542B4B' : '#FCE8E2',
+                      color: loginMode === 'otp' ? '#FFFFFF' : '#542B4B',
+                      borderColor: loginMode === 'otp' ? '#542B4B' : '#F5A28F',
+                      fontWeight: 700
+                    }}
+                    onClick={() => setLoginMode('otp')}
+                  >
+                    {t.mobileOtp}
+                  </button>
                 </div>
                 <form onSubmit={handlePartnerLogin}>
                   <div className="field"><label>{t.registeredMobile}</label><input className="input" required placeholder={t.enterMobilePh} value={mobile} onChange={(e) => setMobile(e.target.value)} /></div>
@@ -836,18 +1100,49 @@ export default function PartnerPortal({ onSwitchPortal }) {
                     <div className="field"><label>{t.passwordLbl}</label><input className="input" type="password" required placeholder={t.enterPasswordPh} value={password} onChange={(e) => setPassword(e.target.value)} /></div>
                   ) : (
                     <>
-                      <button type="button" className="btn btn-sm" style={{ marginBottom: 10, width: '100%' }} onClick={handleRequestOtp}>{t.sendOtp}</button>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        style={{ marginBottom: 10, width: '100%', background: '#FCE8E2', color: '#542B4B', borderColor: '#F5A28F', fontWeight: 700 }}
+                        onClick={handleRequestOtp}
+                      >
+                        {t.sendOtp}
+                      </button>
                       {demoOtp && <div className="alert-banner alert-info">{t.demoOtpLbl} <strong>{demoOtp}</strong></div>}
                       <div className="field"><label>{t.otpLbl}</label><input className="input" required placeholder={t.enterOtpPh} value={otpCode} onChange={(e) => setOtpCode(e.target.value)} /></div>
                     </>
                   )}
-                  <button type="submit" className="btn btn-success" style={{ width: '100%', padding: 11, background: '#542B4B', borderColor: '#542B4B' }}>
+                  <button
+                    type="submit"
+                    className="btn"
+                    style={{
+                      width: '100%',
+                      padding: 11,
+                      background: 'linear-gradient(135deg, #542B4B 0%, #3D1D35 100%)',
+                      borderColor: '#542B4B',
+                      color: '#FFFFFF',
+                      fontWeight: 700
+                    }}
+                  >
                     {t.loginBtn}
                   </button>
                 </form>
+                <GoogleSignInButton
+                  portal="PARTNER"
+                  dividerText={t.orDivider}
+                  buttonLabel={t.googleLoginBtn}
+                  loadingLabel={t.googleSigningIn}
+                  locale={lang}
+                  onSuccess={(res) => {
+                    setAuthError('');
+                    saveStoredSession('PARTNER', res);
+                    setSession(res);
+                  }}
+                  onError={(errMsg) => setAuthError(errMsg)}
+                />
               </div>
             ) : (
-              <div className="card">
+              <div className="card" style={{ border: '1px solid #F5A28F', boxShadow: '0 8px 24px rgba(84, 43, 75, 0.08)' }}>
                 <form onSubmit={handleRegister}>
                   <div className="field"><label>{t.regNameLbl}</label><input className="input" required placeholder={t.regNamePh} value={regForm.full_name} onChange={(e) => setRegForm({ ...regForm, full_name: e.target.value })} /></div>
                   <div className="field"><label>{t.regMobileLbl}</label><input className="input" required placeholder={t.regMobilePh} value={regForm.mobile} onChange={(e) => setRegForm({ ...regForm, mobile: e.target.value })} /></div>
@@ -866,10 +1161,10 @@ export default function PartnerPortal({ onSwitchPortal }) {
                   <div className="field"><label>{t.regUpiLbl}</label><input className="input" value={regForm.upi_id} onChange={(e) => setRegForm({ ...regForm, upi_id: e.target.value })} placeholder={t.regUpiPh} /></div>
                   <div className="grid-2">
                     <div className="field"><label>{t.regDriverPhotoLbl}</label><input className="input" type="file" accept="image/*" onChange={async (e) => {
-                      if (e.target.files?.[0]) setRegForm({ ...regForm, driver_photo: await fileToDataUrl(e.target.files[0]) });
+                      if (e.target.files?.[0]) setRegForm({ ...regForm, driver_photo: await compressImageToDataUrl(e.target.files[0], { maxSize: 480, quality: 0.82 }) });
                     }} /></div>
                     <div className="field"><label>{t.regPhotoLbl}</label><input className="input" type="file" accept="image/*" onChange={async (e) => {
-                      if (e.target.files?.[0]) setRegForm({ ...regForm, vehicle_photo: await fileToDataUrl(e.target.files[0]) });
+                      if (e.target.files?.[0]) setRegForm({ ...regForm, vehicle_photo: await compressImageToDataUrl(e.target.files[0], { maxSize: 900, quality: 0.82 }) });
                     }} /></div>
                   </div>
                   <div className="field"><label>{t.regPassCreateLbl}</label><input className="input" type="password" required value={regForm.password} onChange={(e) => setRegForm({ ...regForm, password: e.target.value })} placeholder={t.regPassCreatePh} /></div>
@@ -879,12 +1174,45 @@ export default function PartnerPortal({ onSwitchPortal }) {
                       <span>{t.gpsConsentText}</span>
                     </label>
                   </div>
-                  <button type="submit" className="btn btn-success" style={{ width: '100%', padding: 11, background: '#542B4B', borderColor: '#542B4B' }}>{t.submitApprovalBtn}</button>
+                  <button
+                    type="submit"
+                    className="btn"
+                    style={{
+                      width: '100%',
+                      padding: 11,
+                      background: 'linear-gradient(135deg, #542B4B 0%, #3D1D35 100%)',
+                      borderColor: '#542B4B',
+                      color: '#FFFFFF',
+                      fontWeight: 700
+                    }}
+                  >
+                    {t.submitApprovalBtn}
+                  </button>
                 </form>
               </div>
             )}
+
+            {/* Compact Partner Benefits Strip so phone view feels complete */}
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+              gap: 8,
+              background: '#FCE8E2',
+              border: '1px solid #F5A28F',
+              borderRadius: 12,
+              padding: '10px 8px',
+              textAlign: 'center',
+              fontSize: 'var(--fs-2xs)',
+              fontWeight: 700,
+              color: '#3D1D35'
+            }}>
+              <div>💰<div style={{ marginTop: 2 }}>{t.authPerk1}</div></div>
+              <div>🏦<div style={{ marginTop: 2 }}>{t.authPerk2}</div></div>
+              <div>🛡️<div style={{ marginTop: 2 }}>{t.authPerk3}</div></div>
+            </div>
           </div>
         </div>
+        {renderInstallPopup(true)}
       </div>
     );
   }
@@ -900,20 +1228,40 @@ export default function PartnerPortal({ onSwitchPortal }) {
 
   const pageTitles = t.pageTitles;
 
-  const localizedListings = listings.map((item) => {
+  const allMarketplaceRaw = [...backendListings, ...INITIAL_MARKETPLACE];
+
+  const localizedListings = allMarketplaceRaw.map((item) => {
     const cond = normalizeCondition(item.condition);
     const condLabel = getConditionLabel(cond, lang);
     const cityDisplay = getCityLabel(item.city, lang);
-    const metaDisplay = lang === 'en'
-      ? (item.metaEn || item.meta || item.metaHi || '')
-      : (item.metaHi || item.meta || item.metaEn || '');
+    const kmVal = Number(item.km_driven || 0);
+    const kmTxt = kmVal > 0
+      ? (lang === 'en' ? `${kmVal.toLocaleString('en-IN')} km` : `${kmVal.toLocaleString('en-IN')} किमी`)
+      : (lang === 'en' ? '0 km' : 'जीरो किमी');
+    const rawPhotos = Array.isArray(item.photos) && item.photos.length > 0
+      ? item.photos
+      : item.photo ? [item.photo] : [];
+    const fallbackPhoto = cond === 'NEW' ? '/vehicles/erickshaw-blue-new.jpg' : '/vehicles/erickshaw-red-used.jpg';
+    const resolvedPhotos = (rawPhotos.length > 0 ? rawPhotos : [fallbackPhoto]).map((p) => (
+      p && String(p).startsWith('/api/') ? apiUrl(p) : p
+    ));
+    const titleDisplay = item.brand_model || `e-Rickshaw (${condLabel})`;
+    const metaDisplay = item.metaEn || item.metaHi
+      ? (lang === 'en' ? (item.metaEn || item.metaHi) : (item.metaHi || item.metaEn))
+      : `${item.year || '2024'} · ${kmTxt}${item.battery_info ? ` · ${item.battery_info}` : ''}`;
+
     return {
       ...item,
       normCond: cond,
       condLabel,
       cityDisplay,
-      titleDisplay: `e-Rickshaw (${condLabel})`,
-      metaDisplay
+      titleDisplay,
+      kmTxt,
+      resolvedPhotos,
+      fallbackPhoto,
+      coverPhoto: resolvedPhotos[0] || fallbackPhoto,
+      metaDisplay,
+      color: item.color || (cond === 'NEW' ? '#15803d' : '#1d4ed8')
     };
   });
 
@@ -925,6 +1273,8 @@ export default function PartnerPortal({ onSwitchPortal }) {
         item.titleDisplay.toLowerCase().includes(q)
         || item.cityDisplay.toLowerCase().includes(q)
         || String(item.city || '').toLowerCase().includes(q)
+        || String(item.battery_info || '').toLowerCase().includes(q)
+        || String(item.operating_area || '').toLowerCase().includes(q)
         || item.metaDisplay.toLowerCase().includes(q)
       );
     }
@@ -933,8 +1283,12 @@ export default function PartnerPortal({ onSwitchPortal }) {
 
   const favListings = localizedListings.filter((l) => favoriteIds.includes(l.id));
   const partnerName = profileData?.partner?.full_name || session.user?.name || 'Partner';
-  const rawPhoto = profileData?.partner?.driver_photo_url || session.user?.driver_photo_url || '';
-  const profilePhotoSrc = rawPhoto ? apiUrl(rawPhoto) : '';
+  const rawPhoto = localPhotoPreview
+    || profileData?.partner?.driver_photo_url
+    || session.user?.driver_photo_url
+    || session.user?.partner?.driver_photo_url
+    || '';
+  const profilePhotoSrc = rawPhoto && String(rawPhoto).startsWith('/api/') ? apiUrl(rawPhoto) : rawPhoto;
   const userInitials = String(partnerName)
     .split(' ')
     .filter(Boolean)
@@ -950,11 +1304,18 @@ export default function PartnerPortal({ onSwitchPortal }) {
         <header className="partner-app-top-white">
           <div className="partner-app-inner">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-              <div style={{ textAlign: 'left' }}>
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 900, fontSize: 'var(--fs-xl)', color: '#0f172a', letterSpacing: '-0.02em' }}>
-                  <span style={{ color: '#542B4B', fontWeight: 900 }}>e</span>Vijay
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, textAlign: 'left' }}>
+                <img
+                  src="/evijay-logo.png"
+                  alt="eVijay Logo"
+                  style={{ width: 36, height: 36, borderRadius: '50%', objectFit: 'cover', flexShrink: 0, border: '1.5px solid #542B4B' }}
+                />
+                <div>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 900, fontSize: 'var(--fs-xl)', color: '#0f172a', letterSpacing: '-0.02em', lineHeight: 1.15 }}>
+                    <span style={{ color: '#542B4B', fontWeight: 900 }}>e</span>Vijay
+                  </div>
+                  <div style={{ fontSize: 'var(--fs-2xs)', fontWeight: 700, color: '#374151', marginTop: 0 }}>{t.tagline}</div>
                 </div>
-                <div style={{ fontSize: 'var(--fs-2xs)', fontWeight: 700, color: '#374151', marginTop: -2 }}>{t.tagline}</div>
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -1014,7 +1375,7 @@ export default function PartnerPortal({ onSwitchPortal }) {
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              {activePage === 'buy' && (
+              {(activePage === 'buy' || activePage === 'buysell') && (
                 <button
                   type="button"
                   onClick={() => setMarketSearchOpen((s) => !s)}
@@ -1255,18 +1616,22 @@ export default function PartnerPortal({ onSwitchPortal }) {
                   )}
 
                   <div style={{ fontWeight: 800, fontSize: 'var(--fs-base)', color: '#111827', marginTop: 4 }}>{t.pastAvailableAds}</div>
-                  <div className="partner-two-col">
-                    <div style={{ background: 'linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)', color: '#fff', borderRadius: 14, padding: 14 }}>
-                      <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, opacity: 0.9 }}>{t.banner1Sub}</div>
-                      <div style={{ fontSize: 'var(--fs-xl)', fontWeight: 800, marginTop: 2 }}>{t.banner1Title}</div>
-                      <div style={{ marginTop: 8, display: 'inline-block', background: '#fff', color: '#b91c1c', padding: '3px 10px', borderRadius: 999, fontSize: 'var(--fs-sm)', fontWeight: 800 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
+                    <div style={{ background: 'linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)', color: '#fff', borderRadius: 14, padding: '12px 12px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                      <div>
+                        <div style={{ fontSize: 'var(--fs-2xs)', fontWeight: 700, opacity: 0.9 }}>{t.banner1Sub}</div>
+                        <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 800, marginTop: 3, lineHeight: 1.2 }}>{t.banner1Title}</div>
+                      </div>
+                      <div style={{ marginTop: 10, display: 'inline-block', alignSelf: 'flex-start', background: '#fff', color: '#b91c1c', padding: '3px 9px', borderRadius: 999, fontSize: 'var(--fs-xs)', fontWeight: 800 }}>
                         {t.banner1Badge}
                       </div>
                     </div>
-                    <div style={{ background: 'linear-gradient(135deg, #7e22ce 0%, #581c87 100%)', color: '#fff', borderRadius: 14, padding: 14 }}>
-                      <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, opacity: 0.9 }}>{t.banner2Sub}</div>
-                      <div style={{ fontSize: 'var(--fs-xl)', fontWeight: 800, marginTop: 2 }}>{t.banner2Title}</div>
-                      <div style={{ marginTop: 8, display: 'inline-block', background: '#fff', color: '#6b21a8', padding: '3px 10px', borderRadius: 999, fontSize: 'var(--fs-sm)', fontWeight: 800 }}>
+                    <div style={{ background: 'linear-gradient(135deg, #7e22ce 0%, #581c87 100%)', color: '#fff', borderRadius: 14, padding: '12px 12px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                      <div>
+                        <div style={{ fontSize: 'var(--fs-2xs)', fontWeight: 700, opacity: 0.9 }}>{t.banner2Sub}</div>
+                        <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 800, marginTop: 3, lineHeight: 1.2 }}>{t.banner2Title}</div>
+                      </div>
+                      <div style={{ marginTop: 10, display: 'inline-block', alignSelf: 'flex-start', background: '#fff', color: '#6b21a8', padding: '3px 9px', borderRadius: 999, fontSize: 'var(--fs-xs)', fontWeight: 800 }}>
                         {t.banner2Badge}
                       </div>
                     </div>
@@ -1584,82 +1949,48 @@ export default function PartnerPortal({ onSwitchPortal }) {
             </div>
           )}
 
-          {/* PAGE 5: BUY / SELL HUB (खरीदें / बेचें) */}
-          {activePage === 'buysell' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <div style={{ background: 'linear-gradient(135deg, #FCE8E2 0%, #f0fdf4 100%)', borderRadius: 16, padding: '16px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', border: '1px solid #F5A28F' }}>
-                <div>
-                  <div style={{ fontWeight: 900, fontSize: 'var(--fs-xl)', color: '#3D1D35' }}>{t.marketHubTitle}</div>
-                  <div style={{ fontSize: 'var(--fs-sm)', color: '#542B4B' }}>{t.marketHubSub}</div>
-                </div>
-                <VehicleMiniSvg color="#542B4B" size={96} />
-              </div>
-
-              <div className="partner-two-col">
-                <button
-                  type="button"
-                  onClick={() => goTo('buy')}
-                  style={{
-                    background: '#FCE8E2',
-                    border: '1px solid #F5A28F',
-                    borderRadius: 16,
-                    padding: 18,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 12,
-                    cursor: 'pointer',
-                    textAlign: 'left'
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                    <VehicleMiniSvg color="#1d4ed8" size={76} />
-                    <div>
-                      <div style={{ fontSize: 'var(--fs-xl)', fontWeight: 900, color: '#3D1D35' }}>{t.buyCardTitle}</div>
-                      <div style={{ fontSize: 'var(--fs-sm)', color: '#374151' }}>{t.buyCardSub}</div>
-                    </div>
+          {/* PAGE 5 & 6: BUY / SELL HUB + LIVE VEHICLES FOR SALE */}
+          {(activePage === 'buysell' || activePage === 'buy') && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {/* Top Sell Action Banner directly below top navbar */}
+              <div style={{
+                background: 'linear-gradient(135deg, #3D1D35 0%, #542B4B 100%)',
+                color: '#ffffff',
+                borderRadius: 14,
+                padding: '12px 14px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+                boxShadow: '0 4px 14px rgba(84, 43, 75, 0.22)'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                  <VehicleMiniSvg color="#F5A28F" size={56} />
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 900, fontSize: 'var(--fs-lg)', lineHeight: 1.2 }}>{t.sellCardTitle}</div>
+                    <div style={{ fontSize: 'var(--fs-xs)', opacity: 0.9 }}>{t.sellCardSub}</div>
                   </div>
-                  <span style={{ fontSize: 'var(--fs-2xl)', color: '#542B4B', fontWeight: 800 }}>›</span>
-                </button>
-
+                </div>
                 <button
                   type="button"
                   onClick={() => goTo('sell')}
                   style={{
-                    background: '#fef2f2',
-                    border: '1px solid #fecaca',
-                    borderRadius: 16,
-                    padding: 18,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 12,
+                    background: 'linear-gradient(135deg, #facc15 0%, #eab308 100%)',
+                    color: '#3D1D35',
+                    border: 'none',
+                    borderRadius: 999,
+                    padding: '8px 14px',
+                    fontWeight: 800,
+                    fontSize: 'var(--fs-sm)',
                     cursor: 'pointer',
-                    textAlign: 'left'
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                    <VehicleMiniSvg color="#15803d" size={76} />
-                    <div>
-                      <div style={{ fontSize: 'var(--fs-xl)', fontWeight: 900, color: '#991b1b' }}>{t.sellCardTitle}</div>
-                      <div style={{ fontSize: 'var(--fs-sm)', color: '#374151' }}>{t.sellCardSub}</div>
-                    </div>
-                  </div>
-                  <span style={{ fontSize: 'var(--fs-2xl)', color: '#dc2626', fontWeight: 800 }}>›</span>
+                  {t.sellTopBtn}
                 </button>
               </div>
 
-              <div className="card" style={{ padding: 14, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, textAlign: 'center', fontSize: 'var(--fs-sm)', fontWeight: 700, color: '#374151' }}>
-                <div>🛡️<div style={{ marginTop: 4 }}>{t.trust1}</div></div>
-                <div>🤝<div style={{ marginTop: 4 }}>{t.trust2}</div></div>
-                <div>✅<div style={{ marginTop: 4 }}>{t.trust3}</div></div>
-              </div>
-            </div>
-          )}
-
-          {/* PAGE 6: BUY LISTINGS (खरीदें) */}
-          {activePage === 'buy' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {marketSearchOpen && (
                 <input
                   className="input"
@@ -1686,47 +2017,68 @@ export default function PartnerPortal({ onSwitchPortal }) {
                 ))}
               </div>
 
-              <div className="partner-two-col">
-                {filteredListings.map((item) => {
-                  const isFav = favoriteIds.includes(item.id);
-                  return (
-                    <div key={item.id} className="card" style={{ padding: 12, display: 'flex', gap: 12, alignItems: 'center' }}>
-                      {item.photo ? (
-                        <img src={item.photo} alt={item.titleDisplay} style={{ width: 88, height: 70, borderRadius: 10, objectFit: 'cover' }} />
-                      ) : (
-                        <VehicleMiniSvg color={item.color} size={86} />
-                      )}
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <strong style={{ fontSize: 'var(--fs-base)' }}>{item.titleDisplay}</strong>
-                          <button
-                            type="button"
-                            onClick={() => toggleFavorite(item.id)}
-                            style={{ border: 'none', background: 'transparent', cursor: 'pointer', fontSize: 'var(--fs-xl)', color: isFav ? '#dc2626' : '#94a3b8' }}
-                          >
-                            {isFav ? '♥' : '♡'}
-                          </button>
-                        </div>
-                        <div style={{ fontWeight: 900, fontSize: 'var(--fs-xl)', color: '#0f172a' }}>{formatCurrency(item.price)}</div>
-                        <div style={{ fontSize: 'var(--fs-xs)', color: '#4b5563' }}>{item.metaDisplay}</div>
-                        <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 4 }}>
-                          <span className="badge badge-green" style={{ fontSize: 'var(--fs-2xs)' }}>{item.condLabel}</span>
-                          <span style={{ fontSize: 'var(--fs-xs)', color: '#64748b' }}>📍 {item.cityDisplay}</span>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <strong style={{ fontSize: 'var(--fs-base)', color: '#111827' }}>{t.vehiclesForSaleHeading(filteredListings.length)}</strong>
               </div>
 
-              <button
-                type="button"
-                className="btn btn-success"
-                style={{ width: '100%', padding: 13, fontSize: 'var(--fs-lg)', fontWeight: 800, borderRadius: 12, background: '#542B4B', borderColor: '#542B4B' }}
-                onClick={() => submitTicketDirect({ category: 'OTHER', subject: t.buyInquirySubject(getCityLabel(activeCity, lang)), description: t.buyInquiryDesc(marketFilter) })}
-              >
-                {t.sendBuyInquiryBtn}
-              </button>
+              {filteredListings.length === 0 ? (
+                <div className="card empty-state">{t.noListingsMatch}</div>
+              ) : (
+                <div className="partner-two-col">
+                  {filteredListings.map((item) => {
+                    const isFav = favoriteIds.includes(item.id);
+                    return (
+                      <div
+                        key={item.id}
+                        className="card"
+                        style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10, cursor: 'pointer' }}
+                        onClick={() => { setSelectedListing(item); setDetailPhotoIdx(0); }}
+                      >
+                        <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+                          <img
+                            src={item.coverPhoto}
+                            alt={item.titleDisplay}
+                            onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = item.fallbackPhoto; }}
+                            style={{ width: 96, height: 78, borderRadius: 10, objectFit: 'cover', flexShrink: 0, border: '1px solid #e2e8f0' }}
+                          />
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 6 }}>
+                              <strong style={{ fontSize: 'var(--fs-base)', color: '#0f172a', lineHeight: 1.25 }}>{item.titleDisplay}</strong>
+                              <button
+                                type="button"
+                                onClick={(e) => { e.stopPropagation(); toggleFavorite(item.id); }}
+                                style={{ border: 'none', background: 'transparent', cursor: 'pointer', fontSize: 'var(--fs-xl)', color: isFav ? '#dc2626' : '#94a3b8', lineHeight: 1 }}
+                              >
+                                {isFav ? '♥' : '♡'}
+                              </button>
+                            </div>
+                            <div style={{ fontWeight: 900, fontSize: 'var(--fs-xl)', color: '#542B4B', marginTop: 2 }}>{formatCurrency(item.price)}</div>
+                            <div style={{ fontSize: 'var(--fs-xs)', color: '#4b5563', marginTop: 2 }}>{item.metaDisplay}</div>
+                            <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 5, flexWrap: 'wrap' }}>
+                              <span className="badge badge-green" style={{ fontSize: 'var(--fs-2xs)' }}>{item.condLabel}</span>
+                              <span style={{ fontSize: 'var(--fs-xs)', color: '#64748b' }}>📍 {item.cityDisplay}{item.operating_area ? ` (${item.operating_area})` : ''}</span>
+                              {item.resolvedPhotos.length > 1 && (
+                                <span style={{ fontSize: 'var(--fs-2xs)', color: '#0369a1', fontWeight: 700 }}>📷 {item.resolvedPhotos.length}</span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 8, borderTop: '1px solid #f1f5f9', fontSize: 'var(--fs-xs)', color: '#475569' }}>
+                          <span>{item.seller_name ? `👤 ${item.seller_name}` : item.listing_code || 'eVijay'}</span>
+                          <span style={{ fontWeight: 800, color: '#542B4B' }}>{t.viewFullDetailsBtn}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div className="card" style={{ padding: 12, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, textAlign: 'center', fontSize: 'var(--fs-xs)', fontWeight: 700, color: '#374151' }}>
+                <div>🛡️<div style={{ marginTop: 3 }}>{t.trust1}</div></div>
+                <div>🤝<div style={{ marginTop: 3 }}>{t.trust2}</div></div>
+                <div>✅<div style={{ marginTop: 3 }}>{t.trust3}</div></div>
+              </div>
             </div>
           )}
 
@@ -1741,30 +2093,61 @@ export default function PartnerPortal({ onSwitchPortal }) {
                   justifyContent: 'center',
                   border: '2px dashed #cbd5e1',
                   borderRadius: 14,
-                  padding: 18,
+                  padding: 16,
                   marginBottom: 14,
                   background: '#f8fafc',
                   cursor: 'pointer',
                   textAlign: 'center'
                 }}>
-                  {sellForm.photo ? (
-                    <img src={sellForm.photo} alt="Preview" style={{ width: 120, height: 84, borderRadius: 10, objectFit: 'cover', marginBottom: 8 }} />
-                  ) : (
-                    <div style={{ fontSize: 'var(--fs-3xl)', marginBottom: 4 }}>📷</div>
-                  )}
+                  <div style={{ fontSize: 'var(--fs-3xl)', marginBottom: 4 }}>📷</div>
                   <strong style={{ fontSize: 'var(--fs-md)' }}>{t.addPhotoTitle}</strong>
                   <span style={{ fontSize: 'var(--fs-xs)', color: '#64748b' }}>{t.addPhotoSub}</span>
                   <input
                     type="file"
                     accept="image/*"
+                    multiple
                     style={{ display: 'none' }}
                     onChange={async (e) => {
-                      if (e.target.files?.[0]) setSellForm({ ...sellForm, photo: await fileToDataUrl(e.target.files[0]) });
+                      const files = Array.from(e.target.files || []);
+                      if (files.length === 0) return;
+                      const encoded = await Promise.all(
+                        files.slice(0, 5 - sellForm.photos.length).map((f) => compressImageToDataUrl(f, { maxSize: 960, quality: 0.82 }))
+                      );
+                      setSellForm((prev) => ({ ...prev, photos: [...prev.photos, ...encoded].slice(0, 5) }));
+                      e.target.value = '';
                     }}
                   />
                 </label>
 
+                {sellForm.photos.length > 0 && (
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+                    {sellForm.photos.map((ph, idx) => (
+                      <div key={idx} style={{ position: 'relative' }}>
+                        <img src={ph} alt={`Upload ${idx + 1}`} style={{ width: 68, height: 54, borderRadius: 8, objectFit: 'cover', border: '1px solid #cbd5e1' }} />
+                        <button
+                          type="button"
+                          onClick={() => setSellForm((prev) => ({ ...prev, photos: prev.photos.filter((_, i) => i !== idx) }))}
+                          style={{ position: 'absolute', top: -6, right: -6, width: 20, height: 20, borderRadius: '50%', border: 'none', background: '#dc2626', color: '#fff', fontSize: 11, fontWeight: 800, cursor: 'pointer' }}
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 <div className="grid-2">
+                  <div className="field">
+                    <label>{t.regCategoryLbl}</label>
+                    <select className="select" value={sellForm.vehicle_category} onChange={(e) => setSellForm({ ...sellForm, vehicle_category: e.target.value })}>
+                      <option value="E_RICKSHAW">{t.catRickshaw}</option>
+                      <option value="TAXI_CAB">{t.catTaxi}</option>
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label>{t.brandModelLbl}</label>
+                    <input className="input" required placeholder={t.brandModelPh} value={sellForm.brand_model} onChange={(e) => setSellForm({ ...sellForm, brand_model: e.target.value })} />
+                  </div>
                   <div className="field">
                     <label>{t.conditionLbl}</label>
                     <select className="select" value={sellForm.condition} onChange={(e) => setSellForm({ ...sellForm, condition: e.target.value })}>
@@ -1786,13 +2169,33 @@ export default function PartnerPortal({ onSwitchPortal }) {
                     <label>{t.priceLbl}</label>
                     <input className="input" type="number" required placeholder={t.pricePh} value={sellForm.price} onChange={(e) => setSellForm({ ...sellForm, price: e.target.value })} />
                   </div>
+                  <div className="field">
+                    <label>{t.batteryInfoLbl}</label>
+                    <input className="input" placeholder={t.batteryInfoPh} value={sellForm.battery_info} onChange={(e) => setSellForm({ ...sellForm, battery_info: e.target.value })} />
+                  </div>
+                  <div className="field">
+                    <label>{t.rangeKmLbl}</label>
+                    <input className="input" placeholder={t.rangeKmPh} value={sellForm.range_km} onChange={(e) => setSellForm({ ...sellForm, range_km: e.target.value })} />
+                  </div>
+                  <div className="field">
+                    <label>{t.ownershipLbl}</label>
+                    <input className="input" placeholder={t.ownershipPh} value={sellForm.ownership} onChange={(e) => setSellForm({ ...sellForm, ownership: e.target.value })} />
+                  </div>
+                  <div className="field">
+                    <label>{t.operatingAreaLbl}</label>
+                    <input className="input" placeholder={t.operatingAreaPh} value={sellForm.operating_area} onChange={(e) => setSellForm({ ...sellForm, operating_area: e.target.value })} />
+                  </div>
+                </div>
+                <div className="field">
+                  <label>{t.sellerMobileLbl}</label>
+                  <input className="input" placeholder={profileData?.partner?.mobile || t.regMobilePh} value={sellForm.seller_mobile} onChange={(e) => setSellForm({ ...sellForm, seller_mobile: e.target.value })} />
                 </div>
                 <div className="field">
                   <label>{t.detailsLbl}</label>
                   <textarea className="textarea" rows={2} placeholder={t.detailsPh} value={sellForm.details} onChange={(e) => setSellForm({ ...sellForm, details: e.target.value })} />
                 </div>
-                <button type="submit" className="btn btn-success" style={{ width: '100%', padding: 13, fontSize: 'var(--fs-lg)', fontWeight: 800, borderRadius: 12, background: '#542B4B', borderColor: '#542B4B' }}>
-                  {t.publishBtn}
+                <button type="submit" disabled={publishingSell} className="btn btn-success" style={{ width: '100%', padding: 13, fontSize: 'var(--fs-lg)', fontWeight: 800, borderRadius: 12, background: '#542B4B', borderColor: '#542B4B' }}>
+                  {publishingSell ? t.publishingBtn : t.publishBtn}
                 </button>
               </form>
             </div>
@@ -1804,8 +2207,12 @@ export default function PartnerPortal({ onSwitchPortal }) {
               <div className="card" style={{ padding: 14 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                   <div>
-                    <div style={{ fontWeight: 800, fontSize: 'var(--fs-lg)' }}>{profileData.vehicle?.vehicle_code} · {profileData.vehicle?.registration_number}</div>
-                    <div style={{ fontSize: 'var(--fs-sm)', color: '#4b5563' }}>{profileData.vehicle?.vehicle_model} · {getCityLabel(activeCity, lang)}</div>
+                    <div style={{ fontWeight: 800, fontSize: 'var(--fs-lg)' }}>
+                      {profileData.vehicle ? `${profileData.vehicle.vehicle_code} · ${profileData.vehicle.registration_number}` : t.noVehicleLbl}
+                    </div>
+                    <div style={{ fontSize: 'var(--fs-sm)', color: '#4b5563' }}>
+                      {profileData.vehicle ? `${profileData.vehicle.vehicle_model} · ` : ''}{getCityLabel(activeCity, lang)}
+                    </div>
                   </div>
                   <PartnerGpsFreshnessBadge freshness={profileData.vehicle?.gps_freshness} lang={lang} />
                 </div>
@@ -1932,21 +2339,36 @@ export default function PartnerPortal({ onSwitchPortal }) {
                       onChange={handleProfilePhotoChange}
                     />
                   </label>
+                  {photoFeedback.text && (
+                    <div style={{ fontSize: 'var(--fs-xs)', marginTop: 6, fontWeight: 700, color: photoFeedback.type === 'error' ? '#b91c1c' : '#15803d' }}>
+                      {photoFeedback.text}
+                    </div>
+                  )}
                 </div>
               </div>
               <div style={{ fontSize: 'var(--fs-md)' }}><strong>{t.driverNameLbl}</strong> {profileData.partner.full_name} ({profileData.partner.partner_code})</div>
-              <div style={{ fontSize: 'var(--fs-md)' }}><strong>{t.mobileLbl}</strong> {profileData.partner.mobile}</div>
+              <div style={{ fontSize: 'var(--fs-md)' }}><strong>{t.mobileLbl}</strong> {profileData.partner.mobile || session.user?.email || '—'}</div>
               <div style={{ fontSize: 'var(--fs-md)' }}><strong>{t.payoutAccLbl}</strong> {profileData.partner.payout_masked}</div>
               <div style={{ fontSize: 'var(--fs-md)' }}><strong>{t.cityLbl}</strong> {getCityLabel(activeCity, lang)}</div>
               <div style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
                 <button type="button" className="btn btn-sm" onClick={toggleLanguage}>🌐 {t.drawerLang} → {t.drawerLangSwitchBadge}</button>
                 <button type="button" className="btn btn-sm" onClick={() => onSwitchPortal('/')}>{t.switchPortalBtn}</button>
-                <button type="button" className="btn btn-sm btn-danger" onClick={handleLogout}>{t.logoutBtn}</button>
+                <button type="button" className="btn btn-sm btn-danger" onClick={handleLogout}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                    <polyline points="16 17 21 12 16 7" />
+                    <line x1="21" y1="12" x2="9" y2="12" />
+                  </svg>
+                  <span>{t.logoutBtn}</span>
+                </button>
               </div>
             </div>
           )}
         </div>
       </main>
+
+      {/* PWA Install Popup floating right above the Bottom Navbar */}
+      {renderInstallPopup(false)}
 
       {/* 5-Tab Bottom Navigation Bar matching Mockup */}
       <nav className="partner-bottom-5">
@@ -1992,7 +2414,9 @@ export default function PartnerPortal({ onSwitchPortal }) {
                 <ProfileAvatar key={profilePhotoSrc || 'drawer-avatar'} src={profilePhotoSrc} initials={userInitials} name={partnerName} size={50} border="2px solid #ffffff" fontSize="var(--fs-lg)" />
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontWeight: 800, fontSize: 'var(--fs-lg)' }}>{partnerName}</div>
-                  <div style={{ fontSize: 'var(--fs-sm)', opacity: 0.9 }}>+91 {profileData?.partner?.mobile || ''}</div>
+                  <div style={{ fontSize: 'var(--fs-sm)', opacity: 0.9 }}>
+                    {profileData?.partner?.mobile ? `+91 ${profileData.partner.mobile}` : (session.user?.email || '')}
+                  </div>
                 </div>
               </div>
             </div>
@@ -2031,10 +2455,168 @@ export default function PartnerPortal({ onSwitchPortal }) {
                 <span>❓</span><span>{t.drawerHelp}</span>
               </button>
               <button type="button" className="partner-drawer-item" style={{ color: '#dc2626' }} onClick={handleLogout}>
-                <span>↪</span><span>{t.drawerLogout}</span>
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                  <polyline points="16 17 21 12 16 7" />
+                  <line x1="21" y1="12" x2="9" y2="12" />
+                </svg>
+                <span>{t.drawerLogout}</span>
               </button>
             </div>
           </aside>
+        </div>
+      )}
+
+      {/* Full Vehicle Information Modal */}
+      {selectedListing && (
+        <div className="modal-backdrop" onClick={() => setSelectedListing(null)}>
+          <div className="modal-box" style={{ maxWidth: 560, padding: 16 }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, marginBottom: 10 }}>
+              <div>
+                <div style={{ fontWeight: 900, fontSize: 'var(--fs-xl)', color: '#0f172a' }}>{selectedListing.titleDisplay}</div>
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 4, flexWrap: 'wrap' }}>
+                  <span className="badge badge-green">{selectedListing.condLabel}</span>
+                  {selectedListing.listing_code && <span className="badge badge-slate">{selectedListing.listing_code}</span>}
+                  <span style={{ fontSize: 'var(--fs-xs)', color: '#64748b' }}>📍 {selectedListing.cityDisplay}{selectedListing.operating_area ? ` · ${selectedListing.operating_area}` : ''}</span>
+                </div>
+              </div>
+              <button type="button" className="btn btn-sm" onClick={() => setSelectedListing(null)}>✕ {t.closeBtn}</button>
+            </div>
+
+            {/* Photo Gallery */}
+            <div style={{ background: '#f8fafc', borderRadius: 12, padding: 10, border: '1px solid #e2e8f0', marginBottom: 12, textAlign: 'center' }}>
+              <img
+                src={selectedListing.resolvedPhotos[detailPhotoIdx] || selectedListing.coverPhoto}
+                alt={selectedListing.titleDisplay}
+                onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = selectedListing.fallbackPhoto; }}
+                style={{ width: '100%', maxHeight: 230, objectFit: 'cover', borderRadius: 10 }}
+              />
+              {selectedListing.resolvedPhotos.length > 1 && (
+                <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 8, flexWrap: 'wrap' }}>
+                  {selectedListing.resolvedPhotos.map((ph, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setDetailPhotoIdx(idx)}
+                      style={{
+                        padding: 0,
+                        border: detailPhotoIdx === idx ? '2.5px solid #147a35' : '1px solid #cbd5e1',
+                        borderRadius: 8,
+                        overflow: 'hidden',
+                        background: 'transparent',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      <img
+                        src={ph}
+                        alt={`Thumb ${idx + 1}`}
+                        onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = selectedListing.fallbackPhoto; }}
+                        style={{ width: 52, height: 40, objectFit: 'cover', display: 'block' }}
+                      />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div style={{ fontWeight: 900, fontSize: 'var(--fs-2xl)', color: '#147a35', marginBottom: 10 }}>
+              {formatCurrency(selectedListing.price)}
+            </div>
+
+            {/* Full Specifications Grid */}
+            <div className="mini-stat-grid" style={{ marginBottom: 12 }}>
+              <div className="mini-stat-tile">
+                <div style={{ fontSize: 'var(--fs-2xs)', color: '#64748b' }}>{t.specBrandModel}</div>
+                <strong style={{ fontSize: 'var(--fs-sm)' }}>{selectedListing.titleDisplay}</strong>
+              </div>
+              <div className="mini-stat-tile">
+                <div style={{ fontSize: 'var(--fs-2xs)', color: '#64748b' }}>{t.specCategory}</div>
+                <strong style={{ fontSize: 'var(--fs-sm)' }}>{selectedListing.vehicle_category === 'TAXI_CAB' ? t.catTaxi : t.catRickshaw}</strong>
+              </div>
+              <div className="mini-stat-tile">
+                <div style={{ fontSize: 'var(--fs-2xs)', color: '#64748b' }}>{t.specYear}</div>
+                <strong style={{ fontSize: 'var(--fs-sm)' }}>{selectedListing.year || '—'}</strong>
+              </div>
+              <div className="mini-stat-tile">
+                <div style={{ fontSize: 'var(--fs-2xs)', color: '#64748b' }}>{t.specKmDriven}</div>
+                <strong style={{ fontSize: 'var(--fs-sm)' }}>{selectedListing.kmTxt}</strong>
+              </div>
+              <div className="mini-stat-tile">
+                <div style={{ fontSize: 'var(--fs-2xs)', color: '#64748b' }}>{t.specBattery}</div>
+                <strong style={{ fontSize: 'var(--fs-sm)' }}>{selectedListing.battery_info || '—'}</strong>
+              </div>
+              <div className="mini-stat-tile">
+                <div style={{ fontSize: 'var(--fs-2xs)', color: '#64748b' }}>{t.specRange}</div>
+                <strong style={{ fontSize: 'var(--fs-sm)' }}>{selectedListing.range_km || '—'}</strong>
+              </div>
+              <div className="mini-stat-tile">
+                <div style={{ fontSize: 'var(--fs-2xs)', color: '#64748b' }}>{t.specOwnership}</div>
+                <strong style={{ fontSize: 'var(--fs-sm)' }}>{selectedListing.ownership || '—'}</strong>
+              </div>
+              <div className="mini-stat-tile">
+                <div style={{ fontSize: 'var(--fs-2xs)', color: '#64748b' }}>{t.specLocation}</div>
+                <strong style={{ fontSize: 'var(--fs-sm)' }}>{selectedListing.cityDisplay}{selectedListing.operating_area ? `, ${selectedListing.operating_area}` : ''}</strong>
+              </div>
+              <div className="mini-stat-tile">
+                <div style={{ fontSize: 'var(--fs-2xs)', color: '#64748b' }}>{t.specSeller}</div>
+                <strong style={{ fontSize: 'var(--fs-sm)' }}>{selectedListing.seller_name || 'eVijay Partner'}</strong>
+              </div>
+              <div className="mini-stat-tile">
+                <div style={{ fontSize: 'var(--fs-2xs)', color: '#64748b' }}>{t.specMobile}</div>
+                <strong style={{ fontSize: 'var(--fs-sm)' }}>{selectedListing.seller_mobile || profileData?.support_phone || '—'}</strong>
+              </div>
+            </div>
+
+            {selectedListing.created_at && (
+              <div style={{ fontSize: 'var(--fs-xs)', color: '#64748b', marginBottom: 8 }}>
+                <strong>{t.specPostedOn}:</strong> {formatDateTime(selectedListing.created_at)}
+              </div>
+            )}
+
+            {selectedListing.description && (
+              <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 10, padding: 10, fontSize: 'var(--fs-sm)', color: '#1e293b', marginBottom: 12 }}>
+                <div style={{ fontWeight: 700, fontSize: 'var(--fs-xs)', color: '#475569', marginBottom: 3 }}>{t.specDescription}</div>
+                {selectedListing.description}
+              </div>
+            )}
+
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {(selectedListing.seller_mobile || profileData?.support_phone) && (
+                <a
+                  href={`tel:${selectedListing.seller_mobile || profileData?.support_phone}`}
+                  className="btn btn-success"
+                  style={{ flex: 1, background: '#147a35', borderColor: '#147a35', textAlign: 'center' }}
+                >
+                  {t.callSellerBtn}
+                </a>
+              )}
+              <button
+                type="button"
+                className="btn btn-primary"
+                style={{ flex: 1 }}
+                onClick={() => {
+                  const target = selectedListing;
+                  setSelectedListing(null);
+                  submitTicketDirect({
+                    category: 'OTHER',
+                    subject: t.buyInquirySubject(target.cityDisplay, `${target.titleDisplay} (${formatCurrency(target.price)})`),
+                    description: `${target.listing_code || target.id} · ${target.metaDisplay} · ${target.seller_mobile || ''}`
+                  });
+                }}
+              >
+                {t.sendBuyInquiryBtn}
+              </button>
+              {selectedListing.is_mine && (
+                <button
+                  type="button"
+                  className="btn btn-danger"
+                  onClick={() => handleMarkListingSold(selectedListing)}
+                >
+                  {t.markSoldBtn}
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </div>

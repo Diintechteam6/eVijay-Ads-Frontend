@@ -1,0 +1,25 @@
+{
+  "name": "eVijay Partner — Vehicle Ads & Earnings",
+  "short_name": "eVijay",
+  "description": "eVijay Ads Driver & Vehicle Partner App — Live Ad Campaigns, Wallet Withdrawals, GPS Tracking & e-Rickshaw Marketplace",
+  "start_url": "/partner",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#147a35",
+  "background_color": "#f3f7f4",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
