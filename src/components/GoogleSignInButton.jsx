@@ -78,6 +78,7 @@ export default function GoogleSignInButton({
     }
 
     let cancelled = false;
+    let observer = null;
     loadGoogleIdentityScript()
       .then((gsi) => {
         if (cancelled || !gsi || !gsiContainerRef.current) return;
@@ -108,6 +109,7 @@ export default function GoogleSignInButton({
           ux_mode: 'popup'
         });
 
+        let lastWidth = 0;
         const renderGsiButton = () => {
           const targetEl = gsiContainerRef.current;
           const wrapEl = wrapperRef.current;
@@ -115,6 +117,8 @@ export default function GoogleSignInButton({
           const measured = Math.floor(wrapEl.getBoundingClientRect().width || wrapEl.clientWidth || 260);
           if (measured <= 0) return;
           const btnWidth = Math.max(200, Math.min(400, measured));
+          if (btnWidth === lastWidth && targetEl.childElementCount > 0) return;
+          lastWidth = btnWidth;
           targetEl.innerHTML = '';
           gsi.renderButton(targetEl, {
             type: 'standard',
@@ -132,6 +136,12 @@ export default function GoogleSignInButton({
           if (cancelled) return;
           renderGsiButton();
           setGsiReady(true);
+          if (typeof ResizeObserver !== 'undefined' && wrapperRef.current) {
+            observer = new ResizeObserver(() => {
+              if (!cancelled) renderGsiButton();
+            });
+            observer.observe(wrapperRef.current);
+          }
         });
       })
       .catch(() => {
@@ -140,6 +150,7 @@ export default function GoogleSignInButton({
 
     return () => {
       cancelled = true;
+      observer?.disconnect();
     };
   }, [clientId, configured, portal, locale]);
 

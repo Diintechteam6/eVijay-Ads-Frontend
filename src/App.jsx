@@ -6,7 +6,6 @@ import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
 
 function normalizePath(pathname) {
-  if (pathname.startsWith('/superadmin/login')) return '/superadmin/login';
   if (pathname.startsWith('/admin/login')) return '/admin/login';
   if (pathname.startsWith('/client/login')) return '/client/login';
   if (pathname.startsWith('/partner/login')) return '/partner/login';
@@ -37,10 +36,9 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
-  if (route === '/superadmin/login') return <LoginPage onNavigate={navigate} fixedRole="superadmin" />;
-  if (route === '/admin/login') return <LoginPage onNavigate={navigate} fixedRole="admin" />;
+  if (route === '/admin/login') return <LoginPage onNavigate={navigate} fixedRole="superadmin" />;
   if (route === '/client/login') return <LoginPage onNavigate={navigate} fixedRole="client" />;
-  if (route === '/partner/login') return <PartnerPortal onSwitchPortal={navigate} />;
+  if (route === '/partner/login') return <LoginPage onNavigate={navigate} fixedRole="partner" />;
   if (route === '/login') return <LoginPage onNavigate={navigate} />;
   if (route === '/admin') return <AdminPortal onSwitchPortal={navigate} />;
   if (route === '/client') return <ClientPortal onSwitchPortal={navigate} />;
