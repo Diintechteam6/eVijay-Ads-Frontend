@@ -202,10 +202,7 @@ export default function ClientPortal({ onSwitchPortal }) {
         <div className="card" style={{ maxWidth: 460, width: '100%', padding: 28 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, gap: 8 }}>
             <span className="badge badge-blue">Client / Advertiser Portal</span>
-            <div style={{ display: 'flex', gap: 6 }}>
-              <button type="button" className="btn btn-sm" onClick={() => onSwitchPortal('/')}>Home</button>
-              <button type="button" className="btn btn-sm btn-mauve" onClick={() => onSwitchPortal('/login')}>Switch Role</button>
-            </div>
+            <button type="button" className="btn btn-sm" onClick={() => onSwitchPortal('/')}>Home</button>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '0 0 4px' }}>
             <img src="/images/evijay-logo.jpg" alt="eVijay Ads" className="brand-logo-img" style={{ width: 38, height: 38 }} />

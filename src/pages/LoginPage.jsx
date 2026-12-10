@@ -4,9 +4,30 @@ import GoogleSignInButton from '../components/GoogleSignInButton';
 import { apiRequest, fileToDataUrl, getStoredSession, saveStoredSession } from '../lib/api';
 
 const ROLE_META = {
+  superadmin: {
+    key: 'ADMIN',
+    label: 'Super Admin',
+    heading: 'Super Admin Sign In',
+    formDesc: 'Authorized platform governance credentials required.',
+    footerNote: 'Protected with encrypted JWT sessions & 2FA support.',
+    title: 'Super Admin Control Portal',
+    subtitle: 'Full platform governance: staff accounts, system settings, audit trail & financial controls.',
+    image: '/images/hero-transit-ads.jpg',
+    imageAlt: 'eVijay Ads Super Admin command center',
+    badge: 'Platform Super Admin',
+    bullets: [
+      'Create & manage Operations, Finance & Support Admin staff',
+      'Global city pricing, GPS retention & security settings',
+      'Complete audit trail, client billing & withdrawal approvals'
+    ],
+    route: '/admin'
+  },
   admin: {
     key: 'ADMIN',
     label: 'Admin',
+    heading: 'Admin Portal Sign In',
+    formDesc: 'Sign in with your Operations, Finance, or Support Staff credentials.',
+    footerNote: 'Role-based staff access for daily eVijay Ads operations.',
     title: 'Admin Operations Portal',
     subtitle: 'Super Admin, Operations, Finance & Support Staff control center.',
     image: '/images/hero-transit-ads.jpg',
@@ -22,6 +43,9 @@ const ROLE_META = {
   client: {
     key: 'CLIENT',
     label: 'Client',
+    heading: 'Advertiser Sign In',
+    formDesc: 'Track active vehicle campaigns, live routes, and GST invoices.',
+    footerNote: 'Strict multi-tenant isolated advertiser workspace.',
     title: 'Advertiser / Client Portal',
     subtitle: 'Multi-tenant isolated campaign monitoring, GPS routes & GST billing.',
     image: '/images/cab-fleet-branding.jpg',
@@ -37,6 +61,9 @@ const ROLE_META = {
   partner: {
     key: 'PARTNER',
     label: 'Partner',
+    heading: 'Partner App Sign In',
+    formDesc: 'Manage active vehicle ads, daily earnings wallet, and payouts.',
+    footerNote: 'Verified driver & vehicle owner portal.',
     title: 'Driver & Fleet Partner App',
     subtitle: 'Manage active vehicle ads, daily earnings wallet & UPI payouts.',
     image: '/images/partner-driver-happy.jpg',
@@ -51,16 +78,17 @@ const ROLE_META = {
   }
 };
 
-function readInitialRole() {
+function readInitialRole(fixedRole) {
+  if (fixedRole && ROLE_META[fixedRole]) return fixedRole;
   if (typeof window === 'undefined') return 'client';
   const params = new URLSearchParams(window.location.search);
   const r = String(params.get('role') || '').toLowerCase();
-  if (r === 'admin' || r === 'client' || r === 'partner') return r;
+  if (r === 'superadmin' || r === 'admin' || r === 'client' || r === 'partner') return r;
   return 'client';
 }
 
-export default function LoginPage({ onNavigate }) {
-  const [role, setRole] = useState(readInitialRole);
+export default function LoginPage({ onNavigate, fixedRole = null }) {
+  const [role, setRole] = useState(() => readInitialRole(fixedRole));
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
   const [loading, setLoading] = useState(false);
@@ -94,23 +122,13 @@ export default function LoginPage({ onNavigate }) {
   });
 
   useEffect(() => {
-    const onPop = () => setRole(readInitialRole());
+    const onPop = () => setRole(readInitialRole(fixedRole));
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
-  }, []);
+  }, [fixedRole]);
 
-  function switchRole(nextRole) {
-    setRole(nextRole);
-    setError('');
-    setMsg('');
-    setTwoFaChallenge(null);
-    const nextUrl = `/login?role=${nextRole}`;
-    if (window.location.pathname + window.location.search !== nextUrl) {
-      window.history.replaceState({}, '', nextUrl);
-    }
-  }
-
-  const meta = ROLE_META[role];
+  const activeRole = fixedRole && ROLE_META[fixedRole] ? fixedRole : role;
+  const meta = ROLE_META[activeRole];
   const existingSession = getStoredSession(meta.key);
 
   async function handleAdminLogin(e) {
@@ -250,7 +268,7 @@ export default function LoginPage({ onNavigate }) {
             <img src="/images/evijay-logo.jpg" alt="eVijay Ads" className="brand-logo-img" />
             <div>
               <div style={{ fontWeight: 800, fontSize: 16, color: 'var(--text-strong)', lineHeight: 1.1 }}>eVijay Ads</div>
-              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Unified Portal Sign-In</div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{meta.label} Sign-In</div>
             </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -305,30 +323,29 @@ export default function LoginPage({ onNavigate }) {
 
         {/* Right Interactive Auth Panel */}
         <div className="login-form-panel">
-          <div style={{ marginBottom: 14 }}>
-            <div style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--accent-coral)', marginBottom: 8 }}>
-              Choose Your Account Role
+          <div style={{ textAlign: 'center', paddingBottom: 14, borderBottom: '1px solid var(--border-subtle, #e2e8f0)' }}>
+            <div style={{
+              width: 64,
+              height: 64,
+              borderRadius: '50%',
+              margin: '0 auto 10px',
+              padding: 3,
+              background: 'linear-gradient(135deg, #542B4B 0%, #E86F52 100%)',
+              boxShadow: '0 8px 20px rgba(84, 43, 75, 0.22)'
+            }}>
+              <img
+                src="/evijay-logo.png"
+                alt="eVijay Ads Logo"
+                style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover', display: 'block', background: '#0f172a' }}
+              />
             </div>
-            <div className="role-selector-grid">
-              {[
-                { id: 'admin', title: 'Admin', desc: 'Operations & Ops' },
-                { id: 'client', title: 'Client', desc: 'Brand Advertiser' },
-                { id: 'partner', title: 'Partner', desc: 'Driver / Owner' }
-              ].map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={`role-tab-card ${role === item.id ? 'active' : ''}`}
-                  onClick={() => switchRole(item.id)}
-                >
-                  <div style={{ fontSize: 14, fontWeight: 800 }}>{item.title}</div>
-                  <div style={{ fontSize: 11, opacity: 0.85, marginTop: 2 }}>{item.desc}</div>
-                </button>
-              ))}
-            </div>
+            <span className="badge badge-blue" style={{ fontSize: 11, marginBottom: 6 }}>{meta.badge}</span>
+            <h2 style={{ margin: '4px 0 4px', fontSize: 22, fontWeight: 800, color: 'var(--text-strong)' }}>{meta.heading}</h2>
+            <p style={{ margin: '0 auto', fontSize: 13, color: 'var(--text-muted)', maxWidth: 360 }}>{meta.formDesc}</p>
           </div>
 
-          {existingSession && (
+          <div>
+            {existingSession && (
             <div className="alert-banner alert-success" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <span>
                 Active <strong>{meta.label}</strong> session detected ({existingSession.user?.name || 'Signed In'}).
@@ -342,39 +359,61 @@ export default function LoginPage({ onNavigate }) {
           {error && <div className="alert-banner alert-error">{error}</div>}
           {msg && <div className="alert-banner alert-success">{msg}</div>}
 
-          {/* ADMIN LOGIN */}
-          {role === 'admin' && (
+          {/* SUPER ADMIN / ADMIN LOGIN */}
+          {(activeRole === 'superadmin' || activeRole === 'admin') && (
             !twoFaChallenge ? (
-              <form onSubmit={handleAdminLogin}>
-                <h2 style={{ margin: '0 0 4px', fontSize: 20, color: 'var(--text-strong)' }}>Sign In as Admin</h2>
-                <p style={{ margin: '0 0 16px', fontSize: 13, color: 'var(--text-muted)' }}>
-                  Enter your Admin email or mobile number and password.
-                </p>
-                <div className="field">
-                  <label>Admin Email or Mobile</label>
-                  <input
-                    className="input"
-                    required
-                    placeholder="Enter admin email or mobile"
-                    value={identifier}
-                    onChange={(e) => setIdentifier(e.target.value)}
+              <>
+                <form key={activeRole} autoComplete="off" onSubmit={handleAdminLogin}>
+                  <div className="field">
+                    <label>{activeRole === 'superadmin' ? 'Super Admin Email or Mobile' : 'Admin Email or Mobile'}</label>
+                    <input
+                      className="input"
+                      name={`admin-id-${activeRole}`}
+                      autoComplete="off"
+                      readOnly
+                      onFocus={(e) => e.currentTarget.removeAttribute('readonly')}
+                      required
+                      placeholder={activeRole === 'superadmin' ? 'Enter super admin email or mobile' : 'Enter admin email or mobile'}
+                      value={identifier}
+                      onChange={(e) => setIdentifier(e.target.value)}
+                    />
+                  </div>
+                  <div className="field">
+                    <label>Password</label>
+                    <input
+                      className="input"
+                      name={`admin-pw-${activeRole}`}
+                      type="password"
+                      autoComplete="new-password"
+                      readOnly
+                      onFocus={(e) => e.currentTarget.removeAttribute('readonly')}
+                      required
+                      placeholder="Enter password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                    />
+                  </div>
+                  <button type="submit" className="btn btn-mauve" style={{ width: '100%', padding: 12, fontSize: 14 }} disabled={loading}>
+                    {loading ? 'Signing in...' : (activeRole === 'superadmin' ? 'Sign In to Super Admin Portal →' : 'Sign In to Admin Dashboard →')}
+                  </button>
+                </form>
+                {activeRole === 'admin' && (
+                  <GoogleSignInButton
+                    portal="ADMIN"
+                    onSuccess={(res) => {
+                      setError('');
+                      if (res?.requires_2fa) {
+                        setTwoFaChallenge(res);
+                        setTwoFaOtp(res.demo_otp || '');
+                      } else {
+                        saveStoredSession('ADMIN', res);
+                        onNavigate('/admin');
+                      }
+                    }}
+                    onError={(errMsg) => setError(errMsg)}
                   />
-                </div>
-                <div className="field">
-                  <label>Password</label>
-                  <input
-                    className="input"
-                    type="password"
-                    required
-                    placeholder="Enter password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                  />
-                </div>
-                <button type="submit" className="btn btn-mauve" style={{ width: '100%', padding: 12, fontSize: 14 }} disabled={loading}>
-                  {loading ? 'Signing in...' : 'Sign In to Admin Dashboard →'}
-                </button>
-              </form>
+                )}
+              </>
             ) : (
               <form onSubmit={handleAdminVerify2FA}>
                 <div className="alert-banner alert-info">
@@ -392,13 +431,9 @@ export default function LoginPage({ onNavigate }) {
           )}
 
           {/* CLIENT LOGIN */}
-          {role === 'client' && (
+          {activeRole === 'client' && (
             <>
               <form onSubmit={handleClientLogin}>
-                <h2 style={{ margin: '0 0 4px', fontSize: 20, color: 'var(--text-strong)' }}>Sign In as Client / Advertiser</h2>
-                <p style={{ margin: '0 0 16px', fontSize: 13, color: 'var(--text-muted)' }}>
-                  Monitor your assigned vehicles, live Google Maps routes, and GST invoices.
-                </p>
                 <div className="field">
                   <label>Client Email or Mobile</label>
                   <input
@@ -437,7 +472,7 @@ export default function LoginPage({ onNavigate }) {
           )}
 
           {/* PARTNER LOGIN & REGISTER */}
-          {role === 'partner' && (
+          {activeRole === 'partner' && (
             <div>
               <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>
                 <button
@@ -603,6 +638,24 @@ export default function LoginPage({ onNavigate }) {
               )}
             </div>
           )}
+          </div>
+
+          <div style={{
+            padding: '10px 14px',
+            borderRadius: 10,
+            background: 'var(--bg-soft, #f8fafc)',
+            border: '1px solid var(--border-subtle, #e2e8f0)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 8,
+            fontSize: 12,
+            color: 'var(--text-muted)'
+          }}>
+            <span>🔒 {meta.footerNote}</span>
+            <span style={{ color: 'var(--accent-coral)', fontWeight: 700 }}>eVijay Ads Security</span>
+          </div>
         </div>
       </div>
     </div>

@@ -76,10 +76,7 @@ export default function AdminPortal({ onSwitchPortal }) {
         <div className="card" style={{ maxWidth: 440, width: '100%', padding: 28 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, gap: 8 }}>
             <span className="badge badge-blue">Admin Web Dashboard</span>
-            <div style={{ display: 'flex', gap: 6 }}>
-              <button type="button" className="btn btn-sm" onClick={() => onSwitchPortal('/')}>Home</button>
-              <button type="button" className="btn btn-sm btn-mauve" onClick={() => onSwitchPortal('/login')}>Switch Role</button>
-            </div>
+            <button type="button" className="btn btn-sm" onClick={() => onSwitchPortal('/')}>Home</button>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '0 0 4px' }}>
             <img src="/images/evijay-logo.jpg" alt="eVijay Ads" className="brand-logo-img" style={{ width: 38, height: 38 }} />
@@ -90,14 +87,35 @@ export default function AdminPortal({ onSwitchPortal }) {
           {error && <div className="alert-banner alert-error">{error}</div>}
 
           {!twoFaChallenge ? (
-            <form onSubmit={handleLogin}>
+            <form autoComplete="off" onSubmit={handleLogin}>
               <div className="field">
                 <label>Email or Mobile</label>
-                <input className="input" required placeholder="Enter admin email or mobile" value={identifier} onChange={(e) => setIdentifier(e.target.value)} />
+                <input
+                  className="input"
+                  name="admin-portal-id"
+                  autoComplete="off"
+                  readOnly
+                  onFocus={(e) => e.currentTarget.removeAttribute('readonly')}
+                  required
+                  placeholder="Enter admin email or mobile"
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                />
               </div>
               <div className="field">
                 <label>Password</label>
-                <input className="input" type="password" required placeholder="Enter password" value={password} onChange={(e) => setPassword(e.target.value)} />
+                <input
+                  className="input"
+                  name="admin-portal-pw"
+                  type="password"
+                  autoComplete="new-password"
+                  readOnly
+                  onFocus={(e) => e.currentTarget.removeAttribute('readonly')}
+                  required
+                  placeholder="Enter password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
               </div>
               <button type="submit" className="btn btn-primary" style={{ width: '100%' }} disabled={loading}>
                 {loading ? 'Signing in...' : 'Sign In to Admin Portal'}

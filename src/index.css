@@ -2183,7 +2183,8 @@ table.data-table tr:hover td {
   box-shadow: var(--shadow);
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: space-between;
+  gap: 18px;
 }
 
 .role-selector-grid {
