@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import ThemeToggle from '../components/ThemeToggle';
 import { LANDING_CONTENT } from './landingContent';
 
@@ -37,6 +37,39 @@ export default function LandingPage() {
     setLang((prev) => (prev === 'en' ? 'hi' : 'en'));
     setPlanSavedMsg('');
   }
+
+  useEffect(() => {
+    const nodes = Array.from(document.querySelectorAll('[data-reveal]'));
+    if (!nodes.length) return undefined;
+
+    if (typeof IntersectionObserver === 'undefined') {
+      nodes.forEach((el) => el.classList.add('lp-reveal-in'));
+      return undefined;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('lp-reveal-in');
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.08, rootMargin: '0px 0px -24px 0px' }
+    );
+
+    nodes.forEach((el) => {
+      const rect = el.getBoundingClientRect();
+      if (rect.top < window.innerHeight * 0.96) {
+        el.classList.add('lp-reveal-in');
+      } else {
+        observer.observe(el);
+      }
+    });
+
+    return () => observer.disconnect();
+  }, [lang]);
 
   function scrollToTop() {
     setActiveNav('home');
@@ -170,9 +203,9 @@ export default function LandingPage() {
       <section className="lp-hero">
         <div className="lp-container">
           <div className="lp-hero-grid">
-            <div>
+            <div className="lp-hero-copy">
               <div className="lp-pill">
-                <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--success)', display: 'inline-block', flexShrink: 0 }} />
+                <span className="lp-pulse-dot" style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--success)', display: 'inline-block', flexShrink: 0 }} />
                 <span>{t.hero.pill}</span>
               </div>
               <h1 className="lp-hero-title">
@@ -183,7 +216,7 @@ export default function LandingPage() {
               </p>
 
               <div className="lp-hero-actions">
-                <button type="button" className="btn btn-primary btn-lg" onClick={() => scrollToSection('formats')}>
+                <button type="button" className="btn btn-primary btn-lg lp-cta-shine" onClick={() => scrollToSection('formats')}>
                   {t.hero.ctaPrimary}
                 </button>
                 <button type="button" className="btn btn-mauve btn-lg" onClick={() => scrollToSection('estimator')}>
@@ -192,8 +225,8 @@ export default function LandingPage() {
               </div>
 
               <div className="lp-hero-stats">
-                {t.hero.stats.map((st) => (
-                  <div key={st.label} className="card lp-stat-mini">
+                {t.hero.stats.map((st, idx) => (
+                  <div key={st.label} className="card lp-stat-mini" style={{ '--stagger': idx }}>
                     <div style={{ fontSize: 19, fontWeight: 800, color: st.color }}>{st.value}</div>
                     <div style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>{st.label}</div>
                   </div>
@@ -202,14 +235,16 @@ export default function LandingPage() {
             </div>
 
             <div className="lp-hero-visual">
-              <img
-                src="/images/hero-transit-ads.jpg"
-                alt="eVijay Ads branded E-Rickshaw and Taxi Cab fleet cruising a modern Indian boulevard"
-                className="lp-hero-img"
-              />
+              <div className="lp-hero-img-frame">
+                <img
+                  src="/images/hero-transit-ads.jpg"
+                  alt="eVijay Ads branded E-Rickshaw and Taxi Cab fleet cruising a modern Indian boulevard"
+                  className="lp-hero-img"
+                />
+              </div>
               <div className="lp-hero-floats">
                 <div className="lp-float-card lp-float-top">
-                  <span style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--success)', boxShadow: '0 0 0 4px var(--success-bg)', flexShrink: 0 }} />
+                  <span className="lp-pulse-dot" style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--success)', boxShadow: '0 0 0 4px var(--success-bg)', flexShrink: 0 }} />
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--text-strong)' }}>{t.hero.float1Title}</div>
                     <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>{t.hero.float1Sub}</div>
@@ -237,7 +272,7 @@ export default function LandingPage() {
             <div className="lp-city-label" style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-strong)' }}>
               {t.citiesSection.label}
             </div>
-            <div className="lp-city-detail">
+            <div key={selectedCity.name} className="lp-city-detail lp-animate-switch">
               <strong style={{ color: 'var(--accent-coral)' }}>{selectedCity.name}</strong> · {selectedCity.vehicles} · {t.citiesSection.activeZonesLabel}{' '}
               <strong style={{ color: 'var(--text-strong)' }}>{selectedCity.zones}</strong>
             </div>
@@ -263,7 +298,7 @@ export default function LandingPage() {
       {/* Ad Formats & Visual Showcase with Real Pictures */}
       <section id="formats" className="lp-section">
         <div className="lp-container">
-          <div className="lp-section-head">
+          <div className="lp-section-head lp-reveal" data-reveal="up">
             <span className="lp-section-kicker">{t.formatsSection.kicker}</span>
             <h2 className="lp-section-title">{t.formatsSection.title}</h2>
             <p className="lp-section-sub">{t.formatsSection.subtitle}</p>
@@ -283,7 +318,7 @@ export default function LandingPage() {
             ))}
           </div>
 
-          <div className="lp-format-card">
+          <div key={activeFormat.id} className="lp-format-card lp-animate-switch">
             <div className="lp-format-media-wrap">
               <img src={activeFormat.image} alt={activeFormat.imageAlt} className="lp-format-img" />
               <div className="lp-format-mobile-aside">
@@ -347,13 +382,56 @@ export default function LandingPage() {
               </div>
             </div>
           </div>
+
+          {/* Live Fleet Video Showcase */}
+          <div className="lp-video-card lp-reveal" data-reveal="up">
+            <div className="lp-video-frame">
+              <div className="lp-video-live-badge">
+                <span className="lp-pulse-dot" style={{ width: 7, height: 7, borderRadius: '50%', background: '#F5A28F', display: 'inline-block' }} />
+                <span>{t.formatsSection.videoShowcase.badge}</span>
+              </div>
+              <video
+                src="/images/video_2026-12-10_15-28-21.mp4"
+                poster="/images/hero-transit-ads.jpg"
+                controls
+                autoPlay
+                muted
+                loop
+                playsInline
+                preload="metadata"
+                className="lp-showcase-video"
+              />
+            </div>
+
+            <div className="lp-video-info">
+              <h3 style={{ margin: '0 0 8px', fontSize: 'clamp(18px, 2.3vw, 24px)', fontWeight: 800, color: 'var(--text-strong)', lineHeight: 1.25 }}>
+                {t.formatsSection.videoShowcase.title}
+              </h3>
+              <p style={{ margin: '0 0 12px', fontSize: 13.5, color: 'var(--text-muted)', lineHeight: 1.55 }}>
+                {t.formatsSection.videoShowcase.subtitle}
+              </p>
+              <div className="lp-video-highlights">
+                {t.formatsSection.videoShowcase.highlights.map((hl) => (
+                  <div key={hl} className="lp-video-hl-item">
+                    <span className="lp-video-hl-check">✓</span>
+                    <span>{hl}</span>
+                  </div>
+                ))}
+              </div>
+              <div style={{ marginTop: 14 }}>
+                <button type="button" className="btn btn-primary" onClick={() => scrollToSection('estimator')}>
+                  {t.formatsSection.videoShowcase.ctaBtn}
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
       {/* Interactive Campaign Reach & Budget Estimator */}
       <section id="estimator" className="lp-section lp-section-alt">
         <div className="lp-container">
-          <div className="lp-calc-box">
+          <div className="lp-calc-box lp-reveal" data-reveal="up">
             <div>
               <span className="badge" style={{ background: 'rgba(245, 162, 143, 0.2)', color: '#F5A28F', border: '1px solid rgba(245, 162, 143, 0.4)', marginBottom: 10 }}>
                 {t.estimator.kicker}
@@ -487,7 +565,7 @@ export default function LandingPage() {
       {/* How It Works: Advertisers vs Partners */}
       <section id="how-it-works" className="lp-section">
         <div className="lp-container">
-          <div className="lp-section-head">
+          <div className="lp-section-head lp-reveal" data-reveal="up">
             <span className="lp-section-kicker">{t.howSection.kicker}</span>
             <h2 className="lp-section-title">{t.howSection.title}</h2>
             <p className="lp-section-sub">{t.howSection.subtitle}</p>
@@ -511,12 +589,15 @@ export default function LandingPage() {
             </div>
           </div>
 
-          <div className="grid-4">
-            {(howMode === 'advertiser' ? t.howSection.advertiserSteps : t.howSection.partnerSteps).map((item) => (
+          <div key={howMode} className="grid-4 lp-animate-switch">
+            {(howMode === 'advertiser' ? t.howSection.advertiserSteps : t.howSection.partnerSteps).map((item, idx) => (
               <div
                 key={item.step}
-                className="card"
-                style={{ borderTop: `4px solid ${howMode === 'advertiser' ? 'var(--accent-coral)' : 'var(--primary-mauve)'}` }}
+                className="card lp-step-card"
+                style={{
+                  '--stagger': idx,
+                  borderTop: `4px solid ${howMode === 'advertiser' ? 'var(--accent-coral)' : 'var(--primary-mauve)'}`
+                }}
               >
                 <div style={{ fontSize: 12, fontWeight: 800, color: howMode === 'advertiser' ? 'var(--accent-coral)' : 'var(--primary-mauve)', marginBottom: 6 }}>
                   {t.howSection.stepPrefix} {item.step}
@@ -532,14 +613,14 @@ export default function LandingPage() {
       {/* Fleet Gallery & Impact Stories */}
       <section id="stories" className="lp-section lp-section-alt">
         <div className="lp-container">
-          <div className="lp-section-head">
+          <div className="lp-section-head lp-reveal" data-reveal="up">
             <span className="lp-section-kicker">{t.storiesSection.kicker}</span>
             <h2 className="lp-section-title">{t.storiesSection.title}</h2>
             <p className="lp-section-sub">{t.storiesSection.subtitle}</p>
           </div>
           <div className="grid-2" style={{ gap: 16 }}>
-            {t.storiesSection.items.map((st) => (
-              <div key={st.author} className="card lp-story-card">
+            {t.storiesSection.items.map((st, idx) => (
+              <div key={st.author} className="card lp-story-card lp-reveal" data-reveal="up" style={{ '--stagger': idx }}>
                 <img
                   src={st.image}
                   alt={st.alt}
@@ -562,7 +643,7 @@ export default function LandingPage() {
       {/* FAQ Accordion */}
       <section id="faq" className="lp-section">
         <div className="lp-container" style={{ maxWidth: 860 }}>
-          <div className="lp-section-head">
+          <div className="lp-section-head lp-reveal" data-reveal="up">
             <span className="lp-section-kicker">{t.faqSection.kicker}</span>
             <h2 className="lp-section-title">{t.faqSection.title}</h2>
           </div>
@@ -571,17 +652,17 @@ export default function LandingPage() {
             {t.faqSection.items.map((item, idx) => {
               const isOpen = openFaq === idx;
               return (
-                <div key={item.q} className={`lp-faq-item ${isOpen ? 'open' : ''}`}>
+                <div key={item.q} className={`lp-faq-item lp-reveal ${isOpen ? 'open' : ''}`} data-reveal="up" style={{ '--stagger': idx }}>
                   <button
                     type="button"
                     className="lp-faq-btn"
                     onClick={() => setOpenFaq(isOpen ? -1 : idx)}
                   >
                     <span>{item.q}</span>
-                    <span style={{ color: 'var(--accent-coral)', fontSize: 20, lineHeight: 1, flexShrink: 0 }}>{isOpen ? '−' : '+'}</span>
+                    <span className={`lp-faq-icon ${isOpen ? 'open' : ''}`}>+</span>
                   </button>
                   {isOpen && (
-                    <div style={{ padding: '0 18px 16px', fontSize: 13.5, color: 'var(--text-muted)', lineHeight: 1.62 }}>
+                    <div className="lp-faq-answer">
                       {item.a}
                     </div>
                   )}
@@ -595,56 +676,110 @@ export default function LandingPage() {
       {/* Footer */}
       <footer className="lp-footer">
         <div className="lp-container">
-          <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 24, paddingBottom: 24, borderBottom: '1px solid rgba(224, 211, 221, 0.2)' }}>
-            <div style={{ maxWidth: 380 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+          <div className="lp-footer-grid">
+            <div className="lp-footer-brand-col">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
                 <img src="/images/evijay-logo.jpg" alt={t.brandName} className="brand-logo-img" />
                 <div>
-                  <div style={{ fontWeight: 800, fontSize: 18, color: '#FFFFFF' }}>{t.brandName}</div>
-                  <div style={{ fontSize: 11.5, color: '#F5A28F' }}>{t.brandTagline}</div>
+                  <div style={{ fontWeight: 800, fontSize: 17, color: '#FFFFFF', lineHeight: 1.15 }}>{t.brandName}</div>
+                  <div style={{ fontSize: 11, color: '#F5A28F' }}>{t.brandTagline}</div>
                 </div>
               </div>
-              <p style={{ margin: 0, fontSize: 13.5, color: '#E0D3DD', lineHeight: 1.6 }}>
+              <p style={{ margin: '0 0 12px', fontSize: 12.5, color: '#E0D3DD', lineHeight: 1.5 }}>
                 {t.footer.desc}
               </p>
+              <div className="lp-footer-social-row" aria-label="Social Media">
+                <a href="https://instagram.com" target="_blank" rel="noreferrer" className="lp-social-btn" aria-label="Instagram" title="Instagram">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+                    <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                    <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+                  </svg>
+                </a>
+                <a href="https://facebook.com" target="_blank" rel="noreferrer" className="lp-social-btn" aria-label="Facebook" title="Facebook">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
+                  </svg>
+                </a>
+                <a href="https://youtube.com" target="_blank" rel="noreferrer" className="lp-social-btn" aria-label="YouTube" title="YouTube">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33z" />
+                    <polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02" />
+                  </svg>
+                </a>
+                <a href="https://linkedin.com" target="_blank" rel="noreferrer" className="lp-social-btn" aria-label="LinkedIn" title="LinkedIn">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z" />
+                    <rect x="2" y="9" width="4" height="12" />
+                    <circle cx="4" cy="4" r="2" />
+                  </svg>
+                </a>
+              </div>
             </div>
 
-            <div style={{ display: 'flex', gap: 36, flexWrap: 'wrap' }}>
-              <div>
-                <div style={{ fontSize: 12, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#F5A28F', marginBottom: 10 }}>
-                  {t.footer.exploreTitle}
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 7, fontSize: 13.5 }}>
-                  <span style={{ cursor: 'pointer', color: '#E0D3DD' }} onClick={scrollToTop}>{t.nav.bottom.home}</span>
-                  <span style={{ cursor: 'pointer', color: '#E0D3DD' }} onClick={() => scrollToSection('cities')}>{t.nav.cities}</span>
-                  <span style={{ cursor: 'pointer', color: '#E0D3DD' }} onClick={() => scrollToSection('how-it-works')}>{t.nav.bottom.tracking}</span>
-                  <span style={{ cursor: 'pointer', color: '#E0D3DD' }} onClick={() => scrollToSection('estimator')}>{t.nav.bottom.estimator}</span>
-                  <span style={{ cursor: 'pointer', color: '#E0D3DD' }} onClick={() => scrollToSection('stories')}>{t.nav.stories}</span>
-                </div>
+            <div>
+              <div className="lp-footer-heading">{t.footer.exploreTitle}</div>
+              <div className="lp-footer-link-list">
+                <span className="lp-footer-link" onClick={scrollToTop}>{t.nav.bottom.home}</span>
+                <span className="lp-footer-link" onClick={() => scrollToSection('cities')}>{t.nav.cities}</span>
+                <span className="lp-footer-link" onClick={() => scrollToSection('how-it-works')}>{t.nav.bottom.tracking}</span>
+                <span className="lp-footer-link" onClick={() => scrollToSection('estimator')}>{t.nav.bottom.estimator}</span>
+                <span className="lp-footer-link" onClick={() => scrollToSection('stories')}>{t.nav.stories}</span>
               </div>
-              <div>
-                <div style={{ fontSize: 12, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#F5A28F', marginBottom: 10 }}>
-                  {t.footer.citiesTitle}
+            </div>
+
+            <div>
+              <div className="lp-footer-heading">{t.footer.citiesTitle}</div>
+              <ul className="lp-footer-city-list">
+                {cities.map((city, idx) => (
+                  <li
+                    key={city.name}
+                    className="lp-footer-city-item"
+                    onClick={() => {
+                      setSelectedCityIdx(idx);
+                      scrollToSection('cities');
+                    }}
+                  >
+                    {city.name}
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="lp-footer-contact-col">
+              <div className="lp-footer-heading">{t.footer.contactTitle}</div>
+              <div className="lp-footer-contact-list">
+                <a href={`tel:${t.footer.phone}`} className="lp-footer-contact-link">
+                  <span className="lp-contact-icon">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />
+                    </svg>
+                  </span>
+                  <span>{t.footer.phone}</span>
+                </a>
+                <a href={`mailto:${t.footer.email}`} className="lp-footer-contact-link">
+                  <span className="lp-contact-icon">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
+                      <polyline points="22,6 12,13 2,6" />
+                    </svg>
+                  </span>
+                  <span>{t.footer.email}</span>
+                </a>
+                <div className="lp-footer-contact-link" style={{ cursor: 'default' }}>
+                  <span className="lp-contact-icon">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                      <circle cx="12" cy="10" r="3" />
+                    </svg>
+                  </span>
+                  <span>{t.footer.location}</span>
                 </div>
-                <ul className="lp-footer-city-list">
-                  {cities.map((city, idx) => (
-                    <li
-                      key={city.name}
-                      className="lp-footer-city-item"
-                      onClick={() => {
-                        setSelectedCityIdx(idx);
-                        scrollToSection('cities');
-                      }}
-                    >
-                      {city.name}
-                    </li>
-                  ))}
-                </ul>
               </div>
             </div>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, paddingTop: 18, fontSize: 12.5, color: '#E0D3DD' }}>
+          <div className="lp-footer-bottom">
             <div>© {new Date().getFullYear()} {t.brandName}. {t.footer.copyright}</div>
             <div>{t.footer.bottomTag}</div>
           </div>

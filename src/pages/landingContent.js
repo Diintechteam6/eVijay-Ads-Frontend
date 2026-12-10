@@ -160,7 +160,18 @@ export const LANDING_CONTENT = {
             'Consent-gated GPS tracking with offline queue sync'
           ]
         }
-      ]
+      ],
+      videoShowcase: {
+        badge: 'LIVE FLEET REEL',
+        title: 'Watch eVijay Fleet on Indian Streets',
+        subtitle: 'Real GPS-tracked E-Rickshaws & Cabs running high-recall brand campaigns across city markets.',
+        highlights: [
+          'Weatherproof UV stepney & rooftop units',
+          'Live GPS route & photo proof sync',
+          'Zero competitor clutter (1:1 slot lock)'
+        ],
+        ctaBtn: 'Plan Your Fleet →'
+      }
     },
     estimator: {
       kicker: 'Interactive Campaign Planner',
@@ -310,12 +321,15 @@ export const LANDING_CONTENT = {
       ]
     },
     footer: {
-      desc: 'GPS-verified outdoor transit advertising connecting brands with E-Rickshaw & Cab fleets across India.',
+      desc: 'GPS-verified E-Rickshaw & Cab transit advertising across India.',
       exploreTitle: 'Explore',
-      citiesTitle: 'Coverage Cities',
-      cityLines: ['Lucknow • Kanpur • Varanasi', 'Delhi NCR • Gurugram • Noida', 'Jaipur • Agra • Prayagraj'],
+      citiesTitle: 'Cities',
+      contactTitle: 'Contact',
+      phone: '+91-9876543210',
+      email: 'hello@evijayads.com',
+      location: 'Lucknow • Delhi NCR',
       copyright: 'All rights reserved.',
-      bottomTag: 'GPS Transit Media • Photo-Verified Proof • Instant UPI Payouts'
+      bottomTag: 'GPS Transit Media • Photo Proof'
     }
   },
   hi: {
@@ -479,7 +493,18 @@ export const LANDING_CONTENT = {
             'ऑफलाइन सिंक के साथ सहमति-आधारित GPS ट्रैकिंग'
           ]
         }
-      ]
+      ],
+      videoShowcase: {
+        badge: 'लाइव फ्लीट वीडियो',
+        title: 'सड़कों पर चलता ई-विजय एड्स नेटवर्क देखें',
+        subtitle: 'प्रमुख बाज़ारों और रूट्स पर लाइव GPS-ट्रैक्ड ई-रिक्शा और कैब विज्ञापनों की असली झलक।',
+        highlights: [
+          'वाटरप्रूफ UV स्टेपनी और रूफटॉप डिस्प्ले',
+          'लाइव GPS रूट और फोटो वेरिफिकेशन',
+          '1 वाहन पर 1 ब्रांड की पक्की गारंटी'
+        ],
+        ctaBtn: 'कैंपेन प्लान करें →'
+      }
     },
     estimator: {
       kicker: 'इंटरैक्टिव कैंपेन प्लानर',
@@ -628,12 +653,15 @@ export const LANDING_CONTENT = {
       ]
     },
     footer: {
-      desc: 'भारत भर के ई-रिक्शा और कैब फ्लीट के ज़रिए ब्रांड्स को जोड़ने वाला GPS-सत्यापित आउटडोर विज्ञापन नेटवर्क।',
-      exploreTitle: 'मुख्य लिंक',
-      citiesTitle: 'सेवा शहर',
-      cityLines: ['लखनऊ • कानपुर • वाराणसी', 'दिल्ली NCR • गुरुग्राम • नोएडा', 'जयपुर • आगरा • प्रयागराज'],
+      desc: 'भारत भर में ई-रिक्शा और कैब पर GPS-सत्यापित आउटडोर विज्ञापन।',
+      exploreTitle: 'लिंक्स',
+      citiesTitle: 'शहर',
+      contactTitle: 'संपर्क',
+      phone: '+91-9876543210',
+      email: 'hello@evijayads.com',
+      location: 'लखनऊ • दिल्ली NCR',
       copyright: 'सर्वाधिकार सुरक्षित।',
-      bottomTag: 'GPS ट्रांजिट मीडिया • फोटो-वेरिफाइड प्रूफ • तुरंत UPI पेआउट'
+      bottomTag: 'GPS ट्रांजिट मीडिया • फोटो प्रूफ'
     }
   }
 };
