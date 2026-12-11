@@ -226,7 +226,7 @@ export default function AdminOverview({ onNavigate }) {
                   <strong>Red Button Ad Requests: {alerts.pending_ad_requests}</strong>
                   <div style={{ color: 'var(--text-muted)', fontSize: 12, marginTop: 2 }}>Partners waiting for ad assignment</div>
                 </div>
-                <button type="button" className="btn btn-sm" onClick={() => onNavigate('support')}>Open Queue</button>
+                <button type="button" className="btn btn-sm" onClick={() => onNavigate('partners')}>Open Partners</button>
               </div>
 
               <div className="alert-tile alert-tile-warn">

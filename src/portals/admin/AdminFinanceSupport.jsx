@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiRequest, formatCurrency, formatDateTime } from '../../lib/api';
 import { ApprovalBadge } from '../../components/Badges';
+import ActionDropdown from '../../components/ActionDropdown';
 
 export function AdminSupport() {
   const [tickets, setTickets] = useState([]);
@@ -401,26 +402,38 @@ export function AdminFinance() {
                     </td>
                     <td><ApprovalBadge status={w.status} /></td>
                     <td>
-                      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                        {w.status === 'PENDING' && (
-                          <button type="button" className="btn btn-sm" onClick={() => handleWithdrawalAction(w, 'APPROVE')}>Approve</button>
-                        )}
-                        {['PENDING', 'APPROVED'].includes(w.status) && (
-                          <>
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-success"
-                              onClick={() => {
-                                setWithdrawPayModal(w);
-                                setWithdrawPayForm({ payment_method: w.payout_method || 'UPI', transaction_id: '', notes: '' });
-                              }}
-                            >
-                              Mark Paid
-                            </button>
-                            <button type="button" className="btn btn-sm btn-danger" onClick={() => handleWithdrawalAction(w, 'REJECT')}>Reject</button>
-                          </>
-                        )}
-                      </div>
+                      <ActionDropdown
+                        items={[
+                          {
+                            key: 'approve',
+                            icon: '✓',
+                            label: 'Approve Request',
+                            tone: 'primary',
+                            hidden: w.status !== 'PENDING',
+                            onClick: () => handleWithdrawalAction(w, 'APPROVE')
+                          },
+                          {
+                            key: 'paid',
+                            icon: '💸',
+                            label: 'Mark Paid & Txn ID',
+                            tone: 'success',
+                            hidden: !['PENDING', 'APPROVED'].includes(w.status),
+                            onClick: () => {
+                              setWithdrawPayModal(w);
+                              setWithdrawPayForm({ payment_method: w.payout_method || 'UPI', transaction_id: '', notes: '' });
+                            }
+                          },
+                          {
+                            key: 'reject',
+                            icon: '✕',
+                            label: 'Reject & Refund',
+                            tone: 'danger',
+                            divider: true,
+                            hidden: !['PENDING', 'APPROVED'].includes(w.status),
+                            onClick: () => handleWithdrawalAction(w, 'REJECT')
+                          }
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))

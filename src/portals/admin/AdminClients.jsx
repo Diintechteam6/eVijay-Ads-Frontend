@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiRequest, fileToDataUrl, formatCurrency } from '../../lib/api';
 import { ApprovalBadge } from '../../components/Badges';
+import ActionDropdown from '../../components/ActionDropdown';
 
 export default function AdminClients() {
   const [clients, setClients] = useState([]);
@@ -203,14 +204,14 @@ export default function AdminClients() {
                 <td>{c.user_count}</td>
                 <td>{formatCurrency(c.outstanding_balance)}</td>
                 <td>
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    <button type="button" className="btn btn-sm" onClick={() => openClient(c.id)}>Manage</button>
-                    {c.status === 'ACTIVE' ? (
-                      <button type="button" className="btn btn-sm" onClick={() => handleToggleStatus(c, 'SUSPENDED')}>Suspend</button>
-                    ) : (
-                      <button type="button" className="btn btn-sm btn-success" onClick={() => handleToggleStatus(c, 'ACTIVE')}>Activate</button>
-                    )}
-                  </div>
+                  <ActionDropdown
+                    items={[
+                      { key: 'manage', icon: '⚙', label: 'Manage Client & Users', tone: 'primary', onClick: () => openClient(c.id) },
+                      c.status === 'ACTIVE'
+                        ? { key: 'suspend', icon: '⏸', label: 'Suspend Client', tone: 'danger', divider: true, onClick: () => handleToggleStatus(c, 'SUSPENDED') }
+                        : { key: 'activate', icon: '✓', label: 'Activate Client', tone: 'success', onClick: () => handleToggleStatus(c, 'ACTIVE') }
+                    ]}
+                  />
                 </td>
               </tr>
             ))}
