@@ -643,9 +643,8 @@ export default function AdminPartnersVehicles({ mode = 'partners', onOpenPartner
                 <tr>
                   <th>Partner ID</th>
                   <th>Driver / Owner</th>
-                  <th>City & Zone</th>
-                  <th>Vehicle</th>
-                  <th>Payout Profile</th>
+                  <th>City</th>
+                  <th>Vehicle Number</th>
                   <th>GPS Consent</th>
                   <th>Approval</th>
                   <th>Actions</th>
@@ -659,9 +658,8 @@ export default function AdminPartnersVehicles({ mode = 'partners', onOpenPartner
                       <div style={{ fontWeight: 700 }}>{p.full_name}</div>
                       <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{p.mobile}</div>
                     </td>
-                    <td>{p.city}<div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{p.operating_zone || '—'}</div></td>
-                    <td><strong>{p.primary_vehicle_code}</strong><div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{p.primary_registration}</div></td>
-                    <td><span style={{ fontSize: 12 }}>{p.payout_masked}</span></td>
+                    <td>{p.city}</td>
+                    <td><strong>{p.primary_registration || '—'}</strong></td>
                     <td>{p.gps_consent_given ? <span className="badge badge-green">Consented</span> : <span className="badge badge-amber">No Consent</span>}</td>
                     <td><ApprovalBadge status={p.approval_status} /></td>
                     <td>

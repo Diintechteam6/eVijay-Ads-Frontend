@@ -201,8 +201,6 @@ export function AdminSupport() {
               <th>Type & Category</th>
               <th>Subject & Notes</th>
               <th>Partner / Client</th>
-              <th>Priority</th>
-              <th>Status</th>
               <th>Updated</th>
               <th>Action</th>
             </tr>
@@ -224,8 +222,6 @@ export function AdminSupport() {
                   {t.partner_name ? `${t.partner_name} (${t.partner_mobile})` : t.client_name || '—'}
                   {t.vehicle_code && <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{t.vehicle_code}</div>}
                 </td>
-                <td><ApprovalBadge status={t.priority === 'HIGH' || t.priority === 'URGENT' ? 'OPEN' : 'IN_PROGRESS'} /></td>
-                <td><ApprovalBadge status={t.status} /></td>
                 <td style={{ fontSize: 12 }}>{formatDateTime(t.updated_at)}</td>
                 <td>
                   <ActionMenu
@@ -1142,7 +1138,7 @@ export function AdminSettingsAudit() {
               <tbody>
                 {visibleStaff.map((u) => (
                   <tr key={u.id}>
-                    <td>{u.name}<div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{u.email}</div></td>
+                    <td><strong>{u.name}</strong></td>
                     <td>
                       <span className="badge badge-blue">{u.role_code}</span>
                       {u.assigned_city && (

@@ -838,7 +838,7 @@ export default function AdminAssignments() {
           <thead>
             <tr>
               <th>Code & City</th>
-              <th>Client & Campaign</th>
+              <th>Client</th>
               <th>Vehicle & Driver</th>
               <th>Ad Spaces</th>
               <th>Schedule & Rates</th>
@@ -864,18 +864,16 @@ export default function AdminAssignments() {
                     </td>
                     <td>
                       <div style={{ fontWeight: 700 }}>{a.client_name}</div>
-                      <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>{a.campaign_name}</div>
-                      {a.creative_title && <div style={{ fontSize: 10.5, color: 'var(--info-purple)' }}>🎨 {a.creative_title}</div>}
                     </td>
                     <td>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                        <strong>{a.vehicle_code}</strong>
+                        <strong>{a.registration_number}</strong>
                         <span className={`badge ${a.vehicle_category === 'TAXI_CAB' ? 'badge-blue' : 'badge-green'}`} style={{ fontSize: 10 }}>
                           {a.vehicle_category === 'TAXI_CAB' ? 'Taxi/Cab' : 'E-Rickshaw'}
                         </span>
                       </div>
                       <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
-                        {a.registration_number} · {a.partner_name}
+                        {a.partner_name}
                       </div>
                     </td>
                     <td>
