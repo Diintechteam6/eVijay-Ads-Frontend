@@ -289,51 +289,41 @@ export default function AdminCampaigns() {
       {loading && campaigns.length === 0 ? (
         <AdminLoader label="Fetching campaigns & creatives..." />
       ) : (
-      <div className="table-wrap">
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>Code</th>
-              <th>Campaign & Client</th>
-              <th>City / Areas</th>
-              <th>Dates</th>
-              <th>Capacity / Running / Remaining</th>
-              <th>Client Billing</th>
-              <th>Partner Rate</th>
-              <th>Status</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {visibleCampaigns.map((c) => (
-              <tr key={c.id}>
-                <td><strong>{c.campaign_code}</strong></td>
-                <td>
-                  <div style={{ fontWeight: 700 }}>{c.name}</div>
-                  <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{c.client_name} ({c.client_code})</div>
-                </td>
-                <td>{c.city}<div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{c.target_areas || 'All zones'}</div></td>
-                <td>{formatDate(c.start_date)} → {formatDate(c.end_date)}</td>
-                <td>
-                  <strong>{c.running_count}</strong> running / {c.target_vehicle_capacity} target
-                  <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{c.stopped_count} stopped · {c.remaining_inventory} remaining</div>
-                </td>
-                <td>{c.billing_model}<div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Budget: {formatCurrency(c.campaign_budget)}</div></td>
-                <td>{formatCurrency(c.default_partner_daily_rate)}/day</td>
-                <td><ApprovalBadge status={c.status} /></td>
-                <td>
-                  <ActionMenu
-                    items={[
-                      { key: 'details', icon: '🎨', tone: 'purple', label: 'Details & Creatives', onClick: () => openCampaignPage(c) },
-                      { key: 'delete', icon: '🗑️', label: 'Delete Campaign', danger: true, onClick: () => { setActionPage({ type: 'delete', campaign: c }); window.scrollTo({ top: 0, behavior: 'smooth' }); } }
-                    ]}
-                  />
-                </td>
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Campaign</th>
+                <th>City</th>
+                <th>Partner Rate</th>
+                <th>Status</th>
+                <th>Action</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {visibleCampaigns.map((c) => (
+                <tr key={c.id}>
+                  <td><strong>{c.campaign_code}</strong></td>
+                  <td>
+                    <div style={{ fontWeight: 700 }}>{c.name}</div>
+                  </td>
+                  <td>{c.city}</td>
+                  <td>{formatCurrency(c.default_partner_daily_rate)}/day</td>
+                  <td><ApprovalBadge status={c.status} /></td>
+                  <td>
+                    <ActionMenu
+                      items={[
+                        { key: 'details', icon: '🎨', tone: 'purple', label: 'Details & Creatives', onClick: () => openCampaignPage(c) },
+                        { key: 'delete', icon: '🗑️', label: 'Delete Campaign', danger: true, onClick: () => { setActionPage({ type: 'delete', campaign: c }); window.scrollTo({ top: 0, behavior: 'smooth' }); } }
+                      ]}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
       {!loading && (

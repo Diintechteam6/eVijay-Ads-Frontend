@@ -484,7 +484,7 @@ export default function AdminPartnerDetail({ partnerId, onBack }) {
               <thead>
                 <tr>
                   <th>Code</th>
-                  <th>Campaign & Client</th>
+                  <th>Campaign</th>
                   <th>Vehicle</th>
                   <th>Daily Rate</th>
                   <th>Dates</th>

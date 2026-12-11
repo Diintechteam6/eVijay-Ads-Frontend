@@ -380,58 +380,47 @@ export default function AdminClients() {
       {loading && clients.length === 0 ? (
         <AdminLoader label="Fetching clients & portal accounts..." />
       ) : (
-      <div className="table-wrap">
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>Client ID</th>
-              <th>Company / Brand</th>
-              <th>Contact</th>
-              <th>Status</th>
-              <th>GPS Policy</th>
-              <th>Campaigns</th>
-              <th>Active Vehicles</th>
-              <th>Users</th>
-              <th>Outstanding</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {visibleClients.map((c) => (
-              <tr key={c.id}>
-                <td><strong>{c.client_code}</strong></td>
-                <td>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    {c.logo_url && <img src={c.logo_url} alt="" style={{ width: 28, height: 28, borderRadius: 6, objectFit: 'cover' }} />}
-                    <div>
-                      <div style={{ fontWeight: 700 }}>{c.company_name}</div>
-                      <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>GSTIN: {c.gstin || 'N/A'}</div>
-                    </div>
-                  </div>
-                </td>
-                <td>{c.contact_person}<div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{c.email} · {c.mobile}</div></td>
-                <td><ApprovalBadge status={c.status} /></td>
-                <td><span className="badge badge-blue">{c.gps_detail_level}</span></td>
-                <td>{c.active_campaign_count} / {c.campaign_count}</td>
-                <td>{c.active_vehicle_count}</td>
-                <td>{c.user_count}</td>
-                <td>{formatCurrency(c.outstanding_balance)}</td>
-                <td>
-                  <ActionMenu
-                    items={[
-                      { key: 'manage', icon: '⚙️', tone: 'purple', label: 'Manage Client', onClick: () => openClientPage(c) },
-                      c.status === 'ACTIVE'
-                        ? { key: 'suspend', icon: '⏸️', tone: 'warning', label: 'Suspend', onClick: () => { setActionPage({ type: 'status', client: c, nextStatus: 'SUSPENDED' }); window.scrollTo({ top: 0, behavior: 'smooth' }); } }
-                        : { key: 'activate', icon: '✅', tone: 'success', label: 'Activate', onClick: () => { setActionPage({ type: 'status', client: c, nextStatus: 'ACTIVE' }); window.scrollTo({ top: 0, behavior: 'smooth' }); } },
-                      { key: 'delete', icon: '🗑️', label: 'Delete Client', danger: true, onClick: () => { setActionPage({ type: 'delete', client: c }); window.scrollTo({ top: 0, behavior: 'smooth' }); } }
-                    ]}
-                  />
-                </td>
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Client ID</th>
+                <th>Company</th>
+                <th>Contact</th>
+                <th>Status</th>
+                <th>GPS Policy</th>
+                <th>Actions</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {visibleClients.map((c) => (
+                <tr key={c.id}>
+                  <td><strong>{c.client_code}</strong></td>
+                  <td>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      {c.logo_url && <img src={c.logo_url} alt="" style={{ width: 28, height: 28, borderRadius: 6, objectFit: 'cover' }} />}
+                      <div style={{ fontWeight: 700 }}>{c.company_name}</div>
+                    </div>
+                  </td>
+                  <td>{c.contact_person}</td>
+                  <td><ApprovalBadge status={c.status} /></td>
+                  <td><span className="badge badge-blue">{c.gps_detail_level}</span></td>
+                  <td>
+                    <ActionMenu
+                      items={[
+                        { key: 'manage', icon: '⚙️', tone: 'purple', label: 'Manage Client', onClick: () => openClientPage(c) },
+                        c.status === 'ACTIVE'
+                          ? { key: 'suspend', icon: '⏸️', tone: 'warning', label: 'Suspend', onClick: () => { setActionPage({ type: 'status', client: c, nextStatus: 'SUSPENDED' }); window.scrollTo({ top: 0, behavior: 'smooth' }); } }
+                          : { key: 'activate', icon: '✅', tone: 'success', label: 'Activate', onClick: () => { setActionPage({ type: 'status', client: c, nextStatus: 'ACTIVE' }); window.scrollTo({ top: 0, behavior: 'smooth' }); } },
+                        { key: 'delete', icon: '🗑️', label: 'Delete Client', danger: true, onClick: () => { setActionPage({ type: 'delete', client: c }); window.scrollTo({ top: 0, behavior: 'smooth' }); } }
+                      ]}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
       {!loading && (
