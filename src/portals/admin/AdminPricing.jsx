@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiRequest, formatCurrency, getStoredSession } from '../../lib/api';
+import ActionDropdown from '../../components/ActionDropdown';
 
 const PRESET_CITIES = ['Lucknow', 'Kanpur', 'Delhi', 'Gurugram', 'Noida', 'Jaipur', 'Varanasi', 'Agra'];
 
@@ -276,12 +277,14 @@ export default function AdminPricing() {
                     <span className={`badge ${row.status === 'ACTIVE' ? 'badge-green' : 'badge-gray'}`}>{row.status}</span>
                   </td>
                   <td>
-                    <div style={{ display: 'flex', gap: 6 }}>
-                      <button type="button" className="btn btn-sm" onClick={() => openEditPricingModal(row)}>Edit</button>
-                      <button type="button" className="btn btn-sm" onClick={() => togglePricingStatus(row)}>
-                        {row.status === 'ACTIVE' ? 'Disable' : 'Enable'}
-                      </button>
-                    </div>
+                    <ActionDropdown
+                      items={[
+                        { key: 'edit', icon: '✎', label: 'Edit Pricing Rule', tone: 'primary', onClick: () => openEditPricingModal(row) },
+                        row.status === 'ACTIVE'
+                          ? { key: 'disable', icon: '⏸', label: 'Disable Rule', tone: 'danger', divider: true, onClick: () => togglePricingStatus(row) }
+                          : { key: 'enable', icon: '✓', label: 'Enable Rule', tone: 'success', onClick: () => togglePricingStatus(row) }
+                      ]}
+                    />
                   </td>
                 </tr>
               ))

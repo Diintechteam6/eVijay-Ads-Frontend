@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiRequest, fileToDataUrl, formatCurrency, formatDateTime } from '../../lib/api';
 import { AssignmentStatusBadge, GpsFreshnessBadge } from '../../components/Badges';
+import ActionDropdown from '../../components/ActionDropdown';
 
 const DEFAULT_SPACES = {
   E_RICKSHAW: ['Back Side'],
@@ -410,37 +411,61 @@ export default function AdminAssignments() {
                 </td>
                 <td><GpsFreshnessBadge freshness={a.gps_freshness} showTime={false} /></td>
                 <td>
-                  <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                    <button type="button" className="btn btn-sm" onClick={() => openHistory(a.id)}>History</button>
-                    {['ACTIVE', 'PAUSED'].includes(a.status) && (
-                      <>
-                        <button
-                          type="button"
-                          className="btn btn-sm"
-                          onClick={() => {
-                            setEditSpacesModal(a);
-                            setEditSpacesSelection(a.ad_spaces || []);
-                          }}
-                        >
-                          Spaces
-                        </button>
-                        <button type="button" className="btn btn-sm" onClick={() => setVerifyModal(a)}>Verify Cover</button>
-                      </>
-                    )}
-                    {a.status === 'ACTIVE' && (
-                      <>
-                        <button type="button" className="btn btn-sm" onClick={() => handleStateAction(a, 'PAUSE')}>Pause</button>
-                        <button type="button" className="btn btn-sm btn-danger" onClick={() => handleStateAction(a, 'STOP')}>Stop</button>
-                        <button type="button" className="btn btn-sm btn-success" onClick={() => handleStateAction(a, 'COMPLETE')}>Complete</button>
-                      </>
-                    )}
-                    {a.status === 'PAUSED' && (
-                      <>
-                        <button type="button" className="btn btn-sm btn-success" onClick={() => handleStateAction(a, 'RESUME')}>Resume</button>
-                        <button type="button" className="btn btn-sm btn-danger" onClick={() => handleStateAction(a, 'STOP')}>Stop</button>
-                      </>
-                    )}
-                  </div>
+                  <ActionDropdown
+                    items={[
+                      { key: 'history', icon: '📋', label: 'View History', tone: 'primary', onClick: () => openHistory(a.id) },
+                      {
+                        key: 'spaces',
+                        icon: '🪧',
+                        label: 'Manage Ad Spaces',
+                        hidden: !['ACTIVE', 'PAUSED'].includes(a.status),
+                        onClick: () => {
+                          setEditSpacesModal(a);
+                          setEditSpacesSelection(a.ad_spaces || []);
+                        }
+                      },
+                      {
+                        key: 'verify',
+                        icon: '📷',
+                        label: 'Verify Cover Photo',
+                        hidden: !['ACTIVE', 'PAUSED'].includes(a.status),
+                        onClick: () => setVerifyModal(a)
+                      },
+                      {
+                        key: 'resume',
+                        icon: '▶',
+                        label: 'Resume Assignment',
+                        tone: 'success',
+                        hidden: a.status !== 'PAUSED',
+                        onClick: () => handleStateAction(a, 'RESUME')
+                      },
+                      {
+                        key: 'complete',
+                        icon: '✓',
+                        label: 'Mark Completed',
+                        tone: 'success',
+                        hidden: a.status !== 'ACTIVE',
+                        onClick: () => handleStateAction(a, 'COMPLETE')
+                      },
+                      {
+                        key: 'pause',
+                        icon: '⏸',
+                        label: 'Pause Assignment',
+                        hidden: a.status !== 'ACTIVE',
+                        divider: true,
+                        onClick: () => handleStateAction(a, 'PAUSE')
+                      },
+                      {
+                        key: 'stop',
+                        icon: '⏹',
+                        label: 'Stop Assignment',
+                        tone: 'danger',
+                        divider: a.status === 'PAUSED',
+                        hidden: !['ACTIVE', 'PAUSED'].includes(a.status),
+                        onClick: () => handleStateAction(a, 'STOP')
+                      }
+                    ]}
+                  />
                 </td>
               </tr>
             ))}

@@ -4,15 +4,17 @@ import AdminOverview from './AdminOverview';
 import AdminClients from './AdminClients';
 import AdminCampaigns from './AdminCampaigns';
 import AdminPartnersVehicles from './AdminPartnersVehicles';
+import AdminPartnerDetail from './AdminPartnerDetail';
 import AdminAssignments from './AdminAssignments';
 import AdminPricing from './AdminPricing';
-import { AdminFinance, AdminSettingsAudit, AdminSupport } from './AdminFinanceSupport';
+import { AdminFinance, AdminSettingsAudit } from './AdminFinanceSupport';
 
-export default function AdminPortal({ onSwitchPortal, portalMode = 'admin' }) {
+export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', partnerDetailId = null }) {
   const [session, setSession] = useState(() => getStoredSession('ADMIN'));
   const [activeTab, setActiveTab] = useState('overview');
 
   const isSuperAdminPortal = portalMode === 'superadmin';
+  const basePortalPath = isSuperAdminPortal ? '/superAdmin' : '/admin';
   const sessionMatchesPortal = Boolean(
     session?.user && (
       isSuperAdminPortal
@@ -55,7 +57,6 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin' }) {
     { id: 'vehicles', section: 'Fleet, Pricing & Ads', label: 'Fleet & GPS Map', show: can('vehicles:read') },
     { id: 'pricing', section: 'Fleet, Pricing & Ads', label: 'City Pricing & Spaces', show: can('campaigns:read') },
     { id: 'assignments', section: 'Fleet, Pricing & Ads', label: 'Ad Assignments', show: can('assignments:read') },
-    { id: 'support', section: 'Finance & Admin', label: 'Support & Ad Requests', show: can('support:read') },
     { id: 'finance', section: 'Finance & Admin', label: 'Earnings & Billing', show: can('finance:read') },
     { id: 'settings', section: 'Finance & Admin', label: 'Staff, Settings & Audit', show: isSuper }
   ].filter((n) => n.show);
@@ -112,15 +113,21 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin' }) {
         <div className="sidebar-nav">
           {navItems.map((item, idx) => {
             const showHeader = idx === 0 || navItems[idx - 1].section !== item.section;
+            const currentTab = partnerDetailId ? 'partners' : activeTab;
             return (
               <div key={item.id}>
                 {showHeader && <div className="sidebar-section-label">{item.section}</div>}
                 <button
                   type="button"
-                  className={`nav-item ${activeTab === item.id ? 'active' : ''}`}
-                  onClick={() => setActiveTab(item.id)}
+                  className={`nav-item ${currentTab === item.id ? 'active' : ''}`}
+                  onClick={() => {
+                    setActiveTab(item.id);
+                    if (partnerDetailId) {
+                      onSwitchPortal(basePortalPath);
+                    }
+                  }}
                 >
-                  <span style={{ display: 'inline-flex', opacity: activeTab === item.id ? 1 : 0.78 }}>{navIcons[item.id]}</span>
+                  <span style={{ display: 'inline-flex', opacity: currentTab === item.id ? 1 : 0.78 }}>{navIcons[item.id]}</span>
                   <span>{item.label}</span>
                 </button>
               </div>
@@ -147,7 +154,11 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin' }) {
       <main className="main-area">
         <header className="topbar">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <strong style={{ fontSize: 16, color: 'var(--text)' }}>{navItems.find((i) => i.id === activeTab)?.label || 'Admin Dashboard'}</strong>
+            <strong style={{ fontSize: 16, color: 'var(--text)' }}>
+              {partnerDetailId
+                ? 'Partner Profile & Support Requests'
+                : navItems.find((i) => i.id === activeTab)?.label || 'Admin Dashboard'}
+            </strong>
             <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Every Ride, A Moving Advertisement.</span>
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -158,16 +169,37 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin' }) {
           </div>
         </header>
         <div className="content-pad">
-          {activeTab === 'overview' && <AdminOverview onNavigate={setActiveTab} />}
-          {activeTab === 'clients' && <AdminClients />}
-          {activeTab === 'campaigns' && <AdminCampaigns />}
-          {activeTab === 'partners' && <AdminPartnersVehicles mode="partners" />}
-          {activeTab === 'vehicles' && <AdminPartnersVehicles mode="vehicles" />}
-          {activeTab === 'pricing' && <AdminPricing />}
-          {activeTab === 'assignments' && <AdminAssignments />}
-          {activeTab === 'support' && <AdminSupport />}
-          {activeTab === 'finance' && <AdminFinance />}
-          {activeTab === 'settings' && <AdminSettingsAudit />}
+          {partnerDetailId ? (
+            <AdminPartnerDetail
+              partnerId={partnerDetailId}
+              onBack={() => {
+                setActiveTab('partners');
+                onSwitchPortal(basePortalPath);
+              }}
+            />
+          ) : (
+            <>
+              {activeTab === 'overview' && <AdminOverview onNavigate={setActiveTab} />}
+              {activeTab === 'clients' && <AdminClients />}
+              {activeTab === 'campaigns' && <AdminCampaigns />}
+              {activeTab === 'partners' && (
+                <AdminPartnersVehicles
+                  mode="partners"
+                  onOpenPartner={(id) => onSwitchPortal(`${basePortalPath}/partners/${id}`)}
+                />
+              )}
+              {activeTab === 'vehicles' && (
+                <AdminPartnersVehicles
+                  mode="vehicles"
+                  onOpenPartner={(id) => onSwitchPortal(`${basePortalPath}/partners/${id}`)}
+                />
+              )}
+              {activeTab === 'pricing' && <AdminPricing />}
+              {activeTab === 'assignments' && <AdminAssignments />}
+              {activeTab === 'finance' && <AdminFinance />}
+              {activeTab === 'settings' && <AdminSettingsAudit />}
+            </>
+          )}
         </div>
       </main>
     </div>

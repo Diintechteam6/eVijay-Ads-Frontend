@@ -6,12 +6,17 @@ import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
 
 function normalizePath(pathname) {
-  const lower = String(pathname || '/').toLowerCase();
+  const raw = String(pathname || '/');
+  const lower = raw.toLowerCase();
   if (lower.startsWith('/superadmin/login')) return '/superAdmin/login';
   if (lower.startsWith('/admin/login')) return '/admin/login';
   if (lower.startsWith('/client/login')) return '/client/login';
   if (lower.startsWith('/partner/login')) return '/partner/login';
   if (lower.startsWith('/login')) return '/login';
+  const superPartnerMatch = raw.match(/^\/superadmin\/partners\/([^/?#]+)/i);
+  if (superPartnerMatch) return `/superAdmin/partners/${superPartnerMatch[1]}`;
+  const adminPartnerMatch = raw.match(/^\/admin\/partners\/([^/?#]+)/i);
+  if (adminPartnerMatch) return `/admin/partners/${adminPartnerMatch[1]}`;
   if (lower.startsWith('/superadmin')) return '/superAdmin';
   if (lower.startsWith('/admin')) return '/admin';
   if (lower.startsWith('/client')) return '/client';
@@ -44,6 +49,14 @@ export default function App() {
   if (route === '/client/login') return <LoginPage onNavigate={navigate} fixedRole="client" />;
   if (route === '/partner/login') return <LoginPage onNavigate={navigate} fixedRole="partner" />;
   if (route === '/login') return <LoginPage onNavigate={navigate} />;
+  if (route.startsWith('/superAdmin/partners/')) {
+    const partnerId = route.slice('/superAdmin/partners/'.length);
+    return <AdminPortal key="superadmin" onSwitchPortal={navigate} portalMode="superadmin" partnerDetailId={partnerId} />;
+  }
+  if (route.startsWith('/admin/partners/')) {
+    const partnerId = route.slice('/admin/partners/'.length);
+    return <AdminPortal key="admin" onSwitchPortal={navigate} portalMode="admin" partnerDetailId={partnerId} />;
+  }
   if (route === '/superAdmin') return <AdminPortal key="superadmin" onSwitchPortal={navigate} portalMode="superadmin" />;
   if (route === '/admin') return <AdminPortal key="admin" onSwitchPortal={navigate} portalMode="admin" />;
   if (route === '/client') return <ClientPortal onSwitchPortal={navigate} />;

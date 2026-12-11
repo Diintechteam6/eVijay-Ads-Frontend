@@ -2,13 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { apiRequest, fileToDataUrl, formatDateTime, formatRelativeTime, getStoredSession } from '../../lib/api';
 import { createPortalSocket } from '../../lib/socket';
 import { ApprovalBadge, AssignmentStatusBadge, GpsFreshnessBadge } from '../../components/Badges';
+import ActionDropdown from '../../components/ActionDropdown';
 import RouteMap from '../../components/RouteMap';
 
-export default function AdminPartnersVehicles({ mode = 'partners' }) {
+export default function AdminPartnersVehicles({ mode = 'partners', onOpenPartner }) {
   const assignedCity = getStoredSession('ADMIN')?.user?.assigned_city || '';
   const [partners, setPartners] = useState([]);
   const [vehicles, setVehicles] = useState([]);
-  const [selectedPartner, setSelectedPartner] = useState(null);
   const [selectedVehicleGps, setSelectedVehicleGps] = useState(null);
   const [selectedMapVehicle, setSelectedMapVehicle] = useState(null);
   const [showAddPartner, setShowAddPartner] = useState(false);
@@ -105,10 +105,6 @@ export default function AdminPartnersVehicles({ mode = 'partners' }) {
       });
       setMsg(`Partner ${partner.partner_code} marked ${nextStatus}`);
       loadData();
-      if (selectedPartner?.partner?.id === partner.id) {
-        const det = await apiRequest('ADMIN', `/api/admin/partners/${partner.id}`);
-        setSelectedPartner(det);
-      }
     } catch (err) {
       setError(err.message);
     }
@@ -132,12 +128,9 @@ export default function AdminPartnersVehicles({ mode = 'partners' }) {
     }
   }
 
-  async function openPartnerDetail(id) {
-    try {
-      const res = await apiRequest('ADMIN', `/api/admin/partners/${id}`);
-      setSelectedPartner(res);
-    } catch (err) {
-      setError(err.message);
+  function openPartnerDetail(id) {
+    if (onOpenPartner) {
+      onOpenPartner(id);
     }
   }
 
@@ -265,9 +258,7 @@ export default function AdminPartnersVehicles({ mode = 'partners' }) {
               <tr>
                 <th>Partner ID</th>
                 <th>Driver / Owner</th>
-                <th>City & Zone</th>
-                <th>Vehicle</th>
-                <th>Payout Profile</th>
+                <th>Vehicle Number</th>
                 <th>GPS Consent</th>
                 <th>Approval</th>
                 <th>Actions</th>
@@ -281,27 +272,55 @@ export default function AdminPartnersVehicles({ mode = 'partners' }) {
                     <div style={{ fontWeight: 700 }}>{p.full_name}</div>
                     <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{p.mobile}</div>
                   </td>
-                  <td>{p.city}<div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{p.operating_zone || '—'}</div></td>
-                  <td><strong>{p.primary_vehicle_code}</strong><div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{p.primary_registration}</div></td>
-                  <td><span style={{ fontSize: 12 }}>{p.payout_masked}</span></td>
+                  <td><strong>{p.primary_registration || '—'}</strong></td>
                   <td>{p.gps_consent_given ? <span className="badge badge-green">Consented</span> : <span className="badge badge-amber">No Consent</span>}</td>
                   <td><ApprovalBadge status={p.approval_status} /></td>
                   <td>
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                      <button type="button" className="btn btn-sm" onClick={() => openPartnerDetail(p.id)}>View</button>
-                      {p.approval_status === 'PENDING' && (
-                        <>
-                          <button type="button" className="btn btn-sm btn-success" onClick={() => handlePartnerApproval(p, 'APPROVED')}>Approve</button>
-                          <button type="button" className="btn btn-sm btn-danger" onClick={() => handlePartnerApproval(p, 'REJECTED')}>Reject</button>
-                        </>
-                      )}
-                      {p.approval_status === 'APPROVED' && (
-                        <button type="button" className="btn btn-sm" onClick={() => handlePartnerApproval(p, 'SUSPENDED')}>Suspend</button>
-                      )}
-                      {p.approval_status === 'SUSPENDED' && (
-                        <button type="button" className="btn btn-sm btn-success" onClick={() => handlePartnerApproval(p, 'APPROVED')}>Reactivate</button>
-                      )}
-                    </div>
+                    <ActionDropdown
+                      items={[
+                        {
+                          key: 'view',
+                          icon: '👁',
+                          label: 'View Details & Support',
+                          tone: 'primary',
+                          onClick: () => openPartnerDetail(p.id)
+                        },
+                        {
+                          key: 'approve',
+                          icon: '✓',
+                          label: 'Approve Partner',
+                          tone: 'success',
+                          hidden: p.approval_status !== 'PENDING',
+                          onClick: () => handlePartnerApproval(p, 'APPROVED')
+                        },
+                        {
+                          key: 'reject',
+                          icon: '✕',
+                          label: 'Reject Partner',
+                          tone: 'danger',
+                          divider: true,
+                          hidden: p.approval_status !== 'PENDING',
+                          onClick: () => handlePartnerApproval(p, 'REJECTED')
+                        },
+                        {
+                          key: 'suspend',
+                          icon: '⏸',
+                          label: 'Suspend Partner',
+                          tone: 'danger',
+                          divider: true,
+                          hidden: p.approval_status !== 'APPROVED',
+                          onClick: () => handlePartnerApproval(p, 'SUSPENDED')
+                        },
+                        {
+                          key: 'reactivate',
+                          icon: '↻',
+                          label: 'Reactivate Partner',
+                          tone: 'success',
+                          hidden: p.approval_status !== 'SUSPENDED' && p.approval_status !== 'REJECTED',
+                          onClick: () => handlePartnerApproval(p, 'APPROVED')
+                        }
+                      ]}
+                    />
                   </td>
                 </tr>
               ))}
@@ -351,74 +370,45 @@ export default function AdminPartnersVehicles({ mode = 'partners' }) {
                     </div>
                   </td>
                   <td>
-                    <div style={{ display: 'flex', gap: 6 }}>
-                      <button type="button" className="btn btn-sm" onClick={() => openVehicleGps(v.id)}>Route Map</button>
-                      {v.approval_status === 'APPROVED' ? (
-                        <button type="button" className="btn btn-sm" onClick={() => handleVehicleSuspend(v, 'SUSPENDED')}>Suspend</button>
-                      ) : (
-                        <button type="button" className="btn btn-sm btn-success" onClick={() => handleVehicleSuspend(v, 'APPROVED')}>Approve</button>
-                      )}
-                    </div>
+                    <ActionDropdown
+                      items={[
+                        {
+                          key: 'route',
+                          icon: '📍',
+                          label: 'View Route Map',
+                          tone: 'primary',
+                          onClick: () => openVehicleGps(v.id)
+                        },
+                        {
+                          key: 'view-partner',
+                          icon: '👤',
+                          label: 'Partner Profile',
+                          hidden: !onOpenPartner || !v.partner_id,
+                          onClick: () => onOpenPartner(v.partner_id)
+                        },
+                        v.approval_status === 'APPROVED'
+                          ? {
+                              key: 'suspend',
+                              icon: '⏸',
+                              label: 'Suspend Vehicle',
+                              tone: 'danger',
+                              divider: true,
+                              onClick: () => handleVehicleSuspend(v, 'SUSPENDED')
+                            }
+                          : {
+                              key: 'approve',
+                              icon: '✓',
+                              label: 'Approve Vehicle',
+                              tone: 'success',
+                              onClick: () => handleVehicleSuspend(v, 'APPROVED')
+                            }
+                      ]}
+                    />
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
-      )}
-
-      {selectedPartner && (
-        <div className="modal-backdrop">
-          <div className="modal-box" style={{ maxWidth: 820 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <h3 style={{ margin: 0 }}>{selectedPartner.partner.full_name} ({selectedPartner.partner.partner_code})</h3>
-              <button type="button" className="btn btn-sm" onClick={() => setSelectedPartner(null)}>Close</button>
-            </div>
-            <div className="grid-2" style={{ marginBottom: 12, fontSize: 13 }}>
-              <div className="card" style={{ padding: 12 }}>
-                <strong>Identity & Location</strong>
-                <div>Mobile: {selectedPartner.partner.mobile}</div>
-                <div>City / Zone: {selectedPartner.partner.city} · {selectedPartner.partner.operating_zone}</div>
-                <div>Status: <ApprovalBadge status={selectedPartner.partner.approval_status} /></div>
-                {selectedPartner.partner.approval_reason && <div>Reason: {selectedPartner.partner.approval_reason}</div>}
-              </div>
-              <div className="card" style={{ padding: 12 }}>
-                <strong>Payout Details</strong>
-                <div>Masked: {selectedPartner.partner.payout_masked}</div>
-                {selectedPartner.partner.payout_details ? (
-                  <div style={{ marginTop: 4, color: 'var(--info-purple)', fontSize: 12 }}>
-                    Authorized View: {selectedPartner.partner.payout_details.upi_id || `${selectedPartner.partner.payout_details.bank_account_number} (${selectedPartner.partner.payout_details.bank_ifsc})`}
-                  </div>
-                ) : (
-                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>Full bank/UPI restricted to Finance/Super Admin</div>
-                )}
-              </div>
-            </div>
-            <h4 style={{ margin: '0 0 6px', fontSize: 13 }}>Assignments History ({selectedPartner.assignments.length})</h4>
-            <div className="table-wrap" style={{ marginBottom: 12 }}>
-              <table className="data-table">
-                <thead><tr><th>Code</th><th>Campaign</th><th>Client</th><th>Rate</th><th>Status</th></tr></thead>
-                <tbody>
-                  {selectedPartner.assignments.map((a) => (
-                    <tr key={a.id}>
-                      <td>{a.assignment_code}</td><td>{a.campaign_name}</td><td>{a.client_name}</td><td>₹{a.partner_daily_rate}/d</td><td><AssignmentStatusBadge status={a.status} /></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <h4 style={{ margin: '0 0 6px', fontSize: 13 }}>Payout History ({selectedPartner.payouts.length})</h4>
-            <div className="table-wrap">
-              <table className="data-table">
-                <thead><tr><th>Payout Code</th><th>Amount</th><th>Method</th><th>Reference</th><th>Date</th></tr></thead>
-                <tbody>
-                  {selectedPartner.payouts.map((py) => (
-                    <tr key={py.id}><td>{py.payout_code}</td><td>₹{py.amount}</td><td>{py.payment_method}</td><td>{py.transaction_reference}</td><td>{formatDateTime(py.paid_at)}</td></tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
         </div>
       )}
 

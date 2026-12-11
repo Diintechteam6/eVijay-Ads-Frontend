@@ -233,6 +233,158 @@ button, input, select, textarea {
   border-radius: 12px;
 }
 
+/* Polished Action Dropdown Menu */
+.action-dd-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: linear-gradient(180deg, #FFFFFF 0%, #FFF9F7 100%);
+  color: var(--primary-mauve);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(84, 43, 75, 0.06);
+  transition: all 0.16s ease;
+}
+
+.action-dd-trigger:hover,
+.action-dd-trigger.is-open {
+  background: var(--light-pink);
+  border-color: var(--secondary-peach);
+  color: var(--dark-purple);
+  box-shadow: 0 4px 12px rgba(84, 43, 75, 0.12);
+}
+
+.action-dd-chevron {
+  opacity: 0.78;
+  transition: transform 0.18s ease;
+}
+
+.action-dd-trigger.is-open .action-dd-chevron {
+  transform: rotate(180deg);
+}
+
+@keyframes actionDdFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes actionDdFadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-100% + 4px)) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(-100%) scale(1);
+  }
+}
+
+.action-dd-menu {
+  position: fixed;
+  width: 200px;
+  background: #FFFFFF;
+  border: 1px solid var(--secondary-peach);
+  border-radius: 13px;
+  padding: 6px;
+  box-shadow: 0 16px 36px rgba(61, 29, 53, 0.2), 0 3px 10px rgba(84, 43, 75, 0.08);
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.action-dd-menu.place-bottom {
+  animation: actionDdFadeIn 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.action-dd-menu.place-top {
+  transform: translateY(-100%);
+  animation: actionDdFadeInUp 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.action-dd-divider {
+  height: 1px;
+  background: var(--border-subtle);
+  margin: 4px 6px;
+}
+
+.action-dd-item {
+  width: 100%;
+  border: none;
+  background: transparent;
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-strong);
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.13s ease, color 0.13s ease;
+}
+
+.action-dd-item:hover:not(:disabled) {
+  background: var(--light-pink);
+  color: var(--primary-mauve);
+}
+
+.action-dd-item.tone-primary {
+  color: var(--primary-mauve);
+}
+
+.action-dd-item.tone-success {
+  color: var(--success);
+}
+
+.action-dd-item.tone-success:hover:not(:disabled) {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.action-dd-item.tone-danger {
+  color: var(--danger);
+}
+
+.action-dd-item.tone-danger:hover:not(:disabled) {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.action-dd-item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.action-dd-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+.action-dd-label {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .theme-toggle-btn {
   display: inline-flex;
   align-items: center;
@@ -540,6 +692,24 @@ table.data-table tr:hover td {
   max-width: 1520px;
   width: 100%;
   margin: 0 auto;
+}
+
+/* Hide visible scrollbars across all dashboard panels while preserving smooth scroll */
+.portal-shell,
+.portal-shell *,
+html:has(.portal-shell),
+body:has(.portal-shell) {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.portal-shell::-webkit-scrollbar,
+.portal-shell *::-webkit-scrollbar,
+html:has(.portal-shell)::-webkit-scrollbar,
+body:has(.portal-shell)::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 .dash-welcome-bar {
