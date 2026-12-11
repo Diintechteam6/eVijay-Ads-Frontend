@@ -2,14 +2,18 @@ import { useCallback, useEffect, useState } from 'react';
 import { apiRequest, fileToDataUrl, formatDateTime, formatRelativeTime, getStoredSession } from '../../lib/api';
 import { createPortalSocket } from '../../lib/socket';
 import { ApprovalBadge, AssignmentStatusBadge, GpsFreshnessBadge } from '../../components/Badges';
-import ActionDropdown from '../../components/ActionDropdown';
+import { ActionMenu, AdminConfirmPage, AdminLatestFooter, AdminLoader, AdminSubPageHeader } from '../../components/AdminUi';
+import { getVisibleLatest } from '../../lib/adminHelpers';
 import RouteMap from '../../components/RouteMap';
 
 export default function AdminPartnersVehicles({ mode = 'partners', onOpenPartner }) {
   const assignedCity = getStoredSession('ADMIN')?.user?.assigned_city || '';
   const [partners, setPartners] = useState([]);
   const [vehicles, setVehicles] = useState([]);
-  const [selectedVehicleGps, setSelectedVehicleGps] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [showAllPartners, setShowAllPartners] = useState(false);
+  const [showAllVehicles, setShowAllVehicles] = useState(false);
+  const [actionPage, setActionPage] = useState(null);
   const [selectedMapVehicle, setSelectedMapVehicle] = useState(null);
   const [showAddPartner, setShowAddPartner] = useState(false);
   const [filterStatus, setFilterStatus] = useState('');
@@ -35,6 +39,7 @@ export default function AdminPartnersVehicles({ mode = 'partners', onOpenPartner
   });
 
   const loadData = useCallback(async () => {
+    setLoading(true);
     try {
       setError('');
       const [pRes, vRes] = await Promise.all([
@@ -45,22 +50,33 @@ export default function AdminPartnersVehicles({ mode = 'partners', onOpenPartner
       setVehicles(vRes.vehicles || []);
     } catch (err) {
       setError(err.message);
+    } finally {
+      setLoading(false);
     }
   }, [filterStatus, search]);
 
   useEffect(() => {
     let active = true;
-    Promise.all([
-      apiRequest('ADMIN', `/api/admin/partners?approval_status=${encodeURIComponent(filterStatus)}&search=${encodeURIComponent(search)}`),
-      apiRequest('ADMIN', `/api/admin/vehicles?search=${encodeURIComponent(search)}`)
-    ]).then(([pRes, vRes]) => {
-      if (!active) return;
-      setPartners(pRes.partners || []);
-      setVehicles(vRes.vehicles || []);
-      setError('');
-    }).catch((err) => {
-      if (active) setError(err.message);
-    });
+    Promise.resolve()
+      .then(() => {
+        if (active) setLoading(true);
+        return Promise.all([
+          apiRequest('ADMIN', `/api/admin/partners?approval_status=${encodeURIComponent(filterStatus)}&search=${encodeURIComponent(search)}`),
+          apiRequest('ADMIN', `/api/admin/vehicles?search=${encodeURIComponent(search)}`)
+        ]);
+      })
+      .then(([pRes, vRes]) => {
+        if (!active) return;
+        setPartners(pRes.partners || []);
+        setVehicles(vRes.vehicles || []);
+        setError('');
+      })
+      .catch((err) => {
+        if (active) setError(err.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
     return () => { active = false; };
   }, [filterStatus, search]);
 
@@ -92,52 +108,91 @@ export default function AdminPartnersVehicles({ mode = 'partners', onOpenPartner
     };
   }, []);
 
-  async function handlePartnerApproval(partner, nextStatus) {
-    let reason = '';
-    if (nextStatus === 'REJECTED' || nextStatus === 'SUSPENDED') {
-      reason = window.prompt(`Enter reason for ${nextStatus.toLowerCase()} ${partner.partner_code}:`);
-      if (!reason) return;
-    }
+  function closeActionPage() {
+    setActionPage(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  async function confirmPartnerApproval(partner, nextStatus, reason = '') {
     try {
       await apiRequest('ADMIN', `/api/admin/partners/${partner.id}/approval`, {
         method: 'PATCH',
         body: { approval_status: nextStatus, reason }
       });
       setMsg(`Partner ${partner.partner_code} marked ${nextStatus}`);
+      closeActionPage();
       loadData();
     } catch (err) {
       setError(err.message);
     }
   }
 
-  async function handleVehicleSuspend(v, nextStatus) {
-    let reason = '';
-    if (nextStatus === 'SUSPENDED' || nextStatus === 'REJECTED') {
-      reason = window.prompt(`Enter reason for ${nextStatus.toLowerCase()} ${v.vehicle_code}:`);
-      if (!reason) return;
-    }
+  async function confirmVehicleApproval(v, nextStatus, reason = '') {
     try {
       await apiRequest('ADMIN', `/api/admin/vehicles/${v.id}/approval`, {
         method: 'PATCH',
         body: { approval_status: nextStatus, status_reason: reason }
       });
       setMsg(`Vehicle ${v.vehicle_code} updated to ${nextStatus}`);
+      closeActionPage();
       loadData();
     } catch (err) {
       setError(err.message);
     }
   }
 
-  function openPartnerDetail(id) {
+  async function openPartnerPage(partner) {
     if (onOpenPartner) {
-      onOpenPartner(id);
+      onOpenPartner(partner.id);
+      return;
+    }
+    setError('');
+    setActionPage({ type: 'partner-detail', partner, data: null, detailLoading: true });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    try {
+      const res = await apiRequest('ADMIN', `/api/admin/partners/${partner.id}`);
+      setActionPage({ type: 'partner-detail', partner: res.partner, data: res, detailLoading: false });
+    } catch (err) {
+      setError(err.message);
+      setActionPage(null);
     }
   }
 
-  async function openVehicleGps(id) {
+  async function openVehicleGpsPage(vehicle) {
+    setError('');
+    setActionPage({ type: 'vehicle-gps', vehicle, data: null, detailLoading: true });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
     try {
-      const res = await apiRequest('ADMIN', `/api/admin/vehicles/${id}/gps`);
-      setSelectedVehicleGps(res);
+      const res = await apiRequest('ADMIN', `/api/admin/vehicles/${vehicle.id}/gps`);
+      setActionPage({ type: 'vehicle-gps', vehicle: res.vehicle, data: res, detailLoading: false });
+    } catch (err) {
+      setError(err.message);
+      setActionPage(null);
+    }
+  }
+
+  async function confirmDeletePartner(partner) {
+    setError('');
+    setMsg('');
+    try {
+      await apiRequest('ADMIN', `/api/admin/partners/${partner.id}`, { method: 'DELETE' });
+      setMsg(`Deleted partner ${partner.full_name} (${partner.partner_code})`);
+      closeActionPage();
+      loadData();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function confirmDeleteVehicle(vehicle) {
+    setError('');
+    setMsg('');
+    try {
+      await apiRequest('ADMIN', `/api/admin/vehicles/${vehicle.id}`, { method: 'DELETE' });
+      setMsg(`Deleted vehicle ${vehicle.vehicle_code} (${vehicle.registration_number})`);
+      if (selectedMapVehicle?.id === vehicle.id) setSelectedMapVehicle(null);
+      closeActionPage();
+      loadData();
     } catch (err) {
       setError(err.message);
     }
@@ -175,6 +230,227 @@ export default function AdminPartnersVehicles({ mode = 'partners', onOpenPartner
     if (categoryFilter && (v.vehicle_category || 'E_RICKSHAW') !== categoryFilter) return false;
     return true;
   });
+
+  if (actionPage?.type === 'partner-approval') {
+    const { partner, nextStatus } = actionPage;
+    const needsReason = nextStatus === 'REJECTED' || nextStatus === 'SUSPENDED';
+    return (
+      <>
+        {error && <div className="alert-banner alert-error">{error}</div>}
+        <AdminConfirmPage
+          eyebrow="Partner Approval Page"
+          title={`${nextStatus === 'APPROVED' ? 'Approve / Reactivate' : nextStatus === 'REJECTED' ? 'Reject' : 'Suspend'} ${partner.full_name}`}
+          subtitle={`Partner Code: ${partner.partner_code} · Vehicle: ${partner.primary_vehicle_code || '—'} (${partner.primary_registration || '—'})`}
+          backLabel="← Back to Partners"
+          onBack={closeActionPage}
+          badge={<ApprovalBadge status={partner.approval_status} />}
+          noticeTone={needsReason ? 'warn' : 'success'}
+          notice={`Partner status will change from ${partner.approval_status} to ${nextStatus}.`}
+          details={[
+            { label: 'Mobile', value: partner.mobile },
+            { label: 'City & Zone', value: `${partner.city} · ${partner.operating_zone || '—'}` },
+            { label: 'Payout Profile', value: partner.payout_masked },
+            { label: 'GPS Consent', value: partner.gps_consent_given ? 'Consented' : 'No Consent' }
+          ]}
+          reasonLabel={needsReason ? 'Reason for status change' : 'Approval Note'}
+          reasonRequired={needsReason}
+          reasonPlaceholder={`Enter reason for ${nextStatus.toLowerCase()}...`}
+          confirmLabel={`Confirm ${nextStatus}`}
+          confirmTone={needsReason ? 'danger' : 'success'}
+          onConfirm={(reason) => confirmPartnerApproval(partner, nextStatus, reason)}
+        />
+      </>
+    );
+  }
+
+  if (actionPage?.type === 'partner-delete') {
+    const p = actionPage.partner;
+    return (
+      <>
+        {error && <div className="alert-banner alert-error">{error}</div>}
+        <AdminConfirmPage
+          eyebrow="Delete Partner Record"
+          title={`Delete ${p.full_name}?`}
+          subtitle={`Partner Code: ${p.partner_code} · Vehicle: ${p.primary_vehicle_code || '—'}`}
+          backLabel="← Back to Partners"
+          onBack={closeActionPage}
+          badge={<ApprovalBadge status={p.approval_status} />}
+          noticeTone="danger"
+          notice="This permanently deletes this partner and their unengaged vehicle records."
+          details={[
+            { label: 'Partner Code', value: p.partner_code },
+            { label: 'Mobile', value: p.mobile },
+            { label: 'City & Zone', value: `${p.city} · ${p.operating_zone || '—'}` },
+            { label: 'Primary Vehicle', value: `${p.primary_vehicle_code || '—'} (${p.primary_registration || '—'})` }
+          ]}
+          confirmLabel="Permanently Delete Partner"
+          confirmTone="danger"
+          onConfirm={() => confirmDeletePartner(p)}
+        />
+      </>
+    );
+  }
+
+  if (actionPage?.type === 'partner-detail') {
+    const selectedPartner = actionPage.data;
+    const p = selectedPartner?.partner || actionPage.partner;
+    return (
+      <div className="admin-subpage-stack">
+        {error && <div className="alert-banner alert-error">{error}</div>}
+        <AdminSubPageHeader
+          eyebrow="Partner Detail Page"
+          title={`${p.full_name} (${p.partner_code})`}
+          subtitle={`Mobile: ${p.mobile} · ${p.city} (${p.operating_zone || '—'})`}
+          backLabel="← Back to Partners"
+          onBack={closeActionPage}
+          badge={<ApprovalBadge status={p.approval_status} />}
+        />
+        {actionPage.detailLoading || !selectedPartner ? (
+          <AdminLoader label={`Loading ${p.full_name} profile & payouts...`} />
+        ) : (
+          <div className="card">
+            <div className="grid-2" style={{ marginBottom: 14, fontSize: 13 }}>
+              <div className="card" style={{ padding: 12 }}>
+                <strong>Identity & Location</strong>
+                <div>Mobile: {selectedPartner.partner.mobile}</div>
+                <div>City / Zone: {selectedPartner.partner.city} · {selectedPartner.partner.operating_zone}</div>
+                <div>Status: <ApprovalBadge status={selectedPartner.partner.approval_status} /></div>
+                {selectedPartner.partner.approval_reason && <div>Reason: {selectedPartner.partner.approval_reason}</div>}
+              </div>
+              <div className="card" style={{ padding: 12 }}>
+                <strong>Payout Details</strong>
+                <div>Masked: {selectedPartner.partner.payout_masked}</div>
+                {selectedPartner.partner.payout_details ? (
+                  <div style={{ marginTop: 4, color: 'var(--info-purple)', fontSize: 12 }}>
+                    Authorized View: {selectedPartner.partner.payout_details.upi_id || `${selectedPartner.partner.payout_details.bank_account_number} (${selectedPartner.partner.payout_details.bank_ifsc})`}
+                  </div>
+                ) : (
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>Full bank/UPI restricted to Finance/Super Admin</div>
+                )}
+              </div>
+            </div>
+            <h4 style={{ margin: '0 0 6px', fontSize: 13 }}>Assignments History ({selectedPartner.assignments.length})</h4>
+            <div className="table-wrap" style={{ marginBottom: 12 }}>
+              <table className="data-table">
+                <thead><tr><th>Code</th><th>Campaign</th><th>Client</th><th>Rate</th><th>Status</th></tr></thead>
+                <tbody>
+                  {selectedPartner.assignments.map((a) => (
+                    <tr key={a.id}>
+                      <td>{a.assignment_code}</td><td>{a.campaign_name}</td><td>{a.client_name}</td><td>₹{a.partner_daily_rate}/d</td><td><AssignmentStatusBadge status={a.status} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <h4 style={{ margin: '0 0 6px', fontSize: 13 }}>Payout History ({selectedPartner.payouts.length})</h4>
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead><tr><th>Payout Code</th><th>Amount</th><th>Method</th><th>Reference</th><th>Date</th></tr></thead>
+                <tbody>
+                  {selectedPartner.payouts.map((py) => (
+                    <tr key={py.id}><td>{py.payout_code}</td><td>₹{py.amount}</td><td>{py.payment_method}</td><td>{py.transaction_reference}</td><td>{formatDateTime(py.paid_at)}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (actionPage?.type === 'vehicle-approval') {
+    const { vehicle: v, nextStatus } = actionPage;
+    const isSuspend = nextStatus === 'SUSPENDED';
+    return (
+      <>
+        {error && <div className="alert-banner alert-error">{error}</div>}
+        <AdminConfirmPage
+          eyebrow="Vehicle Status Page"
+          title={`${isSuspend ? 'Suspend' : 'Approve'} ${v.vehicle_code}`}
+          subtitle={`${v.registration_number} · Partner: ${v.partner_name} (${v.city})`}
+          backLabel="← Back to Fleet & GPS"
+          onBack={closeActionPage}
+          badge={<ApprovalBadge status={v.approval_status} />}
+          noticeTone={isSuspend ? 'warn' : 'success'}
+          notice={`Vehicle approval state will change from ${v.approval_status} to ${nextStatus}.`}
+          details={[
+            { label: 'Registration No', value: v.registration_number },
+            { label: 'Driver / Partner', value: `${v.partner_name} (${v.partner_mobile})` },
+            { label: 'City & Zone', value: `${v.city} · ${v.operating_zone || '—'}` },
+            { label: 'Current Campaign', value: v.active_campaign_name || 'Free' }
+          ]}
+          reasonLabel={isSuspend ? 'Reason for suspension' : 'Approval Note'}
+          reasonRequired={isSuspend}
+          reasonPlaceholder={`Enter reason for ${nextStatus.toLowerCase()}...`}
+          confirmLabel={`Confirm ${nextStatus}`}
+          confirmTone={isSuspend ? 'danger' : 'success'}
+          onConfirm={(reason) => confirmVehicleApproval(v, nextStatus, reason)}
+        />
+      </>
+    );
+  }
+
+  if (actionPage?.type === 'vehicle-delete') {
+    const v = actionPage.vehicle;
+    return (
+      <>
+        {error && <div className="alert-banner alert-error">{error}</div>}
+        <AdminConfirmPage
+          eyebrow="Delete Vehicle Record"
+          title={`Delete ${v.vehicle_code}?`}
+          subtitle={`${v.registration_number} · Driver: ${v.partner_name}`}
+          backLabel="← Back to Fleet & GPS"
+          onBack={closeActionPage}
+          badge={<ApprovalBadge status={v.approval_status} />}
+          noticeTone="danger"
+          notice="This permanently deletes the vehicle record and its GPS route logs if no active ad assignment exists."
+          details={[
+            { label: 'Vehicle Code', value: v.vehicle_code },
+            { label: 'Registration', value: v.registration_number },
+            { label: 'Partner', value: `${v.partner_name} (${v.partner_code})` },
+            { label: 'City & Zone', value: `${v.city} · ${v.operating_zone || '—'}` }
+          ]}
+          confirmLabel="Permanently Delete Vehicle"
+          confirmTone="danger"
+          onConfirm={() => confirmDeleteVehicle(v)}
+        />
+      </>
+    );
+  }
+
+  if (actionPage?.type === 'vehicle-gps') {
+    const selectedVehicleGps = actionPage.data;
+    const v = selectedVehicleGps?.vehicle || actionPage.vehicle;
+    return (
+      <div className="admin-subpage-stack">
+        {error && <div className="alert-banner alert-error">{error}</div>}
+        <AdminSubPageHeader
+          eyebrow="Vehicle GPS Route & Telemetry Page"
+          title={`${v.vehicle_code} — ${v.registration_number}`}
+          subtitle={`Partner: ${v.partner_name} · Last Update: ${formatDateTime(v.last_gps_at)}`}
+          backLabel="← Back to Fleet & GPS"
+          onBack={closeActionPage}
+          badge={selectedVehicleGps?.vehicle?.gps_freshness ? <GpsFreshnessBadge freshness={selectedVehicleGps.vehicle.gps_freshness} /> : null}
+        />
+        {actionPage.detailLoading || !selectedVehicleGps ? (
+          <AdminLoader label={`Loading GPS route history for ${v.vehicle_code}...`} />
+        ) : (
+          <div className="card">
+            <RouteMap
+              vehicles={[selectedVehicleGps.vehicle]}
+              routePoints={selectedVehicleGps.points}
+              gaps={selectedVehicleGps.gaps}
+              height={460}
+            />
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  const { visible: visiblePartners, total: totalPartners } = getVisibleLatest(partners, showAllPartners);
+  const { visible: visibleVehicles, total: totalVehicles } = getVisibleLatest(filteredVehicles, showAllVehicles);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -245,197 +521,128 @@ export default function AdminPartnersVehicles({ mode = 'partners', onOpenPartner
                 {selectedMapVehicle.operating_zone}, {selectedMapVehicle.city} ·{' '}
                 Last Active: <strong>{formatRelativeTime(selectedMapVehicle.last_gps_at)}</strong>
               </div>
-              <button type="button" className="btn btn-sm btn-primary" onClick={() => openVehicleGps(selectedMapVehicle.id)}>Saved Route History →</button>
+              <button type="button" className="btn btn-sm btn-primary" onClick={() => openVehicleGpsPage(selectedMapVehicle)}>Saved Route History →</button>
             </div>
           )}
         </div>
       )}
 
-      {mode === 'partners' ? (
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Partner ID</th>
-                <th>Driver / Owner</th>
-                <th>Vehicle Number</th>
-                <th>GPS Consent</th>
-                <th>Approval</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {partners.map((p) => (
-                <tr key={p.id}>
-                  <td><strong>{p.partner_code}</strong></td>
-                  <td>
-                    <div style={{ fontWeight: 700 }}>{p.full_name}</div>
-                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{p.mobile}</div>
-                  </td>
-                  <td><strong>{p.primary_registration || '—'}</strong></td>
-                  <td>{p.gps_consent_given ? <span className="badge badge-green">Consented</span> : <span className="badge badge-amber">No Consent</span>}</td>
-                  <td><ApprovalBadge status={p.approval_status} /></td>
-                  <td>
-                    <ActionDropdown
-                      items={[
-                        {
-                          key: 'view',
-                          icon: '👁',
-                          label: 'View Details & Support',
-                          tone: 'primary',
-                          onClick: () => openPartnerDetail(p.id)
-                        },
-                        {
-                          key: 'approve',
-                          icon: '✓',
-                          label: 'Approve Partner',
-                          tone: 'success',
-                          hidden: p.approval_status !== 'PENDING',
-                          onClick: () => handlePartnerApproval(p, 'APPROVED')
-                        },
-                        {
-                          key: 'reject',
-                          icon: '✕',
-                          label: 'Reject Partner',
-                          tone: 'danger',
-                          divider: true,
-                          hidden: p.approval_status !== 'PENDING',
-                          onClick: () => handlePartnerApproval(p, 'REJECTED')
-                        },
-                        {
-                          key: 'suspend',
-                          icon: '⏸',
-                          label: 'Suspend Partner',
-                          tone: 'danger',
-                          divider: true,
-                          hidden: p.approval_status !== 'APPROVED',
-                          onClick: () => handlePartnerApproval(p, 'SUSPENDED')
-                        },
-                        {
-                          key: 'reactivate',
-                          icon: '↻',
-                          label: 'Reactivate Partner',
-                          tone: 'success',
-                          hidden: p.approval_status !== 'SUSPENDED' && p.approval_status !== 'REJECTED',
-                          onClick: () => handlePartnerApproval(p, 'APPROVED')
-                        }
-                      ]}
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Vehicle ID & Reg</th>
-                <th>Partner</th>
-                <th>City / Zone</th>
-                <th>Approval</th>
-                <th>Ad Assignment (Fact 3)</th>
-                <th>Physical Cover (Fact 4)</th>
-                <th>GPS & Movement (Facts 1 & 2)</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredVehicles.map((v) => (
-                <tr key={v.id}>
-                  <td>
-                    <strong>{v.vehicle_code}</strong> ·{' '}
-                    <span className={`badge ${v.vehicle_category === 'TAXI_CAB' ? 'badge-blue' : 'badge-green'}`}>
-                      {v.vehicle_category === 'TAXI_CAB' ? 'Taxi / Cab' : 'E-Rickshaw'}
-                    </span>
-                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{v.registration_number}</div>
-                  </td>
-                  <td>{v.partner_name}<div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{v.partner_code} · {v.partner_mobile}</div></td>
-                  <td>{v.city}<div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{v.operating_zone}</div></td>
-                  <td><ApprovalBadge status={v.approval_status} /></td>
-                  <td>
-                    <AssignmentStatusBadge status={v.facts?.ad_assignment_status} />
-                    {v.active_campaign_name && <div style={{ fontSize: 11, marginTop: 3 }}>{v.active_campaign_name}</div>}
-                    {Array.isArray(v.active_ad_spaces) && v.active_ad_spaces.length > 0 && (
-                      <div style={{ fontSize: 10, color: 'var(--info-purple)', marginTop: 2 }}>{v.active_ad_spaces.join(', ')}</div>
-                    )}
-                  </td>
-                  <td><ApprovalBadge status={v.physical_cover_status} /></td>
-                  <td>
-                    <GpsFreshnessBadge freshness={v.gps_freshness} />
-                    <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 3 }}>
-                      Active: {formatRelativeTime(v.last_gps_at)} · {formatDateTime(v.last_gps_at)}
-                    </div>
-                  </td>
-                  <td>
-                    <ActionDropdown
-                      items={[
-                        {
-                          key: 'route',
-                          icon: '📍',
-                          label: 'View Route Map',
-                          tone: 'primary',
-                          onClick: () => openVehicleGps(v.id)
-                        },
-                        {
-                          key: 'view-partner',
-                          icon: '👤',
-                          label: 'Partner Profile',
-                          hidden: !onOpenPartner || !v.partner_id,
-                          onClick: () => onOpenPartner(v.partner_id)
-                        },
-                        v.approval_status === 'APPROVED'
-                          ? {
-                              key: 'suspend',
-                              icon: '⏸',
-                              label: 'Suspend Vehicle',
-                              tone: 'danger',
-                              divider: true,
-                              onClick: () => handleVehicleSuspend(v, 'SUSPENDED')
-                            }
-                          : {
-                              key: 'approve',
-                              icon: '✓',
-                              label: 'Approve Vehicle',
-                              tone: 'success',
-                              onClick: () => handleVehicleSuspend(v, 'APPROVED')
-                            }
-                      ]}
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      {loading && (partners.length > 0 || vehicles.length > 0) && (
+        <AdminLoader compact label={mode === 'vehicles' ? 'Refreshing fleet & GPS telemetry...' : 'Refreshing partners...'} />
       )}
 
-      {selectedVehicleGps && (
-        <div className="modal-backdrop">
-          <div className="modal-box" style={{ maxWidth: 840 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <div>
-                <h3 style={{ margin: 0 }}>{selectedVehicleGps.vehicle.vehicle_code} — GPS Route & Freshness</h3>
-                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                  {selectedVehicleGps.vehicle.registration_number} · Partner: {selectedVehicleGps.vehicle.partner_name} ·{' '}
-                  Last Update: {formatDateTime(selectedVehicleGps.vehicle.last_gps_at)}
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                <GpsFreshnessBadge freshness={selectedVehicleGps.vehicle.gps_freshness} />
-                <button type="button" className="btn btn-sm" onClick={() => setSelectedVehicleGps(null)}>Close</button>
-              </div>
-            </div>
-            <RouteMap
-              vehicles={[selectedVehicleGps.vehicle]}
-              routePoints={selectedVehicleGps.points}
-              gaps={selectedVehicleGps.gaps}
-              height={380}
-            />
+      {loading && (mode === 'partners' ? partners.length === 0 : vehicles.length === 0) ? (
+        <AdminLoader label={mode === 'vehicles' ? 'Fetching live fleet & GPS records...' : 'Fetching partner onboarding records...'} />
+      ) : mode === 'partners' ? (
+        <>
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Partner ID</th>
+                  <th>Driver / Owner</th>
+                  <th>City & Zone</th>
+                  <th>Vehicle</th>
+                  <th>Payout Profile</th>
+                  <th>GPS Consent</th>
+                  <th>Approval</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visiblePartners.map((p) => (
+                  <tr key={p.id}>
+                    <td><strong>{p.partner_code}</strong></td>
+                    <td>
+                      <div style={{ fontWeight: 700 }}>{p.full_name}</div>
+                      <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{p.mobile}</div>
+                    </td>
+                    <td>{p.city}<div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{p.operating_zone || '—'}</div></td>
+                    <td><strong>{p.primary_vehicle_code}</strong><div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{p.primary_registration}</div></td>
+                    <td><span style={{ fontSize: 12 }}>{p.payout_masked}</span></td>
+                    <td>{p.gps_consent_given ? <span className="badge badge-green">Consented</span> : <span className="badge badge-amber">No Consent</span>}</td>
+                    <td><ApprovalBadge status={p.approval_status} /></td>
+                    <td>
+                      <ActionMenu
+                        items={[
+                          { key: 'view', icon: '👁️', tone: 'purple', label: 'View Details', onClick: () => openPartnerPage(p) },
+                          p.approval_status === 'PENDING' && { key: 'approve', icon: '✅', tone: 'success', label: 'Approve', onClick: () => { setActionPage({ type: 'partner-approval', partner: p, nextStatus: 'APPROVED' }); window.scrollTo({ top: 0, behavior: 'smooth' }); } },
+                          p.approval_status === 'PENDING' && { key: 'reject', icon: '✖️', tone: 'warning', label: 'Reject', onClick: () => { setActionPage({ type: 'partner-approval', partner: p, nextStatus: 'REJECTED' }); window.scrollTo({ top: 0, behavior: 'smooth' }); } },
+                          p.approval_status === 'APPROVED' && { key: 'suspend', icon: '⏸️', tone: 'warning', label: 'Suspend', onClick: () => { setActionPage({ type: 'partner-approval', partner: p, nextStatus: 'SUSPENDED' }); window.scrollTo({ top: 0, behavior: 'smooth' }); } },
+                          p.approval_status === 'SUSPENDED' && { key: 'reactivate', icon: '🔄', tone: 'success', label: 'Reactivate', onClick: () => { setActionPage({ type: 'partner-approval', partner: p, nextStatus: 'APPROVED' }); window.scrollTo({ top: 0, behavior: 'smooth' }); } },
+                          { key: 'delete', icon: '🗑️', label: 'Delete Partner', danger: true, onClick: () => { setActionPage({ type: 'partner-delete', partner: p }); window.scrollTo({ top: 0, behavior: 'smooth' }); } }
+                        ]}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        </div>
+          <AdminLatestFooter total={totalPartners} showAll={showAllPartners} onToggle={() => setShowAllPartners((s) => !s)} noun="partners" />
+        </>
+      ) : (
+        <>
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Vehicle ID & Reg</th>
+                  <th>Partner</th>
+                  <th>City / Zone</th>
+                  <th>Approval</th>
+                  <th>Ad Assignment (Fact 3)</th>
+                  <th>Physical Cover (Fact 4)</th>
+                  <th>GPS & Movement (Facts 1 & 2)</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleVehicles.map((v) => (
+                  <tr key={v.id}>
+                    <td>
+                      <strong>{v.vehicle_code}</strong> ·{' '}
+                      <span className={`badge ${v.vehicle_category === 'TAXI_CAB' ? 'badge-blue' : 'badge-green'}`}>
+                        {v.vehicle_category === 'TAXI_CAB' ? 'Taxi / Cab' : 'E-Rickshaw'}
+                      </span>
+                      <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{v.registration_number}</div>
+                    </td>
+                    <td>{v.partner_name}<div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{v.partner_code} · {v.partner_mobile}</div></td>
+                    <td>{v.city}<div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{v.operating_zone}</div></td>
+                    <td><ApprovalBadge status={v.approval_status} /></td>
+                    <td>
+                      <AssignmentStatusBadge status={v.facts?.ad_assignment_status} />
+                      {v.active_campaign_name && <div style={{ fontSize: 11, marginTop: 3 }}>{v.active_campaign_name}</div>}
+                      {Array.isArray(v.active_ad_spaces) && v.active_ad_spaces.length > 0 && (
+                        <div style={{ fontSize: 10, color: 'var(--info-purple)', marginTop: 2 }}>{v.active_ad_spaces.join(', ')}</div>
+                      )}
+                    </td>
+                    <td><ApprovalBadge status={v.physical_cover_status} /></td>
+                    <td>
+                      <GpsFreshnessBadge freshness={v.gps_freshness} />
+                      <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 3 }}>
+                        Active: {formatRelativeTime(v.last_gps_at)} · {formatDateTime(v.last_gps_at)}
+                      </div>
+                    </td>
+                    <td>
+                      <ActionMenu
+                        items={[
+                          { key: 'map', icon: '🗺️', tone: 'purple', label: 'Route Map', onClick: () => openVehicleGpsPage(v) },
+                          onOpenPartner && v.partner_id && { key: 'profile', icon: '👤', tone: 'purple', label: 'Partner Profile', onClick: () => onOpenPartner(v.partner_id) },
+                          v.approval_status === 'APPROVED'
+                            ? { key: 'suspend', icon: '⏸️', tone: 'warning', label: 'Suspend', onClick: () => { setActionPage({ type: 'vehicle-approval', vehicle: v, nextStatus: 'SUSPENDED' }); window.scrollTo({ top: 0, behavior: 'smooth' }); } }
+                            : { key: 'approve', icon: '✅', tone: 'success', label: 'Approve', onClick: () => { setActionPage({ type: 'vehicle-approval', vehicle: v, nextStatus: 'APPROVED' }); window.scrollTo({ top: 0, behavior: 'smooth' }); } },
+                          { key: 'delete', icon: '🗑️', label: 'Delete Vehicle', danger: true, onClick: () => { setActionPage({ type: 'vehicle-delete', vehicle: v }); window.scrollTo({ top: 0, behavior: 'smooth' }); } }
+                        ]}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <AdminLatestFooter total={totalVehicles} showAll={showAllVehicles} onToggle={() => setShowAllVehicles((s) => !s)} noun="vehicles" />
+        </>
       )}
 
       {showAddPartner && (

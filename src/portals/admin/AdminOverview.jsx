@@ -2,16 +2,19 @@ import { useCallback, useEffect, useState } from 'react';
 import { apiRequest, formatCurrency, formatDate } from '../../lib/api';
 import { createPortalSocket } from '../../lib/socket';
 import { GpsFreshnessBadge } from '../../components/Badges';
+import { AdminLoader } from '../../components/AdminUi';
 import RouteMap from '../../components/RouteMap';
 
 export default function AdminOverview({ onNavigate }) {
   const [overview, setOverview] = useState(null);
   const [vehicles, setVehicles] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [cityFilter, setCityFilter] = useState('');
   const [selectedVehicle, setSelectedVehicle] = useState(null);
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
+    setLoading(true);
     try {
       const [ov, vh] = await Promise.all([
         apiRequest('ADMIN', '/api/admin/overview'),
@@ -22,6 +25,8 @@ export default function AdminOverview({ onNavigate }) {
       setError('');
     } catch (err) {
       setError(err.message);
+    } finally {
+      setLoading(false);
     }
   }, []);
 
@@ -37,6 +42,8 @@ export default function AdminOverview({ onNavigate }) {
       setError('');
     }).catch((err) => {
       if (active) setError(err.message);
+    }).finally(() => {
+      if (active) setLoading(false);
     });
     return () => { active = false; };
   }, []);
@@ -69,8 +76,9 @@ export default function AdminOverview({ onNavigate }) {
     };
   }, []);
 
-  if (error) return <div className="alert-banner alert-error">{error}</div>;
-  if (!overview) return <div className="card">Loading platform overview...</div>;
+  if (error && !overview) return <div className="alert-banner alert-error">{error}</div>;
+  if (loading && !overview) return <AdminLoader label="Fetching live fleet telemetry, GPS health & alerts..." />;
+  if (!overview) return null;
 
   const { clients, partners, vehicles: vs, campaigns, financials, alerts } = overview;
 
@@ -89,6 +97,8 @@ export default function AdminOverview({ onNavigate }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+      {loading && <AdminLoader compact label="Refreshing live overview..." />}
+      {error && <div className="alert-banner alert-error">{error}</div>}
       <div className="dash-welcome-bar">
         <div>
           <div style={{ fontSize: 18, fontWeight: 800, color: '#ffffff' }}>Operations Command Center</div>
@@ -244,7 +254,7 @@ export default function AdminOverview({ onNavigate }) {
                 {alerts.campaigns_ending_soon.length === 0 ? (
                   <div style={{ color: 'var(--text-muted)', fontSize: 12, marginTop: 4 }}>No active campaigns ending within 14 days.</div>
                 ) : (
-                  alerts.campaigns_ending_soon.map((c) => (
+                  alerts.campaigns_ending_soon.slice(0, 5).map((c) => (
                     <div key={c.id} style={{ fontSize: 12, marginTop: 4 }}>
                       • <strong>{c.name}</strong> ({c.client_name}) — ends {formatDate(c.end_date)}
                     </div>

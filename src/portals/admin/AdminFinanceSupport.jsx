@@ -1,17 +1,22 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiRequest, formatCurrency, formatDateTime } from '../../lib/api';
 import { ApprovalBadge } from '../../components/Badges';
-import ActionDropdown from '../../components/ActionDropdown';
+import { ActionMenu, AdminConfirmPage, AdminLatestFooter, AdminLoader, AdminSubPageHeader } from '../../components/AdminUi';
+import { getVisibleLatest } from '../../lib/adminHelpers';
 
 export function AdminSupport() {
   const [tickets, setTickets] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [showAllTickets, setShowAllTickets] = useState(false);
   const [filterType, setFilterType] = useState('');
   const [staff, setStaff] = useState([]);
+  const [actionPage, setActionPage] = useState(null); // null | { type: 'edit' | 'delete', ticket }
   const [editing, setEditing] = useState(null);
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
+    setLoading(true);
     try {
       const tRes = await apiRequest('ADMIN', `/api/admin/tickets?ticket_type=${encodeURIComponent(filterType)}`);
       setTickets(tRes.tickets || []);
@@ -23,25 +28,52 @@ export function AdminSupport() {
       }
     } catch (err) {
       setError(err.message);
+    } finally {
+      setLoading(false);
     }
   }, [filterType]);
 
   useEffect(() => {
     let active = true;
-    apiRequest('ADMIN', `/api/admin/tickets?ticket_type=${encodeURIComponent(filterType)}`)
+    Promise.resolve()
+      .then(() => {
+        if (active) setLoading(true);
+        return apiRequest('ADMIN', `/api/admin/tickets?ticket_type=${encodeURIComponent(filterType)}`);
+      })
       .then((tRes) => {
         if (!active) return;
         setTickets(tRes.tickets || []);
       })
-      .catch((err) => { if (active) setError(err.message); });
+      .catch((err) => { if (active) setError(err.message); })
+      .finally(() => { if (active) setLoading(false); });
     apiRequest('ADMIN', '/api/admin/staff')
       .then((sRes) => { if (active) setStaff(sRes.staff || []); })
       .catch(() => { /* optional permission */ });
     return () => { active = false; };
   }, [filterType]);
 
+  function closeSupportPage() {
+    setActionPage(null);
+    setEditing(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  async function confirmDeleteTicket(ticket) {
+    setError('');
+    setMsg('');
+    try {
+      await apiRequest('ADMIN', `/api/admin/tickets/${ticket.id}`, { method: 'DELETE' });
+      setMsg(`Deleted ticket ${ticket.ticket_code}`);
+      closeSupportPage();
+      load();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
   async function saveTicketUpdate(e) {
     e.preventDefault();
+    if (!editing) return;
     try {
       await apiRequest('ADMIN', `/api/admin/tickets/${editing.id}`, {
         method: 'PATCH',
@@ -55,12 +87,88 @@ export function AdminSupport() {
         }
       });
       setMsg(`Ticket ${editing.ticket_code} updated`);
-      setEditing(null);
+      closeSupportPage();
       load();
     } catch (err) {
       setError(err.message);
     }
   }
+
+  if (actionPage?.type === 'delete') {
+    const t = actionPage.ticket;
+    return (
+      <>
+        {error && <div className="alert-banner alert-error">{error}</div>}
+        <AdminConfirmPage
+          eyebrow="Delete Support Ticket"
+          title={`Delete Ticket ${t.ticket_code}?`}
+          subtitle={`${t.subject} · ${t.ticket_type}`}
+          backLabel="← Back to Support Queue"
+          onBack={closeSupportPage}
+          badge={<ApprovalBadge status={t.status} />}
+          noticeTone="danger"
+          notice="This permanently deletes this support ticket / ad request from the queue."
+          details={[
+            { label: 'Ticket Code', value: t.ticket_code },
+            { label: 'Category', value: t.category },
+            { label: 'Partner / Client', value: t.partner_name ? `${t.partner_name} (${t.partner_mobile})` : t.client_name || '—' },
+            { label: 'Priority', value: t.priority }
+          ]}
+          confirmLabel="Permanently Delete Ticket"
+          confirmTone="danger"
+          onConfirm={() => confirmDeleteTicket(t)}
+        />
+      </>
+    );
+  }
+
+  if (actionPage?.type === 'edit' && editing) {
+    return (
+      <div className="admin-subpage-stack">
+        {error && <div className="alert-banner alert-error">{error}</div>}
+        <AdminSubPageHeader
+          eyebrow="Support Ticket Action Page"
+          title={`Update Ticket ${editing.ticket_code}`}
+          subtitle={`${editing.subject} · ${editing.partner_name ? `${editing.partner_name} (${editing.partner_mobile})` : editing.client_name || '—'}`}
+          backLabel="← Back to Support Queue"
+          onBack={closeSupportPage}
+          badge={<ApprovalBadge status={editing.status} />}
+        />
+        <div className="card">
+          <form onSubmit={saveTicketUpdate}>
+            <div className="grid-2">
+              <div className="field">
+                <label>Status</label>
+                <select className="select" value={editing.status} onChange={(e) => setEditing({ ...editing, status: e.target.value })}>
+                  <option value="OPEN">OPEN</option>
+                  <option value="IN_PROGRESS">IN_PROGRESS</option>
+                  <option value="SCHEDULED">SCHEDULED</option>
+                  <option value="RESOLVED">RESOLVED</option>
+                  <option value="CLOSED">CLOSED</option>
+                </select>
+              </div>
+              <div className="field">
+                <label>Assign Staff</label>
+                <select className="select" value={editing.assigned_to || ''} onChange={(e) => setEditing({ ...editing, assigned_to: e.target.value })}>
+                  <option value="">Unassigned</option>
+                  {staff.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.role_code})</option>)}
+                </select>
+              </div>
+            </div>
+            <div className="field"><label>Visit Scheduled At</label><input className="input" type="datetime-local" value={editing.visit_scheduled_at || ''} onChange={(e) => setEditing({ ...editing, visit_scheduled_at: e.target.value })} /></div>
+            <div className="field"><label>Call Log Notes</label><textarea className="textarea" rows={2} value={editing.call_notes || ''} onChange={(e) => setEditing({ ...editing, call_notes: e.target.value })} /></div>
+            <div className="field"><label>Resolution Notes</label><textarea className="textarea" rows={2} value={editing.resolution_notes || ''} onChange={(e) => setEditing({ ...editing, resolution_notes: e.target.value })} /></div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button type="button" className="btn" onClick={closeSupportPage}>Cancel</button>
+              <button type="submit" className="btn btn-primary">Save Update</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  const { visible: visibleTickets, total: totalTickets } = getVisibleLatest(tickets, showAllTickets);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -80,6 +188,11 @@ export function AdminSupport() {
         </select>
       </div>
 
+      {loading && tickets.length > 0 && <AdminLoader compact label="Refreshing support queue..." />}
+
+      {loading && tickets.length === 0 ? (
+        <AdminLoader label="Fetching support tickets & ad requests..." />
+      ) : (
       <div className="table-wrap">
         <table className="data-table">
           <thead>
@@ -95,7 +208,7 @@ export function AdminSupport() {
             </tr>
           </thead>
           <tbody>
-            {tickets.map((t) => (
+            {visibleTickets.map((t) => (
               <tr key={t.id}>
                 <td><strong>{t.ticket_code}</strong></td>
                 <td>
@@ -114,50 +227,33 @@ export function AdminSupport() {
                 <td><ApprovalBadge status={t.priority === 'HIGH' || t.priority === 'URGENT' ? 'OPEN' : 'IN_PROGRESS'} /></td>
                 <td><ApprovalBadge status={t.status} /></td>
                 <td style={{ fontSize: 12 }}>{formatDateTime(t.updated_at)}</td>
-                <td><button type="button" className="btn btn-sm" onClick={() => setEditing({ ...t })}>Update / Log Call</button></td>
+                <td>
+                  <ActionMenu
+                    items={[
+                      {
+                        key: 'edit',
+                        icon: '✏️',
+                        tone: 'coral',
+                        label: 'Update / Log Call',
+                        onClick: () => {
+                          setEditing({ ...t });
+                          setActionPage({ type: 'edit', ticket: t });
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }
+                      },
+                      { key: 'delete', icon: '🗑️', label: 'Delete Ticket', danger: true, onClick: () => { setActionPage({ type: 'delete', ticket: t }); window.scrollTo({ top: 0, behavior: 'smooth' }); } }
+                    ]}
+                  />
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      )}
 
-      {editing && (
-        <div className="modal-backdrop">
-          <div className="modal-box">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-              <h3 style={{ margin: 0 }}>Update Ticket {editing.ticket_code}</h3>
-              <button type="button" className="btn btn-sm" onClick={() => setEditing(null)}>Close</button>
-            </div>
-            <form onSubmit={saveTicketUpdate}>
-              <div className="grid-2">
-                <div className="field">
-                  <label>Status</label>
-                  <select className="select" value={editing.status} onChange={(e) => setEditing({ ...editing, status: e.target.value })}>
-                    <option value="OPEN">OPEN</option>
-                    <option value="IN_PROGRESS">IN_PROGRESS</option>
-                    <option value="SCHEDULED">SCHEDULED</option>
-                    <option value="RESOLVED">RESOLVED</option>
-                    <option value="CLOSED">CLOSED</option>
-                  </select>
-                </div>
-                <div className="field">
-                  <label>Assign Staff</label>
-                  <select className="select" value={editing.assigned_to || ''} onChange={(e) => setEditing({ ...editing, assigned_to: e.target.value })}>
-                    <option value="">Unassigned</option>
-                    {staff.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.role_code})</option>)}
-                  </select>
-                </div>
-              </div>
-              <div className="field"><label>Visit Scheduled At</label><input className="input" type="datetime-local" value={editing.visit_scheduled_at || ''} onChange={(e) => setEditing({ ...editing, visit_scheduled_at: e.target.value })} /></div>
-              <div className="field"><label>Call Log Notes</label><textarea className="textarea" rows={2} value={editing.call_notes || ''} onChange={(e) => setEditing({ ...editing, call_notes: e.target.value })} /></div>
-              <div className="field"><label>Resolution Notes</label><textarea className="textarea" rows={2} value={editing.resolution_notes || ''} onChange={(e) => setEditing({ ...editing, resolution_notes: e.target.value })} /></div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-                <button type="button" className="btn" onClick={() => setEditing(null)}>Cancel</button>
-                <button type="submit" className="btn btn-primary">Save Update</button>
-              </div>
-            </form>
-          </div>
-        </div>
+      {!loading && (
+        <AdminLatestFooter total={totalTickets} showAll={showAllTickets} onToggle={() => setShowAllTickets((s) => !s)} noun="tickets" />
       )}
     </div>
   );
@@ -165,15 +261,19 @@ export function AdminSupport() {
 
 export function AdminFinance() {
   const [tab, setTab] = useState('withdrawals');
+  const [loading, setLoading] = useState(true);
+  const [showAllWithdrawals, setShowAllWithdrawals] = useState(false);
+  const [showAllPartners, setShowAllPartners] = useState(false);
+  const [showAllPayouts, setShowAllPayouts] = useState(false);
+  const [showAllInvoices, setShowAllInvoices] = useState(false);
+  const [showAllReceipts, setShowAllReceipts] = useState(false);
+  const [actionPage, setActionPage] = useState(null);
   const [earningsData, setEarningsData] = useState({ earnings: [], partner_summaries: [] });
   const [payouts, setPayouts] = useState([]);
   const [withdrawals, setWithdrawals] = useState([]);
   const [invoicesData, setInvoicesData] = useState({ invoices: [], receipts: [] });
   const [clients, setClients] = useState([]);
   const [campaigns, setCampaigns] = useState([]);
-  const [payoutModal, setPayoutModal] = useState(null);
-  const [withdrawPayModal, setWithdrawPayModal] = useState(null);
-  const [paymentModal, setPaymentModal] = useState(null);
   const [showInvoiceModal, setShowInvoiceModal] = useState(false);
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
@@ -184,6 +284,7 @@ export function AdminFinance() {
   const [invForm, setInvForm] = useState({ client_id: '', campaign_id: '', subtotal_amount: '', tax_percent: '18', notes: '' });
 
   const loadAll = useCallback(async () => {
+    setLoading(true);
     try {
       const [eRes, pRes, wRes, iRes, cRes, cmRes] = await Promise.all([
         apiRequest('ADMIN', '/api/admin/finance/partner-earnings'),
@@ -201,6 +302,8 @@ export function AdminFinance() {
       setCampaigns(cmRes.campaigns || []);
     } catch (err) {
       setError(err.message);
+    } finally {
+      setLoading(false);
     }
   }, []);
 
@@ -223,9 +326,55 @@ export function AdminFinance() {
       setCampaigns(cmRes.campaigns || []);
     }).catch((err) => {
       if (active) setError(err.message);
+    }).finally(() => {
+      if (active) setLoading(false);
     });
     return () => { active = false; };
   }, []);
+
+  function closeFinancePage() {
+    setActionPage(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  async function confirmDeleteWithdrawal(w) {
+    setError('');
+    setMsg('');
+    try {
+      await apiRequest('ADMIN', `/api/admin/finance/withdrawals/${w.id}`, { method: 'DELETE' });
+      setMsg(`Deleted withdrawal ${w.withdrawal_code}`);
+      closeFinancePage();
+      loadAll();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function confirmDeleteInvoice(inv) {
+    setError('');
+    setMsg('');
+    try {
+      await apiRequest('ADMIN', `/api/admin/finance/invoices/${inv.id}`, { method: 'DELETE' });
+      setMsg(`Deleted invoice ${inv.invoice_number}`);
+      closeFinancePage();
+      loadAll();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function confirmDeletePartnerSummary(s) {
+    setError('');
+    setMsg('');
+    try {
+      await apiRequest('ADMIN', `/api/admin/partners/${s.partner_id}`, { method: 'DELETE' });
+      setMsg(`Deleted partner ${s.full_name} (${s.partner_code})`);
+      closeFinancePage();
+      loadAll();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
 
   async function handleSyncAccruals() {
     try {
@@ -239,16 +388,18 @@ export function AdminFinance() {
 
   async function handleProcessPayout(e) {
     e.preventDefault();
+    const target = actionPage?.partnerSummary;
+    if (!target) return;
     try {
       const res = await apiRequest('ADMIN', '/api/admin/finance/payouts', {
         method: 'POST',
         body: {
-          partner_id: payoutModal.partner_id,
+          partner_id: target.partner_id,
           ...payoutForm
         }
       });
       setMsg(`Payout ${res.payout.payout_code} recorded (${formatCurrency(res.payout.amount)})`);
-      setPayoutModal(null);
+      closeFinancePage();
       setPayoutForm({ payment_method: 'UPI', transaction_reference: '', batch_label: 'Weekly Cycle', notes: '' });
       loadAll();
     } catch (err) {
@@ -279,8 +430,10 @@ export function AdminFinance() {
 
   async function handleRecordReceipt(e) {
     e.preventDefault();
+    const target = actionPage?.invoice;
+    if (!target) return;
     try {
-      const res = await apiRequest('ADMIN', `/api/admin/finance/invoices/${paymentModal.id}/payments`, {
+      const res = await apiRequest('ADMIN', `/api/admin/finance/invoices/${target.id}/payments`, {
         method: 'POST',
         body: {
           amount: Number(payForm.amount),
@@ -290,19 +443,14 @@ export function AdminFinance() {
         }
       });
       setMsg(`Receipt ${res.receipt.receipt_number} recorded`);
-      setPaymentModal(null);
+      closeFinancePage();
       loadAll();
     } catch (err) {
       setError(err.message);
     }
   }
 
-  async function handleWithdrawalAction(w, action) {
-    let rejection_reason = '';
-    if (action === 'REJECT') {
-      rejection_reason = window.prompt(`Enter rejection reason for ${w.withdrawal_code} (amount ₹${w.amount} will be restored to driver wallet):`);
-      if (!rejection_reason) return;
-    }
+  async function confirmWithdrawalAction(w, action, rejection_reason = '') {
     try {
       setError('');
       await apiRequest('ADMIN', `/api/admin/finance/withdrawals/${w.id}`, {
@@ -310,6 +458,7 @@ export function AdminFinance() {
         body: { action, rejection_reason }
       });
       setMsg(`Withdrawal ${w.withdrawal_code} marked ${action === 'APPROVE' ? 'APPROVED' : 'REJECTED'}`);
+      closeFinancePage();
       loadAll();
     } catch (err) {
       setError(err.message);
@@ -318,10 +467,11 @@ export function AdminFinance() {
 
   async function handleConfirmWithdrawalPay(e) {
     e.preventDefault();
-    if (!withdrawPayModal) return;
+    const target = actionPage?.withdrawal;
+    if (!target) return;
     try {
       setError('');
-      await apiRequest('ADMIN', `/api/admin/finance/withdrawals/${withdrawPayModal.id}`, {
+      await apiRequest('ADMIN', `/api/admin/finance/withdrawals/${target.id}`, {
         method: 'PATCH',
         body: {
           action: 'MARK_PAID',
@@ -330,8 +480,8 @@ export function AdminFinance() {
           notes: withdrawPayForm.notes
         }
       });
-      setMsg(`Withdrawal ${withdrawPayModal.withdrawal_code} marked PAID (${withdrawPayForm.transaction_id})`);
-      setWithdrawPayModal(null);
+      setMsg(`Withdrawal ${target.withdrawal_code} marked PAID (${withdrawPayForm.transaction_id})`);
+      closeFinancePage();
       setWithdrawPayForm({ payment_method: 'UPI', transaction_id: '', notes: '' });
       loadAll();
     } catch (err) {
@@ -340,6 +490,231 @@ export function AdminFinance() {
   }
 
   const pendingWithdrawalCount = withdrawals.filter((w) => w.status === 'PENDING' || w.status === 'APPROVED').length;
+
+  if (actionPage?.type === 'withdrawal-action') {
+    const { withdrawal: w, action } = actionPage;
+    const isReject = action === 'REJECT';
+    return (
+      <>
+        {error && <div className="alert-banner alert-error">{error}</div>}
+        <AdminConfirmPage
+          eyebrow="Withdrawal Request Action"
+          title={`${isReject ? 'Reject' : 'Approve'} Withdrawal ${w.withdrawal_code}`}
+          subtitle={`Driver: ${w.partner_name} (${w.partner_code}) · ${formatCurrency(w.amount)}`}
+          backLabel="← Back to Finance"
+          onBack={closeFinancePage}
+          badge={<ApprovalBadge status={w.status} />}
+          noticeTone={isReject ? 'danger' : 'success'}
+          notice={isReject
+            ? `Rejecting restores ${formatCurrency(w.amount)} back to the driver's wallet.`
+            : `Approving marks ${w.withdrawal_code} ready for payout settlement.`}
+          details={[
+            { label: 'Driver', value: `${w.partner_name} (${w.partner_code})` },
+            { label: 'Amount', value: formatCurrency(w.amount) },
+            { label: 'Payout Account', value: w.payout_masked },
+            { label: 'Method', value: w.payout_method }
+          ]}
+          reasonLabel={isReject ? 'Rejection Reason' : 'Approval Note'}
+          reasonRequired={isReject}
+          reasonPlaceholder={isReject ? 'Enter rejection reason for driver...' : 'Optional approval note...'}
+          confirmLabel={isReject ? 'Confirm Reject Withdrawal' : 'Confirm Approve Withdrawal'}
+          confirmTone={isReject ? 'danger' : 'success'}
+          onConfirm={(reason) => confirmWithdrawalAction(w, action, reason)}
+        />
+      </>
+    );
+  }
+
+  if (actionPage?.type === 'withdrawal-delete') {
+    const w = actionPage.withdrawal;
+    return (
+      <>
+        {error && <div className="alert-banner alert-error">{error}</div>}
+        <AdminConfirmPage
+          eyebrow="Delete Withdrawal Request"
+          title={`Delete ${w.withdrawal_code}?`}
+          subtitle={`Driver: ${w.partner_name} (${w.partner_code}) · ${formatCurrency(w.amount)}`}
+          backLabel="← Back to Finance"
+          onBack={closeFinancePage}
+          badge={<ApprovalBadge status={w.status} />}
+          noticeTone="danger"
+          notice="This permanently deletes this pending/rejected withdrawal request."
+          details={[
+            { label: 'Code', value: w.withdrawal_code },
+            { label: 'Amount', value: formatCurrency(w.amount) },
+            { label: 'Requested', value: formatDateTime(w.requested_at) },
+            { label: 'Status', value: w.status }
+          ]}
+          confirmLabel="Permanently Delete Request"
+          confirmTone="danger"
+          onConfirm={() => confirmDeleteWithdrawal(w)}
+        />
+      </>
+    );
+  }
+
+  if (actionPage?.type === 'withdrawal-pay') {
+    const w = actionPage.withdrawal;
+    return (
+      <div className="admin-subpage-stack">
+        {error && <div className="alert-banner alert-error">{error}</div>}
+        <AdminSubPageHeader
+          eyebrow="Withdrawal Payment Page"
+          title={`Mark Withdrawal Paid — ${w.withdrawal_code}`}
+          subtitle={`Driver: ${w.partner_name} (${w.partner_code}) · Amount: ${formatCurrency(w.amount)} (${w.payout_masked})`}
+          backLabel="← Back to Finance"
+          onBack={closeFinancePage}
+          badge={<ApprovalBadge status={w.status} />}
+        />
+        <div className="card">
+          <form onSubmit={handleConfirmWithdrawalPay}>
+            <div className="grid-2">
+              <div className="field">
+                <label>Payment Method *</label>
+                <select className="select" value={withdrawPayForm.payment_method} onChange={(e) => setWithdrawPayForm({ ...withdrawPayForm, payment_method: e.target.value })}>
+                  <option value="UPI">UPI</option><option value="IMPS">IMPS</option><option value="NEFT">NEFT</option><option value="BANK">BANK</option>
+                </select>
+              </div>
+              <div className="field">
+                <label>Transaction ID / UTR *</label>
+                <input className="input" required value={withdrawPayForm.transaction_id} onChange={(e) => setWithdrawPayForm({ ...withdrawPayForm, transaction_id: e.target.value })} placeholder="UTR / UPI Ref No." />
+              </div>
+            </div>
+            <div className="field"><label>Notes</label><input className="input" value={withdrawPayForm.notes} onChange={(e) => setWithdrawPayForm({ ...withdrawPayForm, notes: e.target.value })} /></div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button type="button" className="btn" onClick={closeFinancePage}>Cancel</button>
+              <button type="submit" className="btn btn-success">Confirm Payment & Record Txn</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  if (actionPage?.type === 'partner-payout') {
+    const s = actionPage.partnerSummary;
+    return (
+      <div className="admin-subpage-stack">
+        {error && <div className="alert-banner alert-error">{error}</div>}
+        <AdminSubPageHeader
+          eyebrow="Partner Payout Page"
+          title={`Mark Partner Payout — ${s.full_name}`}
+          subtitle={`Pending Payout: ${formatCurrency(s.pending_payout)} · Account: ${s.payout_masked}`}
+          backLabel="← Back to Finance"
+          onBack={closeFinancePage}
+        />
+        <div className="card">
+          <form onSubmit={handleProcessPayout}>
+            <div className="grid-2">
+              <div className="field">
+                <label>Payment Method</label>
+                <select className="select" value={payoutForm.payment_method} onChange={(e) => setPayoutForm({ ...payoutForm, payment_method: e.target.value })}>
+                  <option value="UPI">UPI</option><option value="IMPS">IMPS</option><option value="NEFT">NEFT</option><option value="BANK_TRANSFER">BANK_TRANSFER</option><option value="CASH">CASH</option>
+                </select>
+              </div>
+              <div className="field"><label>Transaction Reference *</label><input className="input" required value={payoutForm.transaction_reference} onChange={(e) => setPayoutForm({ ...payoutForm, transaction_reference: e.target.value })} placeholder="UTR / UPI Ref" /></div>
+            </div>
+            <div className="field"><label>Batch Label</label><input className="input" value={payoutForm.batch_label} onChange={(e) => setPayoutForm({ ...payoutForm, batch_label: e.target.value })} /></div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button type="button" className="btn" onClick={closeFinancePage}>Cancel</button>
+              <button type="submit" className="btn btn-success">Confirm Payout</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  if (actionPage?.type === 'partner-delete') {
+    const s = actionPage.partnerSummary;
+    return (
+      <>
+        {error && <div className="alert-banner alert-error">{error}</div>}
+        <AdminConfirmPage
+          eyebrow="Delete Partner Record"
+          title={`Delete Partner ${s.full_name}?`}
+          subtitle={`Partner Code: ${s.partner_code} · Account: ${s.payout_masked}`}
+          backLabel="← Back to Finance"
+          onBack={closeFinancePage}
+          noticeTone="danger"
+          notice="This permanently deletes this partner and unengaged vehicle records if no active ads exist."
+          details={[
+            { label: 'Gross Earned', value: formatCurrency(s.gross_earned) },
+            { label: 'Pending Payout', value: formatCurrency(s.pending_payout) },
+            { label: 'Paid Amount', value: formatCurrency(s.paid_amount) },
+            { label: 'Partner Code', value: s.partner_code }
+          ]}
+          confirmLabel="Permanently Delete Partner"
+          confirmTone="danger"
+          onConfirm={() => confirmDeletePartnerSummary(s)}
+        />
+      </>
+    );
+  }
+
+  if (actionPage?.type === 'invoice-receipt') {
+    const inv = actionPage.invoice;
+    return (
+      <div className="admin-subpage-stack">
+        {error && <div className="alert-banner alert-error">{error}</div>}
+        <AdminSubPageHeader
+          eyebrow="Client Receipt Page"
+          title={`Record Client Receipt — ${inv.invoice_number}`}
+          subtitle={`${inv.client_name} · ${inv.campaign_name} · Outstanding: ${formatCurrency(inv.outstanding_balance)}`}
+          backLabel="← Back to Finance"
+          onBack={closeFinancePage}
+          badge={<ApprovalBadge status={inv.status} />}
+        />
+        <div className="card">
+          <form onSubmit={handleRecordReceipt}>
+            <div className="grid-2">
+              <div className="field"><label>Amount (₹) *</label><input className="input" type="number" step="0.01" required value={payForm.amount} onChange={(e) => setPayForm({ ...payForm, amount: e.target.value })} /></div>
+              <div className="field"><label>Method</label><input className="input" value={payForm.payment_method} onChange={(e) => setPayForm({ ...payForm, payment_method: e.target.value })} /></div>
+            </div>
+            <div className="field"><label>Transaction Reference *</label><input className="input" required value={payForm.transaction_reference} onChange={(e) => setPayForm({ ...payForm, transaction_reference: e.target.value })} /></div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button type="button" className="btn" onClick={closeFinancePage}>Cancel</button>
+              <button type="submit" className="btn btn-success">Record Receipt</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  if (actionPage?.type === 'invoice-delete') {
+    const inv = actionPage.invoice;
+    return (
+      <>
+        {error && <div className="alert-banner alert-error">{error}</div>}
+        <AdminConfirmPage
+          eyebrow="Delete Client Invoice"
+          title={`Delete Invoice ${inv.invoice_number}?`}
+          subtitle={`${inv.client_name} · ${inv.campaign_name}`}
+          backLabel="← Back to Finance"
+          onBack={closeFinancePage}
+          badge={<ApprovalBadge status={inv.status} />}
+          noticeTone="danger"
+          notice="This permanently deletes the invoice if no payments have been recorded against it."
+          details={[
+            { label: 'Client', value: inv.client_name },
+            { label: 'Total Amount', value: formatCurrency(inv.total_amount) },
+            { label: 'Paid Amount', value: formatCurrency(inv.paid_amount) },
+            { label: 'Outstanding', value: formatCurrency(inv.outstanding_balance) }
+          ]}
+          confirmLabel="Permanently Delete Invoice"
+          confirmTone="danger"
+          onConfirm={() => confirmDeleteInvoice(inv)}
+        />
+      </>
+    );
+  }
+
+  const { visible: visibleWithdrawals, total: totalWithdrawals } = getVisibleLatest(withdrawals, showAllWithdrawals);
+  const { visible: visiblePartnerSummaries, total: totalPartnerSummaries } = getVisibleLatest(earningsData.partner_summaries, showAllPartners);
+  const { visible: visiblePayouts, total: totalPayouts } = getVisibleLatest(payouts, showAllPayouts);
+  const { visible: visibleInvoices, total: totalInvoices } = getVisibleLatest(invoicesData.invoices, showAllInvoices);
+  const { visible: visibleReceipts, total: totalReceipts } = getVisibleLatest(invoicesData.receipts, showAllReceipts);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -361,7 +736,13 @@ export function AdminFinance() {
         )}
       </div>
 
-      {tab === 'withdrawals' ? (
+      {loading && (withdrawals.length > 0 || invoicesData.invoices.length > 0) && (
+        <AdminLoader compact label="Refreshing earnings, withdrawals & invoices..." />
+      )}
+
+      {loading && withdrawals.length === 0 && earningsData.partner_summaries.length === 0 && invoicesData.invoices.length === 0 ? (
+        <AdminLoader label="Fetching driver withdrawals, earnings & billing..." />
+      ) : tab === 'withdrawals' ? (
         <div className="table-wrap">
           <table className="data-table">
             <thead>
@@ -376,10 +757,10 @@ export function AdminFinance() {
               </tr>
             </thead>
             <tbody>
-              {withdrawals.length === 0 ? (
+              {visibleWithdrawals.length === 0 ? (
                 <tr><td colSpan={7} className="empty-state">No driver withdrawal requests yet.</td></tr>
               ) : (
-                withdrawals.map((w) => (
+                visibleWithdrawals.map((w) => (
                   <tr key={w.id}>
                     <td><strong>{w.withdrawal_code}</strong></td>
                     <td>
@@ -402,36 +783,22 @@ export function AdminFinance() {
                     </td>
                     <td><ApprovalBadge status={w.status} /></td>
                     <td>
-                      <ActionDropdown
+                      <ActionMenu
                         items={[
-                          {
-                            key: 'approve',
-                            icon: '✓',
-                            label: 'Approve Request',
-                            tone: 'primary',
-                            hidden: w.status !== 'PENDING',
-                            onClick: () => handleWithdrawalAction(w, 'APPROVE')
-                          },
-                          {
+                          w.status === 'PENDING' && { key: 'approve', icon: '✅', tone: 'success', label: 'Approve', onClick: () => { setActionPage({ type: 'withdrawal-action', withdrawal: w, action: 'APPROVE' }); window.scrollTo({ top: 0, behavior: 'smooth' }); } },
+                          ['PENDING', 'APPROVED'].includes(w.status) && {
                             key: 'paid',
                             icon: '💸',
-                            label: 'Mark Paid & Txn ID',
                             tone: 'success',
-                            hidden: !['PENDING', 'APPROVED'].includes(w.status),
+                            label: 'Mark Paid',
                             onClick: () => {
-                              setWithdrawPayModal(w);
                               setWithdrawPayForm({ payment_method: w.payout_method || 'UPI', transaction_id: '', notes: '' });
+                              setActionPage({ type: 'withdrawal-pay', withdrawal: w });
+                              window.scrollTo({ top: 0, behavior: 'smooth' });
                             }
                           },
-                          {
-                            key: 'reject',
-                            icon: '✕',
-                            label: 'Reject & Refund',
-                            tone: 'danger',
-                            divider: true,
-                            hidden: !['PENDING', 'APPROVED'].includes(w.status),
-                            onClick: () => handleWithdrawalAction(w, 'REJECT')
-                          }
+                          ['PENDING', 'APPROVED'].includes(w.status) && { key: 'reject', icon: '✖️', tone: 'warning', label: 'Reject', onClick: () => { setActionPage({ type: 'withdrawal-action', withdrawal: w, action: 'REJECT' }); window.scrollTo({ top: 0, behavior: 'smooth' }); } },
+                          { key: 'delete', icon: '🗑️', label: 'Delete Request', danger: true, onClick: () => { setActionPage({ type: 'withdrawal-delete', withdrawal: w }); window.scrollTo({ top: 0, behavior: 'smooth' }); } }
                         ]}
                       />
                     </td>
@@ -440,6 +807,9 @@ export function AdminFinance() {
               )}
             </tbody>
           </table>
+          <div style={{ marginTop: 10 }}>
+            <AdminLatestFooter total={totalWithdrawals} showAll={showAllWithdrawals} onToggle={() => setShowAllWithdrawals((s) => !s)} noun="withdrawals" />
+          </div>
         </div>
       ) : tab === 'partner' ? (
         <>
@@ -447,7 +817,7 @@ export function AdminFinance() {
             <table className="data-table">
               <thead><tr><th>Partner</th><th>Payout Profile</th><th>Gross Earned</th><th>Pending</th><th>Paid</th><th>Action</th></tr></thead>
               <tbody>
-                {earningsData.partner_summaries.map((s) => (
+                {visiblePartnerSummaries.map((s) => (
                   <tr key={s.partner_id}>
                     <td><strong>{s.full_name}</strong> ({s.partner_code})</td>
                     <td>{s.payout_masked}</td>
@@ -455,15 +825,19 @@ export function AdminFinance() {
                     <td style={{ fontWeight: 700, color: s.pending_payout > 0 ? 'var(--warning-text)' : 'var(--text-muted)' }}>{formatCurrency(s.pending_payout)}</td>
                     <td style={{ color: 'var(--success)' }}>{formatCurrency(s.paid_amount)}</td>
                     <td>
-                      <button type="button" className="btn btn-sm btn-primary" disabled={s.pending_payout <= 0} onClick={() => setPayoutModal(s)}>
-                        Pay Pending
-                      </button>
+                      <ActionMenu
+                        items={[
+                          { key: 'pay', icon: '💸', tone: 'success', label: 'Pay Pending', disabled: s.pending_payout <= 0, onClick: () => { setActionPage({ type: 'partner-payout', partnerSummary: s }); window.scrollTo({ top: 0, behavior: 'smooth' }); } },
+                          { key: 'delete', icon: '🗑️', label: 'Delete Partner', danger: true, onClick: () => { setActionPage({ type: 'partner-delete', partnerSummary: s }); window.scrollTo({ top: 0, behavior: 'smooth' }); } }
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          <AdminLatestFooter total={totalPartnerSummaries} showAll={showAllPartners} onToggle={() => setShowAllPartners((s) => !s)} noun="partner ledgers" />
 
           <div className="card">
             <h4 className="card-title">Recent Payout Batches ({payouts.length})</h4>
@@ -471,7 +845,7 @@ export function AdminFinance() {
               <table className="data-table">
                 <thead><tr><th>Payout Code</th><th>Partner</th><th>Amount</th><th>Method</th><th>Transaction Ref</th><th>Date</th></tr></thead>
                 <tbody>
-                  {payouts.map((p) => (
+                  {visiblePayouts.map((p) => (
                     <tr key={p.id}>
                       <td><strong>{p.payout_code}</strong></td>
                       <td>{p.partner_name} ({p.partner_code})</td>
@@ -484,6 +858,9 @@ export function AdminFinance() {
                 </tbody>
               </table>
             </div>
+            <div style={{ marginTop: 10 }}>
+              <AdminLatestFooter total={totalPayouts} showAll={showAllPayouts} onToggle={() => setShowAllPayouts((s) => !s)} noun="payout batches" />
+            </div>
           </div>
         </>
       ) : (
@@ -492,7 +869,7 @@ export function AdminFinance() {
             <table className="data-table">
               <thead><tr><th>Invoice #</th><th>Client & Campaign</th><th>Subtotal + GST</th><th>Total</th><th>Paid</th><th>Outstanding</th><th>Status</th><th>Action</th></tr></thead>
               <tbody>
-                {invoicesData.invoices.map((inv) => (
+                {visibleInvoices.map((inv) => (
                   <tr key={inv.id}>
                     <td><strong>{inv.invoice_number}</strong></td>
                     <td>{inv.client_name}<div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{inv.campaign_name}</div></td>
@@ -502,23 +879,30 @@ export function AdminFinance() {
                     <td style={{ fontWeight: 700 }}>{formatCurrency(inv.outstanding_balance)}</td>
                     <td><ApprovalBadge status={inv.status} /></td>
                     <td>
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-success"
-                        disabled={inv.outstanding_balance <= 0}
-                        onClick={() => {
-                          setPaymentModal(inv);
-                          setPayForm({ amount: String(inv.outstanding_balance), payment_method: 'NEFT', transaction_reference: '', notes: '' });
-                        }}
-                      >
-                        Record Receipt
-                      </button>
+                      <ActionMenu
+                        items={[
+                          {
+                            key: 'receipt',
+                            icon: '🧾',
+                            tone: 'coral',
+                            label: 'Record Receipt',
+                            disabled: inv.outstanding_balance <= 0,
+                            onClick: () => {
+                              setPayForm({ amount: String(inv.outstanding_balance), payment_method: 'NEFT', transaction_reference: '', notes: '' });
+                              setActionPage({ type: 'invoice-receipt', invoice: inv });
+                              window.scrollTo({ top: 0, behavior: 'smooth' });
+                            }
+                          },
+                          { key: 'delete', icon: '🗑️', label: 'Delete Invoice', danger: true, onClick: () => { setActionPage({ type: 'invoice-delete', invoice: inv }); window.scrollTo({ top: 0, behavior: 'smooth' }); } }
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          <AdminLatestFooter total={totalInvoices} showAll={showAllInvoices} onToggle={() => setShowAllInvoices((s) => !s)} noun="invoices" />
 
           <div className="card">
             <h4 className="card-title">Client Payment Receipts ({invoicesData.receipts.length})</h4>
@@ -526,7 +910,7 @@ export function AdminFinance() {
               <table className="data-table">
                 <thead><tr><th>Receipt #</th><th>Client</th><th>Invoice #</th><th>Amount</th><th>Method</th><th>Ref</th><th>Date</th></tr></thead>
                 <tbody>
-                  {invoicesData.receipts.map((r) => (
+                  {visibleReceipts.map((r) => (
                     <tr key={r.id}>
                       <td><strong>{r.receipt_number}</strong></td><td>{r.client_name}</td><td>{r.invoice_number}</td>
                       <td>{formatCurrency(r.amount)}</td><td>{r.payment_method}</td><td>{r.transaction_reference}</td><td>{formatDateTime(r.received_at)}</td>
@@ -535,63 +919,11 @@ export function AdminFinance() {
                 </tbody>
               </table>
             </div>
+            <div style={{ marginTop: 10 }}>
+              <AdminLatestFooter total={totalReceipts} showAll={showAllReceipts} onToggle={() => setShowAllReceipts((s) => !s)} noun="receipts" />
+            </div>
           </div>
         </>
-      )}
-
-      {withdrawPayModal && (
-        <div className="modal-backdrop">
-          <div className="modal-box">
-            <h3 style={{ marginTop: 0 }}>Mark Withdrawal Paid — {withdrawPayModal.withdrawal_code}</h3>
-            <p style={{ fontSize: 13 }}>
-              Driver: <strong>{withdrawPayModal.partner_name}</strong> · Amount: <strong>{formatCurrency(withdrawPayModal.amount)}</strong> ({withdrawPayModal.payout_masked})
-            </p>
-            <form onSubmit={handleConfirmWithdrawalPay}>
-              <div className="grid-2">
-                <div className="field">
-                  <label>Payment Method *</label>
-                  <select className="select" value={withdrawPayForm.payment_method} onChange={(e) => setWithdrawPayForm({ ...withdrawPayForm, payment_method: e.target.value })}>
-                    <option value="UPI">UPI</option><option value="IMPS">IMPS</option><option value="NEFT">NEFT</option><option value="BANK">BANK</option>
-                  </select>
-                </div>
-                <div className="field">
-                  <label>Transaction ID / UTR *</label>
-                  <input className="input" required value={withdrawPayForm.transaction_id} onChange={(e) => setWithdrawPayForm({ ...withdrawPayForm, transaction_id: e.target.value })} placeholder="UTR / UPI Ref No." />
-                </div>
-              </div>
-              <div className="field"><label>Notes</label><input className="input" value={withdrawPayForm.notes} onChange={(e) => setWithdrawPayForm({ ...withdrawPayForm, notes: e.target.value })} /></div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-                <button type="button" className="btn" onClick={() => setWithdrawPayModal(null)}>Cancel</button>
-                <button type="submit" className="btn btn-success">Confirm Payment & Record Txn</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {payoutModal && (
-        <div className="modal-backdrop">
-          <div className="modal-box">
-            <h3 style={{ marginTop: 0 }}>Mark Partner Payout — {payoutModal.full_name}</h3>
-            <p style={{ fontSize: 13 }}>Pending Payout Amount: <strong>{formatCurrency(payoutModal.pending_payout)}</strong> ({payoutModal.payout_masked})</p>
-            <form onSubmit={handleProcessPayout}>
-              <div className="grid-2">
-                <div className="field">
-                  <label>Payment Method</label>
-                  <select className="select" value={payoutForm.payment_method} onChange={(e) => setPayoutForm({ ...payoutForm, payment_method: e.target.value })}>
-                    <option value="UPI">UPI</option><option value="IMPS">IMPS</option><option value="NEFT">NEFT</option><option value="BANK_TRANSFER">BANK_TRANSFER</option><option value="CASH">CASH</option>
-                  </select>
-                </div>
-                <div className="field"><label>Transaction Reference *</label><input className="input" required value={payoutForm.transaction_reference} onChange={(e) => setPayoutForm({ ...payoutForm, transaction_reference: e.target.value })} placeholder="UTR / UPI Ref" /></div>
-              </div>
-              <div className="field"><label>Batch Label</label><input className="input" value={payoutForm.batch_label} onChange={(e) => setPayoutForm({ ...payoutForm, batch_label: e.target.value })} /></div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-                <button type="button" className="btn" onClick={() => setPayoutModal(null)}>Cancel</button>
-                <button type="submit" className="btn btn-success">Confirm Payout</button>
-              </div>
-            </form>
-          </div>
-        </div>
       )}
 
       {showInvoiceModal && (
@@ -629,24 +961,6 @@ export function AdminFinance() {
         </div>
       )}
 
-      {paymentModal && (
-        <div className="modal-backdrop">
-          <div className="modal-box">
-            <h3 style={{ marginTop: 0 }}>Record Client Receipt — {paymentModal.invoice_number}</h3>
-            <form onSubmit={handleRecordReceipt}>
-              <div className="grid-2">
-                <div className="field"><label>Amount (₹) *</label><input className="input" type="number" step="0.01" required value={payForm.amount} onChange={(e) => setPayForm({ ...payForm, amount: e.target.value })} /></div>
-                <div className="field"><label>Method</label><input className="input" value={payForm.payment_method} onChange={(e) => setPayForm({ ...payForm, payment_method: e.target.value })} /></div>
-              </div>
-              <div className="field"><label>Transaction Reference *</label><input className="input" required value={payForm.transaction_reference} onChange={(e) => setPayForm({ ...payForm, transaction_reference: e.target.value })} /></div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-                <button type="button" className="btn" onClick={() => setPaymentModal(null)}>Cancel</button>
-                <button type="submit" className="btn btn-success">Record Receipt</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
@@ -655,11 +969,16 @@ export function AdminSettingsAudit() {
   const [staff, setStaff] = useState([]);
   const [settings, setSettings] = useState({});
   const [logs, setLogs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [showAllStaff, setShowAllStaff] = useState(false);
+  const [showAllLogs, setShowAllLogs] = useState(false);
+  const [actionPage, setActionPage] = useState(null);
   const [staffForm, setStaffForm] = useState({ name: '', email: '', password: '', role_code: 'CITY_ADMIN', assigned_city: 'Lucknow', two_factor_enabled: false });
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
+    setLoading(true);
     try {
       const [sRes, cfgRes, logRes] = await Promise.all([
         apiRequest('ADMIN', '/api/admin/staff'),
@@ -671,6 +990,8 @@ export function AdminSettingsAudit() {
       setLogs(logRes.audit_logs || []);
     } catch (err) {
       setError(err.message);
+    } finally {
+      setLoading(false);
     }
   }, []);
 
@@ -687,9 +1008,16 @@ export function AdminSettingsAudit() {
       setLogs(logRes.audit_logs || []);
     }).catch((err) => {
       if (active) setError(err.message);
+    }).finally(() => {
+      if (active) setLoading(false);
     });
     return () => { active = false; };
   }, []);
+
+  function closeSettingsPage() {
+    setActionPage(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
 
   async function saveSettings(e) {
     e.preventDefault();
@@ -709,29 +1037,110 @@ export function AdminSettingsAudit() {
     } catch (err) { setError(err.message); }
   }
 
-  async function toggle2FA(u) {
+  async function confirmToggle2FA(u) {
     try {
       await apiRequest('ADMIN', `/api/admin/staff/${u.id}`, {
         method: 'PATCH',
         body: { two_factor_enabled: !u.two_factor_enabled }
       });
+      setMsg(`2FA ${!u.two_factor_enabled ? 'enabled' : 'disabled'} for ${u.name}`);
+      closeSettingsPage();
       load();
     } catch (err) { setError(err.message); }
   }
 
+  async function confirmDeleteStaff(u) {
+    setError('');
+    setMsg('');
+    try {
+      await apiRequest('ADMIN', `/api/admin/staff/${u.id}`, { method: 'DELETE' });
+      setMsg(`Deleted staff user ${u.name}`);
+      closeSettingsPage();
+      load();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  if (loading && staff.length === 0 && logs.length === 0) {
+    return <AdminLoader label="Fetching staff permissions, settings & audit logs..." />;
+  }
+
+  if (actionPage?.type === 'toggle-2fa') {
+    const u = actionPage.user;
+    const next2fa = !u.two_factor_enabled;
+    return (
+      <>
+        {error && <div className="alert-banner alert-error">{error}</div>}
+        <AdminConfirmPage
+          eyebrow="Staff Security Page"
+          title={`${next2fa ? 'Enable' : 'Disable'} 2FA for ${u.name}`}
+          subtitle={`${u.email} · Role: ${u.role_code}`}
+          backLabel="← Back to Settings & Staff"
+          onBack={closeSettingsPage}
+          badge={<ApprovalBadge status={u.status} />}
+          noticeTone={next2fa ? 'success' : 'warn'}
+          notice={`Two-Factor Authentication will be ${next2fa ? 'enabled' : 'disabled'} for this staff account.`}
+          details={[
+            { label: 'Staff Name', value: u.name },
+            { label: 'Email', value: u.email },
+            { label: 'Role', value: u.role_code },
+            { label: 'Assigned City', value: u.assigned_city || 'All Cities' }
+          ]}
+          confirmLabel={next2fa ? 'Confirm Enable 2FA' : 'Confirm Disable 2FA'}
+          confirmTone={next2fa ? 'success' : 'primary'}
+          onConfirm={() => confirmToggle2FA(u)}
+        />
+      </>
+    );
+  }
+
+  if (actionPage?.type === 'delete-staff') {
+    const u = actionPage.user;
+    return (
+      <>
+        {error && <div className="alert-banner alert-error">{error}</div>}
+        <AdminConfirmPage
+          eyebrow="Delete Admin Staff User"
+          title={`Delete ${u.name}?`}
+          subtitle={`${u.email} · Role: ${u.role_code}`}
+          backLabel="← Back to Settings & Staff"
+          onBack={closeSettingsPage}
+          badge={<ApprovalBadge status={u.status} />}
+          noticeTone="danger"
+          notice="This permanently deletes this admin staff account and revokes portal access."
+          details={[
+            { label: 'Staff Name', value: u.name },
+            { label: 'Email', value: u.email },
+            { label: 'Role', value: u.role_code },
+            { label: 'City', value: u.assigned_city || 'All Cities' }
+          ]}
+          confirmLabel="Permanently Delete Staff"
+          confirmTone="danger"
+          onConfirm={() => confirmDeleteStaff(u)}
+        />
+      </>
+    );
+  }
+
+  const latestStaffFirst = [...staff].reverse();
+  const { visible: visibleStaff, total: totalStaff } = getVisibleLatest(latestStaffFirst, showAllStaff);
+  const { visible: visibleLogs, total: totalLogs } = getVisibleLatest(logs, showAllLogs);
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {loading && <AdminLoader compact label="Refreshing staff & settings..." />}
       {error && <div className="alert-banner alert-error">{error}</div>}
       {msg && <div className="alert-banner alert-success">{msg}</div>}
 
       <div className="grid-2">
         <div className="card">
           <h3 className="card-title">Admin Staff & 2FA Controls</h3>
-          <div className="table-wrap" style={{ marginBottom: 14 }}>
+          <div className="table-wrap" style={{ marginBottom: 10 }}>
             <table className="data-table">
-              <thead><tr><th>Name</th><th>Role</th><th>2FA</th><th>Status</th></tr></thead>
+              <thead><tr><th>Name</th><th>Role</th><th>2FA</th><th>Status</th><th>Actions</th></tr></thead>
               <tbody>
-                {staff.map((u) => (
+                {visibleStaff.map((u) => (
                   <tr key={u.id}>
                     <td>{u.name}<div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{u.email}</div></td>
                     <td>
@@ -741,15 +1150,32 @@ export function AdminSettingsAudit() {
                       )}
                     </td>
                     <td>
-                      <button type="button" className="btn btn-sm" onClick={() => toggle2FA(u)}>
+                      <span className={`badge ${u.two_factor_enabled ? 'badge-green' : 'badge-slate'}`}>
                         {u.two_factor_enabled ? '2FA On' : '2FA Off'}
-                      </button>
+                      </span>
                     </td>
                     <td><ApprovalBadge status={u.status} /></td>
+                    <td>
+                      <ActionMenu
+                        items={[
+                          {
+                            key: '2fa',
+                            icon: '🔐',
+                            tone: u.two_factor_enabled ? 'warning' : 'success',
+                            label: u.two_factor_enabled ? 'Disable 2FA' : 'Enable 2FA',
+                            onClick: () => { setActionPage({ type: 'toggle-2fa', user: u }); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+                          },
+                          { key: 'delete', icon: '🗑️', label: 'Delete Staff', danger: true, onClick: () => { setActionPage({ type: 'delete-staff', user: u }); window.scrollTo({ top: 0, behavior: 'smooth' }); } }
+                        ]}
+                      />
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+          </div>
+          <div style={{ marginBottom: 14 }}>
+            <AdminLatestFooter total={totalStaff} showAll={showAllStaff} onToggle={() => setShowAllStaff((s) => !s)} noun="staff members" />
           </div>
           <form onSubmit={createStaff} style={{ background: 'var(--surface-muted)', padding: 12, borderRadius: 10 }}>
             <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>Add Staff User</div>
@@ -817,7 +1243,7 @@ export function AdminSettingsAudit() {
           <table className="data-table">
             <thead><tr><th>Timestamp</th><th>Actor</th><th>Action</th><th>Entity</th></tr></thead>
             <tbody>
-              {logs.map((l) => (
+              {visibleLogs.map((l) => (
                 <tr key={l.id}>
                   <td style={{ fontSize: 12 }}>{formatDateTime(l.created_at)}</td>
                   <td>{l.actor_name} <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>({l.actor_role || 'SYS'})</span></td>
@@ -827,6 +1253,9 @@ export function AdminSettingsAudit() {
               ))}
             </tbody>
           </table>
+        </div>
+        <div style={{ marginTop: 10 }}>
+          <AdminLatestFooter total={totalLogs} showAll={showAllLogs} onToggle={() => setShowAllLogs((s) => !s)} noun="audit logs" />
         </div>
       </div>
     </div>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiRequest, formatCurrency, getStoredSession } from '../../lib/api';
-import ActionDropdown from '../../components/ActionDropdown';
+import { ActionMenu, AdminConfirmPage, AdminLatestFooter, AdminLoader, AdminSubPageHeader } from '../../components/AdminUi';
+import { getVisibleLatest } from '../../lib/adminHelpers';
 
 const PRESET_CITIES = ['Lucknow', 'Kanpur', 'Delhi', 'Gurugram', 'Noida', 'Jaipur', 'Varanasi', 'Agra'];
 
@@ -8,6 +9,10 @@ export default function AdminPricing() {
   const assignedCity = getStoredSession('ADMIN')?.user?.assigned_city || '';
   const [spaces, setSpaces] = useState([]);
   const [pricingRows, setPricingRows] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [showAllPricing, setShowAllPricing] = useState(false);
+  const [showAllSpaces, setShowAllSpaces] = useState(false);
+  const [actionPage, setActionPage] = useState(null);
   const [cityFilter, setCityFilter] = useState(assignedCity || '');
   const [categoryFilter, setCategoryFilter] = useState('');
   const [showPricingModal, setShowPricingModal] = useState(false);
@@ -37,6 +42,7 @@ export default function AdminPricing() {
   });
 
   const loadAll = useCallback(async () => {
+    setLoading(true);
     try {
       setError('');
       const qs = new URLSearchParams();
@@ -51,6 +57,8 @@ export default function AdminPricing() {
       setPricingRows(prRes.pricing || []);
     } catch (err) {
       setError(err.message);
+    } finally {
+      setLoading(false);
     }
   }, [cityFilter, categoryFilter]);
 
@@ -60,10 +68,14 @@ export default function AdminPricing() {
     if (cityFilter) qs.set('city', cityFilter);
     if (categoryFilter) qs.set('vehicle_category', categoryFilter);
 
-    Promise.all([
-      apiRequest('ADMIN', '/api/admin/spaces'),
-      apiRequest('ADMIN', `/api/admin/pricing?${qs.toString()}`)
-    ])
+    Promise.resolve()
+      .then(() => {
+        if (active) setLoading(true);
+        return Promise.all([
+          apiRequest('ADMIN', '/api/admin/spaces'),
+          apiRequest('ADMIN', `/api/admin/pricing?${qs.toString()}`)
+        ]);
+      })
       .then(([spRes, prRes]) => {
         if (!active) return;
         setSpaces(spRes.spaces || []);
@@ -72,6 +84,9 @@ export default function AdminPricing() {
       })
       .catch((err) => {
         if (active) setError(err.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
     return () => { active = false; };
   }, [cityFilter, categoryFilter]);
@@ -95,7 +110,12 @@ export default function AdminPricing() {
     setShowPricingModal(true);
   }
 
-  function openEditPricingModal(row) {
+  function closeActionPage() {
+    setActionPage(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function openEditPricingPage(row) {
     setPricingForm({
       id: row.id,
       city: row.city,
@@ -108,7 +128,8 @@ export default function AdminPricing() {
       half_yearly_discount_pct: String(row.half_yearly_discount_pct ?? 0),
       status: row.status || 'ACTIVE'
     });
-    setShowPricingModal(true);
+    setActionPage({ type: 'edit-pricing', row });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   async function handleSavePricing(e) {
@@ -147,13 +168,14 @@ export default function AdminPricing() {
         setMsg(`Saved city pricing for ${pricingForm.city} · ${pricingForm.ad_space}`);
       }
       setShowPricingModal(false);
+      closeActionPage();
       loadAll();
     } catch (err) {
       setError(err.message);
     }
   }
 
-  async function togglePricingStatus(row) {
+  async function confirmTogglePricingStatus(row) {
     try {
       const nextStatus = row.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
       await apiRequest('ADMIN', `/api/admin/pricing/${row.id}`, {
@@ -161,6 +183,33 @@ export default function AdminPricing() {
         body: { status: nextStatus }
       });
       setMsg(`${row.city} · ${row.ad_space} marked ${nextStatus}`);
+      closeActionPage();
+      loadAll();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function confirmDeletePricing(row) {
+    setError('');
+    setMsg('');
+    try {
+      await apiRequest('ADMIN', `/api/admin/pricing/${row.id}`, { method: 'DELETE' });
+      setMsg(`Deleted pricing rule ${row.pricing_code}`);
+      closeActionPage();
+      loadAll();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function confirmDeleteSpace(sp) {
+    setError('');
+    setMsg('');
+    try {
+      await apiRequest('ADMIN', `/api/admin/spaces/${sp.id}`, { method: 'DELETE' });
+      setMsg(`Deleted ad space "${sp.name}"`);
+      closeActionPage();
       loadAll();
     } catch (err) {
       setError(err.message);
@@ -199,6 +248,137 @@ export default function AdminPricing() {
 
   const cityChoices = Array.from(new Set([...PRESET_CITIES, ...pricingRows.map((p) => p.city)]));
   const categorySpacesForModal = spaces.filter((s) => s.vehicle_category === pricingForm.vehicle_category && s.is_active);
+  const sortedPricing = [...pricingRows].sort((a, b) => new Date(b.updated_at || b.created_at || 0) - new Date(a.updated_at || a.created_at || 0));
+  const sortedSpaces = [...spaces].sort((a, b) => new Date(b.updated_at || b.created_at || 0) - new Date(a.updated_at || a.created_at || 0));
+  const { visible: visiblePricing, total: totalPricing } = getVisibleLatest(sortedPricing, showAllPricing);
+  const { visible: visibleSpaces, total: totalSpaces } = getVisibleLatest(sortedSpaces, showAllSpaces);
+
+  if (actionPage?.type === 'edit-pricing') {
+    return (
+      <div className="admin-subpage-stack">
+        {error && <div className="alert-banner alert-error">{error}</div>}
+        <AdminSubPageHeader
+          eyebrow="Edit Pricing Page"
+          title={`Edit Pricing: ${pricingForm.city} (${pricingForm.ad_space})`}
+          subtitle={`Category: ${pricingForm.vehicle_category === 'TAXI_CAB' ? 'Taxi / Cab' : 'E-Rickshaw'} · Rule Code: ${actionPage.row.pricing_code}`}
+          backLabel="← Back to Pricing & Spaces"
+          onBack={closeActionPage}
+        />
+        <div className="card">
+          <form onSubmit={handleSavePricing}>
+            <div className="grid-2">
+              <div className="field">
+                <label>Advertiser Price Per Day (₹) *</label>
+                <input className="input" type="number" min="0" step="0.01" required value={pricingForm.advertiser_price_per_day} onChange={(e) => setPricingForm({ ...pricingForm, advertiser_price_per_day: e.target.value })} />
+              </div>
+              <div className="field">
+                <label>Driver Payment Per Day (₹) *</label>
+                <input className="input" type="number" min="0" step="0.01" required value={pricingForm.driver_payment_per_day} onChange={(e) => setPricingForm({ ...pricingForm, driver_payment_per_day: e.target.value })} />
+              </div>
+            </div>
+            <div className="grid-3">
+              <div className="field"><label>Monthly Discount %</label><input className="input" type="number" min="0" max="100" value={pricingForm.monthly_discount_pct} onChange={(e) => setPricingForm({ ...pricingForm, monthly_discount_pct: e.target.value })} /></div>
+              <div className="field"><label>3-Month Discount %</label><input className="input" type="number" min="0" max="100" value={pricingForm.quarterly_discount_pct} onChange={(e) => setPricingForm({ ...pricingForm, quarterly_discount_pct: e.target.value })} /></div>
+              <div className="field"><label>6-Month Discount %</label><input className="input" type="number" min="0" max="100" value={pricingForm.half_yearly_discount_pct} onChange={(e) => setPricingForm({ ...pricingForm, half_yearly_discount_pct: e.target.value })} /></div>
+            </div>
+            <div className="field">
+              <label>Status</label>
+              <select className="select" value={pricingForm.status} onChange={(e) => setPricingForm({ ...pricingForm, status: e.target.value })}>
+                <option value="ACTIVE">ACTIVE</option>
+                <option value="INACTIVE">INACTIVE</option>
+              </select>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button type="button" className="btn" onClick={closeActionPage}>Cancel</button>
+              <button type="submit" className="btn btn-primary">Save City Pricing</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  if (actionPage?.type === 'toggle-pricing') {
+    const r = actionPage.row;
+    const isDisable = r.status === 'ACTIVE';
+    return (
+      <>
+        {error && <div className="alert-banner alert-error">{error}</div>}
+        <AdminConfirmPage
+          eyebrow="Pricing Rule Status"
+          title={`${isDisable ? 'Disable' : 'Enable'} ${r.city} · ${r.ad_space}`}
+          subtitle={`Pricing Code: ${r.pricing_code} · Category: ${r.vehicle_category}`}
+          backLabel="← Back to Pricing & Spaces"
+          onBack={closeActionPage}
+          noticeTone={isDisable ? 'warn' : 'success'}
+          notice={isDisable ? 'Disabling hides this pricing rule from new assignments.' : 'Enabling makes this pricing rule active again.'}
+          details={[
+            { label: 'City', value: r.city },
+            { label: 'Ad Space', value: r.ad_space },
+            { label: 'Advertiser / Day', value: formatCurrency(r.advertiser_price_per_day) },
+            { label: 'Driver / Day', value: formatCurrency(r.driver_payment_per_day) }
+          ]}
+          confirmLabel={isDisable ? 'Confirm Disable Rule' : 'Confirm Enable Rule'}
+          confirmTone={isDisable ? 'primary' : 'success'}
+          onConfirm={() => confirmTogglePricingStatus(r)}
+        />
+      </>
+    );
+  }
+
+  if (actionPage?.type === 'delete-pricing') {
+    const r = actionPage.row;
+    return (
+      <>
+        {error && <div className="alert-banner alert-error">{error}</div>}
+        <AdminConfirmPage
+          eyebrow="Delete Pricing Rule"
+          title={`Delete ${r.city} · ${r.ad_space}?`}
+          subtitle={`Pricing Code: ${r.pricing_code}`}
+          backLabel="← Back to Pricing & Spaces"
+          onBack={closeActionPage}
+          noticeTone="danger"
+          notice="This permanently deletes this city-wise pricing rule."
+          details={[
+            { label: 'City', value: r.city },
+            { label: 'Category', value: r.vehicle_category },
+            { label: 'Advertiser / Day', value: formatCurrency(r.advertiser_price_per_day) },
+            { label: 'Driver / Day', value: formatCurrency(r.driver_payment_per_day) }
+          ]}
+          confirmLabel="Permanently Delete Rule"
+          confirmTone="danger"
+          onConfirm={() => confirmDeletePricing(r)}
+        />
+      </>
+    );
+  }
+
+  if (actionPage?.type === 'delete-space') {
+    const sp = actionPage.space;
+    return (
+      <>
+        {error && <div className="alert-banner alert-error">{error}</div>}
+        <AdminConfirmPage
+          eyebrow="Delete Advertisement Space"
+          title={`Delete "${sp.name}"?`}
+          subtitle={`Space Code: ${sp.space_code} · Category: ${sp.vehicle_category}`}
+          backLabel="← Back to Pricing & Spaces"
+          onBack={closeActionPage}
+          noticeTone="danger"
+          notice="This removes this advertisement space from the vehicle catalog."
+          details={[
+            { label: 'Space Name', value: sp.name },
+            { label: 'Code', value: sp.space_code },
+            { label: 'Default Advertiser', value: `${formatCurrency(sp.default_advertiser_price_per_day)}/day` },
+            { label: 'Default Driver', value: `${formatCurrency(sp.default_driver_payment_per_day)}/day` }
+          ]}
+          confirmLabel="Permanently Delete Space"
+          confirmTone="danger"
+          onConfirm={() => confirmDeleteSpace(sp)}
+        />
+      </>
+    );
+  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -238,7 +418,14 @@ export default function AdminPricing() {
         </span>
       </div>
 
+      {loading && (pricingRows.length > 0 || spaces.length > 0) && (
+        <AdminLoader compact label="Refreshing city pricing & spaces..." />
+      )}
+
       {/* City Pricing Table */}
+      {loading && pricingRows.length === 0 && spaces.length === 0 ? (
+        <AdminLoader label="Fetching city pricing & ad spaces..." />
+      ) : (
       <div className="table-wrap">
         <table className="data-table">
           <thead>
@@ -255,10 +442,10 @@ export default function AdminPricing() {
             </tr>
           </thead>
           <tbody>
-            {pricingRows.length === 0 ? (
+            {visiblePricing.length === 0 ? (
               <tr><td colSpan={9} className="empty-state">No city pricing rules found for this filter.</td></tr>
             ) : (
-              pricingRows.map((row) => (
+              visiblePricing.map((row) => (
                 <tr key={row.id}>
                   <td><strong>{row.pricing_code}</strong></td>
                   <td><strong>{row.city}</strong></td>
@@ -277,12 +464,17 @@ export default function AdminPricing() {
                     <span className={`badge ${row.status === 'ACTIVE' ? 'badge-green' : 'badge-gray'}`}>{row.status}</span>
                   </td>
                   <td>
-                    <ActionDropdown
+                    <ActionMenu
                       items={[
-                        { key: 'edit', icon: '✎', label: 'Edit Pricing Rule', tone: 'primary', onClick: () => openEditPricingModal(row) },
-                        row.status === 'ACTIVE'
-                          ? { key: 'disable', icon: '⏸', label: 'Disable Rule', tone: 'danger', divider: true, onClick: () => togglePricingStatus(row) }
-                          : { key: 'enable', icon: '✓', label: 'Enable Rule', tone: 'success', onClick: () => togglePricingStatus(row) }
+                        { key: 'edit', icon: '✏️', tone: 'coral', label: 'Edit Pricing', onClick: () => openEditPricingPage(row) },
+                        {
+                          key: 'toggle',
+                          icon: row.status === 'ACTIVE' ? '⏸️' : '✅',
+                          tone: row.status === 'ACTIVE' ? 'warning' : 'success',
+                          label: row.status === 'ACTIVE' ? 'Disable' : 'Enable',
+                          onClick: () => { setActionPage({ type: 'toggle-pricing', row }); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+                        },
+                        { key: 'delete', icon: '🗑️', label: 'Delete Rule', danger: true, onClick: () => { setActionPage({ type: 'delete-pricing', row }); window.scrollTo({ top: 0, behavior: 'smooth' }); } }
                       ]}
                     />
                   </td>
@@ -292,6 +484,11 @@ export default function AdminPricing() {
           </tbody>
         </table>
       </div>
+      )}
+
+      {!loading && (
+        <AdminLatestFooter total={totalPricing} showAll={showAllPricing} onToggle={() => setShowAllPricing((s) => !s)} noun="pricing rules" />
+      )}
 
       {/* Advertisement Spaces Catalog */}
       <div className="card">
@@ -300,13 +497,20 @@ export default function AdminPricing() {
           <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>E-Rickshaw supports 4-space combo (₹200/day default); Taxi/Cab supports extensible spaces.</span>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 10 }}>
-          {spaces.map((sp) => (
+          {visibleSpaces.map((sp) => (
             <div key={sp.id} style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 12, background: 'var(--surface-muted)', fontSize: 12 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4, gap: 6 }}>
                 <strong>{sp.name}</strong>
-                <span className={`badge ${sp.vehicle_category === 'TAXI_CAB' ? 'badge-blue' : 'badge-green'}`}>
-                  {sp.vehicle_category === 'TAXI_CAB' ? 'Taxi / Cab' : 'E-Rickshaw'}
-                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span className={`badge ${sp.vehicle_category === 'TAXI_CAB' ? 'badge-blue' : 'badge-green'}`}>
+                    {sp.vehicle_category === 'TAXI_CAB' ? 'Taxi / Cab' : 'E-Rickshaw'}
+                  </span>
+                  <ActionMenu
+                    items={[
+                      { key: 'delete', icon: '🗑️', label: 'Delete Space', danger: true, onClick: () => { setActionPage({ type: 'delete-space', space: sp }); window.scrollTo({ top: 0, behavior: 'smooth' }); } }
+                    ]}
+                  />
+                </div>
               </div>
               <div style={{ color: 'var(--text-muted)', marginBottom: 4 }}>{sp.description || sp.space_code}</div>
               <div>
@@ -314,6 +518,9 @@ export default function AdminPricing() {
               </div>
             </div>
           ))}
+        </div>
+        <div style={{ marginTop: 12 }}>
+          <AdminLatestFooter total={totalSpaces} showAll={showAllSpaces} onToggle={() => setShowAllSpaces((s) => !s)} noun="ad spaces" />
         </div>
       </div>
 

@@ -7,7 +7,7 @@ import AdminPartnersVehicles from './AdminPartnersVehicles';
 import AdminPartnerDetail from './AdminPartnerDetail';
 import AdminAssignments from './AdminAssignments';
 import AdminPricing from './AdminPricing';
-import { AdminFinance, AdminSettingsAudit } from './AdminFinanceSupport';
+import { AdminFinance, AdminSettingsAudit, AdminSupport } from './AdminFinanceSupport';
 
 export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', partnerDetailId = null }) {
   const [session, setSession] = useState(() => getStoredSession('ADMIN'));
@@ -50,13 +50,14 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
   const can = (p) => isSuper || perms.has(p);
 
   const navItems = [
-    { id: 'overview', section: 'Core Operations', label: 'Overview & Alerts', show: can('admin:overview') },
-    { id: 'clients', section: 'Core Operations', label: 'Clients & Users', show: can('clients:read') },
-    { id: 'campaigns', section: 'Core Operations', label: 'Campaigns & Creatives', show: can('campaigns:read') },
-    { id: 'partners', section: 'Fleet, Pricing & Ads', label: 'Partners & Onboarding', show: can('partners:read') },
-    { id: 'vehicles', section: 'Fleet, Pricing & Ads', label: 'Fleet & GPS Map', show: can('vehicles:read') },
-    { id: 'pricing', section: 'Fleet, Pricing & Ads', label: 'City Pricing & Spaces', show: can('campaigns:read') },
+    { id: 'overview', section: 'Core Operations', label: 'Overview', show: can('admin:overview') },
+    { id: 'clients', section: 'Core Operations', label: 'Clients', show: can('clients:read') },
+    { id: 'campaigns', section: 'Core Operations', label: 'Campaigns', show: can('campaigns:read') },
+    { id: 'partners', section: 'Fleet, Pricing & Ads', label: 'Partner', show: can('partners:read') },
+    { id: 'vehicles', section: 'Fleet, Pricing & Ads', label: 'GPS Map', show: can('vehicles:read') },
+    { id: 'pricing', section: 'Fleet, Pricing & Ads', label: 'City Pricing', show: can('campaigns:read') },
     { id: 'assignments', section: 'Fleet, Pricing & Ads', label: 'Ad Assignments', show: can('assignments:read') },
+    { id: 'support', section: 'Finance & Admin', label: 'Support', show: can('support:read') },
     { id: 'finance', section: 'Finance & Admin', label: 'Earnings & Billing', show: can('finance:read') },
     { id: 'settings', section: 'Finance & Admin', label: 'Staff, Settings & Audit', show: isSuper }
   ].filter((n) => n.show);
@@ -196,6 +197,7 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
               )}
               {activeTab === 'pricing' && <AdminPricing />}
               {activeTab === 'assignments' && <AdminAssignments />}
+              {activeTab === 'support' && <AdminSupport />}
               {activeTab === 'finance' && <AdminFinance />}
               {activeTab === 'settings' && <AdminSettingsAudit />}
             </>

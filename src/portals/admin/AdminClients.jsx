@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiRequest, fileToDataUrl, formatCurrency } from '../../lib/api';
 import { ApprovalBadge } from '../../components/Badges';
-import ActionDropdown from '../../components/ActionDropdown';
+import { ActionMenu, AdminConfirmPage, AdminLatestFooter, AdminLoader, AdminSubPageHeader } from '../../components/AdminUi';
+import { getVisibleLatest } from '../../lib/adminHelpers';
 
 export default function AdminClients() {
   const [clients, setClients] = useState([]);
-  const [selected, setSelected] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [showAll, setShowAll] = useState(false);
+  const [actionPage, setActionPage] = useState(null); // null | { type: 'manage' | 'status' | 'delete', client, data?, nextStatus?, detailLoading? }
   const [showCreate, setShowCreate] = useState(false);
   const [search, setSearch] = useState('');
   const [msg, setMsg] = useState('');
@@ -38,28 +41,45 @@ export default function AdminClients() {
   });
 
   const loadClients = useCallback(async () => {
+    setLoading(true);
     try {
       const res = await apiRequest('ADMIN', `/api/admin/clients?search=${encodeURIComponent(search)}`);
       setClients(res.clients || []);
     } catch (err) {
       setError(err.message);
+    } finally {
+      setLoading(false);
     }
   }, [search]);
 
-  async function openClient(id) {
+  function closeActionPage() {
+    setActionPage(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  async function openClientPage(client) {
+    setError('');
+    setActionPage({ type: 'manage', client, data: null, detailLoading: true });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
     try {
-      const res = await apiRequest('ADMIN', `/api/admin/clients/${id}`);
-      setSelected(res);
+      const res = await apiRequest('ADMIN', `/api/admin/clients/${client.id}`);
+      setActionPage({ type: 'manage', client: res.client, data: res, detailLoading: false });
     } catch (err) {
       setError(err.message);
+      setActionPage(null);
     }
   }
 
   useEffect(() => {
     let active = true;
-    apiRequest('ADMIN', `/api/admin/clients?search=${encodeURIComponent(search)}`)
+    Promise.resolve()
+      .then(() => {
+        if (active) setLoading(true);
+        return apiRequest('ADMIN', `/api/admin/clients?search=${encodeURIComponent(search)}`);
+      })
       .then((res) => { if (active) setClients(res.clients || []); })
-      .catch((err) => { if (active) setError(err.message); });
+      .catch((err) => { if (active) setError(err.message); })
+      .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [search]);
 
@@ -104,15 +124,30 @@ export default function AdminClients() {
     }
   }
 
-  async function handleToggleStatus(client, newStatus) {
+  async function confirmToggleStatus(client, newStatus) {
     try {
       await apiRequest('ADMIN', `/api/admin/clients/${client.id}`, {
         method: 'PATCH',
         body: { status: newStatus }
       });
       setMsg(`Client ${client.client_code} updated to ${newStatus}`);
+      setActionPage(null);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       loadClients();
-      if (selected?.client?.id === client.id) openClient(client.id);
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function confirmDeleteClient(client) {
+    setError('');
+    setMsg('');
+    try {
+      await apiRequest('ADMIN', `/api/admin/clients/${client.id}`, { method: 'DELETE' });
+      setMsg(`Deleted client ${client.company_name} (${client.client_code})`);
+      setActionPage(null);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      loadClients();
     } catch (err) {
       setError(err.message);
     }
@@ -125,7 +160,7 @@ export default function AdminClients() {
         body: { gps_detail_level: level }
       });
       setMsg(`GPS policy updated to ${level}`);
-      openClient(client.id);
+      openClientPage(client);
     } catch (err) {
       setError(err.message);
     }
@@ -133,21 +168,195 @@ export default function AdminClients() {
 
   async function handleAddClientUser(e) {
     e.preventDefault();
-    if (!selected) return;
+    const targetClient = actionPage?.data?.client || actionPage?.client;
+    if (!targetClient) return;
     setError('');
     try {
-      const res = await apiRequest('ADMIN', `/api/admin/clients/${selected.client.id}/users`, {
+      const res = await apiRequest('ADMIN', `/api/admin/clients/${targetClient.id}/users`, {
         method: 'POST',
         body: userForm
       });
       setMsg(`Added client user ${res.user.name}${res.user.invite_token ? ` — Invite Token: ${res.user.invite_token}` : ''}`);
       setUserForm({ name: '', email: '', mobile: '', password: '', client_role: 'VIEWER' });
-      openClient(selected.client.id);
+      openClientPage(targetClient);
       loadClients();
     } catch (err) {
       setError(err.message);
     }
   }
+
+  if (actionPage?.type === 'status') {
+    const c = actionPage.client;
+    const isSuspend = actionPage.nextStatus === 'SUSPENDED';
+    return (
+      <>
+        {error && <div className="alert-banner alert-error">{error}</div>}
+        <AdminConfirmPage
+          eyebrow="Client Account Status"
+          title={`${isSuspend ? 'Suspend' : 'Activate'} ${c.company_name}`}
+          subtitle={`Client Code: ${c.client_code} · Contact: ${c.contact_person}`}
+          backLabel="← Back to Clients"
+          onBack={closeActionPage}
+          badge={<ApprovalBadge status={c.status} />}
+          noticeTone={isSuspend ? 'warn' : 'success'}
+          notice={isSuspend
+            ? 'Suspending this client will block portal login until reactivated.'
+            : 'Activating this client restores full portal and campaign access.'}
+          details={[
+            { label: 'Client Code', value: c.client_code },
+            { label: 'Current Status', value: c.status },
+            { label: 'Target Status', value: actionPage.nextStatus },
+            { label: 'Email / Mobile', value: `${c.email} · ${c.mobile}` }
+          ]}
+          confirmLabel={isSuspend ? 'Confirm Suspend Client' : 'Confirm Activate Client'}
+          confirmTone={isSuspend ? 'primary' : 'success'}
+          onConfirm={() => confirmToggleStatus(c, actionPage.nextStatus)}
+        />
+      </>
+    );
+  }
+
+  if (actionPage?.type === 'delete') {
+    const c = actionPage.client;
+    return (
+      <>
+        {error && <div className="alert-banner alert-error">{error}</div>}
+        <AdminConfirmPage
+          eyebrow="Delete Client Record"
+          title={`Delete ${c.company_name}?`}
+          subtitle={`Client Code: ${c.client_code} · Contact: ${c.contact_person}`}
+          backLabel="← Back to Clients"
+          onBack={closeActionPage}
+          badge={<ApprovalBadge status={c.status} />}
+          noticeTone="danger"
+          notice="This permanently deletes the client account and associated records if no active ads are running."
+          details={[
+            { label: 'Client Code', value: c.client_code },
+            { label: 'Campaigns', value: `${c.active_campaign_count} active / ${c.campaign_count} total` },
+            { label: 'Portal Users', value: String(c.user_count) },
+            { label: 'Outstanding', value: formatCurrency(c.outstanding_balance) }
+          ]}
+          confirmLabel="Permanently Delete Client"
+          confirmTone="danger"
+          onConfirm={() => confirmDeleteClient(c)}
+        />
+      </>
+    );
+  }
+
+  if (actionPage?.type === 'manage') {
+    const selected = actionPage.data;
+    const c = selected?.client || actionPage.client;
+    return (
+      <div className="admin-subpage-stack">
+        {error && <div className="alert-banner alert-error">{error}</div>}
+        {msg && <div className="alert-banner alert-success">{msg}</div>}
+
+        <AdminSubPageHeader
+          eyebrow="Client Management Page"
+          title={`${c.company_name} (${c.client_code})`}
+          subtitle={`${c.billing_address || 'No billing address'} · GSTIN: ${c.gstin || 'N/A'}`}
+          backLabel="← Back to Clients"
+          onBack={closeActionPage}
+          badge={<ApprovalBadge status={c.status} />}
+          actions={selected && (
+            <select
+              className="select"
+              style={{ width: 'auto' }}
+              value={selected.client.gps_detail_level}
+              onChange={(e) => handleUpdateGpsPolicy(selected.client, e.target.value)}
+            >
+              <option value="PRECISE">GPS: Precise Route</option>
+              <option value="AREA_ONLY">GPS: Area/Zone Only</option>
+              <option value="DISABLED">GPS: Disabled</option>
+            </select>
+          )}
+        />
+
+        {actionPage.detailLoading || !selected ? (
+          <AdminLoader label={`Loading ${c.company_name} details...`} />
+        ) : (
+          <div className="card">
+            <div className="grid-2">
+              <div>
+                <h4 style={{ margin: '0 0 8px', fontSize: 14 }}>Client Portal Users ({selected.users.length})</h4>
+                <div className="table-wrap" style={{ marginBottom: 12 }}>
+                  <table className="data-table">
+                    <thead>
+                      <tr><th>Name</th><th>Email / Mobile</th><th>Role</th><th>Status</th></tr>
+                    </thead>
+                    <tbody>
+                      {selected.users.map((u) => (
+                        <tr key={u.id}>
+                          <td>{u.name}</td>
+                          <td>{u.email || u.mobile}{u.invite_token ? <div style={{ fontSize: 10, color: 'var(--accent-coral)' }}>Invite: {u.invite_token.slice(0, 12)}...</div> : null}</td>
+                          <td><span className="badge badge-blue">{u.client_role}</span></td>
+                          <td><ApprovalBadge status={u.status} /></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <form onSubmit={handleAddClientUser} style={{ background: 'var(--surface-muted)', padding: 12, borderRadius: 10, border: '1px solid var(--border)' }}>
+                  <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>Add / Invite Client Portal User</div>
+                  <div className="grid-2">
+                    <div className="field"><label>Full Name</label><input className="input" required value={userForm.name} onChange={(e) => setUserForm({ ...userForm, name: e.target.value })} /></div>
+                    <div className="field"><label>Role</label>
+                      <select className="select" value={userForm.client_role} onChange={(e) => setUserForm({ ...userForm, client_role: e.target.value })}>
+                        <option value="CLIENT_OWNER">Client Owner</option>
+                        <option value="CAMPAIGN_MANAGER">Campaign Manager</option>
+                        <option value="VIEWER">Reporting Viewer</option>
+                      </select>
+                    </div>
+                    <div className="field"><label>Email</label><input className="input" type="email" value={userForm.email} onChange={(e) => setUserForm({ ...userForm, email: e.target.value })} /></div>
+                    <div className="field"><label>Password (leave blank for invite link)</label><input className="input" value={userForm.password} onChange={(e) => setUserForm({ ...userForm, password: e.target.value })} /></div>
+                  </div>
+                  <button type="submit" className="btn btn-primary btn-sm">Add User to Client</button>
+                </form>
+              </div>
+
+              <div>
+                <h4 style={{ margin: '0 0 8px', fontSize: 14 }}>Campaigns ({selected.campaigns.length}) & Billing ({selected.invoices.length})</h4>
+                <div className="table-wrap" style={{ marginBottom: 12 }}>
+                  <table className="data-table">
+                    <thead><tr><th>Campaign</th><th>City</th><th>Status</th><th>Active Vehicles</th></tr></thead>
+                    <tbody>
+                      {selected.campaigns.map((cm) => (
+                        <tr key={cm.id}>
+                          <td><strong>{cm.campaign_code}</strong> · {cm.name}</td>
+                          <td>{cm.city}</td>
+                          <td><ApprovalBadge status={cm.status} /></td>
+                          <td>{cm.active_assignments}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="table-wrap">
+                  <table className="data-table">
+                    <thead><tr><th>Invoice</th><th>Total</th><th>Paid</th><th>Status</th></tr></thead>
+                    <tbody>
+                      {selected.invoices.map((inv) => (
+                        <tr key={inv.id}>
+                          <td><strong>{inv.invoice_number}</strong></td>
+                          <td>{formatCurrency(inv.total_amount)}</td>
+                          <td>{formatCurrency(inv.paid_amount)}</td>
+                          <td><ApprovalBadge status={inv.status} /></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  const { visible: visibleClients, total: totalClients } = getVisibleLatest(clients, showAll);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -167,6 +376,10 @@ export default function AdminClients() {
         <button type="button" className="btn btn-primary" onClick={() => setShowCreate(true)}>+ Add New Client</button>
       </div>
 
+      {loading && clients.length > 0 && <AdminLoader compact label="Fetching clients..." />}
+      {loading && clients.length === 0 ? (
+        <AdminLoader label="Fetching clients & portal accounts..." />
+      ) : (
       <div className="table-wrap">
         <table className="data-table">
           <thead>
@@ -184,7 +397,7 @@ export default function AdminClients() {
             </tr>
           </thead>
           <tbody>
-            {clients.map((c) => (
+            {visibleClients.map((c) => (
               <tr key={c.id}>
                 <td><strong>{c.client_code}</strong></td>
                 <td>
@@ -204,12 +417,13 @@ export default function AdminClients() {
                 <td>{c.user_count}</td>
                 <td>{formatCurrency(c.outstanding_balance)}</td>
                 <td>
-                  <ActionDropdown
+                  <ActionMenu
                     items={[
-                      { key: 'manage', icon: '⚙', label: 'Manage Client & Users', tone: 'primary', onClick: () => openClient(c.id) },
+                      { key: 'manage', icon: '⚙️', tone: 'purple', label: 'Manage Client', onClick: () => openClientPage(c) },
                       c.status === 'ACTIVE'
-                        ? { key: 'suspend', icon: '⏸', label: 'Suspend Client', tone: 'danger', divider: true, onClick: () => handleToggleStatus(c, 'SUSPENDED') }
-                        : { key: 'activate', icon: '✓', label: 'Activate Client', tone: 'success', onClick: () => handleToggleStatus(c, 'ACTIVE') }
+                        ? { key: 'suspend', icon: '⏸️', tone: 'warning', label: 'Suspend', onClick: () => { setActionPage({ type: 'status', client: c, nextStatus: 'SUSPENDED' }); window.scrollTo({ top: 0, behavior: 'smooth' }); } }
+                        : { key: 'activate', icon: '✅', tone: 'success', label: 'Activate', onClick: () => { setActionPage({ type: 'status', client: c, nextStatus: 'ACTIVE' }); window.scrollTo({ top: 0, behavior: 'smooth' }); } },
+                      { key: 'delete', icon: '🗑️', label: 'Delete Client', danger: true, onClick: () => { setActionPage({ type: 'delete', client: c }); window.scrollTo({ top: 0, behavior: 'smooth' }); } }
                     ]}
                   />
                 </td>
@@ -218,103 +432,10 @@ export default function AdminClients() {
           </tbody>
         </table>
       </div>
+      )}
 
-      {selected && (
-        <div className="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-            <div>
-              <h3 className="card-title" style={{ margin: 0 }}>{selected.client.company_name} ({selected.client.client_code})</h3>
-              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{selected.client.billing_address} · GSTIN: {selected.client.gstin || 'N/A'}</div>
-            </div>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <select
-                className="select"
-                style={{ width: 'auto' }}
-                value={selected.client.gps_detail_level}
-                onChange={(e) => handleUpdateGpsPolicy(selected.client, e.target.value)}
-              >
-                <option value="PRECISE">GPS: Precise Route</option>
-                <option value="AREA_ONLY">GPS: Area/Zone Only</option>
-                <option value="DISABLED">GPS: Disabled</option>
-              </select>
-              <button type="button" className="btn btn-sm" onClick={() => setSelected(null)}>Close</button>
-            </div>
-          </div>
-
-          <div className="grid-2">
-            <div>
-              <h4 style={{ margin: '0 0 8px', fontSize: 14 }}>Client Portal Users ({selected.users.length})</h4>
-              <div className="table-wrap" style={{ marginBottom: 12 }}>
-                <table className="data-table">
-                  <thead>
-                    <tr><th>Name</th><th>Email / Mobile</th><th>Role</th><th>Status</th></tr>
-                  </thead>
-                  <tbody>
-                    {selected.users.map((u) => (
-                      <tr key={u.id}>
-                        <td>{u.name}</td>
-                        <td>{u.email || u.mobile}{u.invite_token ? <div style={{ fontSize: 10, color: 'var(--accent-coral)' }}>Invite: {u.invite_token.slice(0, 12)}...</div> : null}</td>
-                        <td><span className="badge badge-blue">{u.client_role}</span></td>
-                        <td><ApprovalBadge status={u.status} /></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              <form onSubmit={handleAddClientUser} style={{ background: 'var(--surface-muted)', padding: 12, borderRadius: 10, border: '1px solid var(--border)' }}>
-                <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>Add / Invite Client Portal User</div>
-                <div className="grid-2">
-                  <div className="field"><label>Full Name</label><input className="input" required value={userForm.name} onChange={(e) => setUserForm({ ...userForm, name: e.target.value })} /></div>
-                  <div className="field"><label>Role</label>
-                    <select className="select" value={userForm.client_role} onChange={(e) => setUserForm({ ...userForm, client_role: e.target.value })}>
-                      <option value="CLIENT_OWNER">Client Owner</option>
-                      <option value="CAMPAIGN_MANAGER">Campaign Manager</option>
-                      <option value="VIEWER">Reporting Viewer</option>
-                    </select>
-                  </div>
-                  <div className="field"><label>Email</label><input className="input" type="email" value={userForm.email} onChange={(e) => setUserForm({ ...userForm, email: e.target.value })} /></div>
-                  <div className="field"><label>Password (leave blank for invite link)</label><input className="input" value={userForm.password} onChange={(e) => setUserForm({ ...userForm, password: e.target.value })} /></div>
-                </div>
-                <button type="submit" className="btn btn-primary btn-sm">Add User to Client</button>
-              </form>
-            </div>
-
-            <div>
-              <h4 style={{ margin: '0 0 8px', fontSize: 14 }}>Campaigns ({selected.campaigns.length}) & Billing ({selected.invoices.length})</h4>
-              <div className="table-wrap" style={{ marginBottom: 12 }}>
-                <table className="data-table">
-                  <thead><tr><th>Campaign</th><th>City</th><th>Status</th><th>Active Vehicles</th></tr></thead>
-                  <tbody>
-                    {selected.campaigns.map((cm) => (
-                      <tr key={cm.id}>
-                        <td><strong>{cm.campaign_code}</strong> · {cm.name}</td>
-                        <td>{cm.city}</td>
-                        <td><ApprovalBadge status={cm.status} /></td>
-                        <td>{cm.active_assignments}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="table-wrap">
-                <table className="data-table">
-                  <thead><tr><th>Invoice</th><th>Total</th><th>Paid</th><th>Status</th></tr></thead>
-                  <tbody>
-                    {selected.invoices.map((inv) => (
-                      <tr key={inv.id}>
-                        <td><strong>{inv.invoice_number}</strong></td>
-                        <td>{formatCurrency(inv.total_amount)}</td>
-                        <td>{formatCurrency(inv.paid_amount)}</td>
-                        <td><ApprovalBadge status={inv.status} /></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </div>
+      {!loading && (
+        <AdminLatestFooter total={totalClients} showAll={showAll} onToggle={() => setShowAll((s) => !s)} noun="clients" />
       )}
 
       {showCreate && (
