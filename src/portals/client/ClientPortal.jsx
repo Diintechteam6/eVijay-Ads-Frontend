@@ -3,12 +3,12 @@ import {
   apiRequest,
   apiUrl,
   clearStoredSession,
-  compressImageToDataUrl,
   formatCurrency,
   formatDate,
   formatDateTime,
   getStoredSession,
-  saveStoredSession
+  saveStoredSession,
+  uploadImageFile
 } from '../../lib/api';
 import { APP_ENV } from '../../lib/env';
 import { createPortalSocket } from '../../lib/socket';
@@ -296,10 +296,14 @@ export default function ClientPortal({ onSwitchPortal }) {
     setProfileFeedback('');
     setError('');
     try {
-      const dataUrl = await compressImageToDataUrl(file, 420, 0.85);
+      const uploadedUrl = await uploadImageFile('CLIENT', file, {
+        category: 'clients',
+        prefix: user?.client_code || 'client-avatar',
+        maxSize: 480
+      });
       const res = await apiRequest('CLIENT', '/api/client/profile', {
         method: 'PATCH',
-        body: { avatar_photo: dataUrl }
+        body: { avatar_photo: uploadedUrl }
       });
       if (res?.user) {
         const nextSession = { ...session, user: res.user };
@@ -385,7 +389,7 @@ export default function ClientPortal({ onSwitchPortal }) {
       <aside className="sidebar client-desktop-sidebar">
         <div className="sidebar-brand">
           {client?.logo_url ? (
-            <img src={client.logo_url} alt="" style={{ width: 38, height: 38, borderRadius: 10, objectFit: 'cover', flexShrink: 0 }} />
+            <img src={apiUrl(client.logo_url)} alt="" style={{ width: 38, height: 38, borderRadius: 10, objectFit: 'cover', flexShrink: 0 }} />
           ) : (
             <div className="sidebar-logo-mark">{String(client?.brand_name || user?.client_name || 'CL').slice(0, 2).toUpperCase()}</div>
           )}
@@ -1196,7 +1200,7 @@ export default function ClientPortal({ onSwitchPortal }) {
                   ) : (
                     selectedVehicle.verifications.map((ver) => (
                       <div key={ver.id} style={{ display: 'flex', gap: 12, alignItems: 'center', marginBottom: 10 }}>
-                        {ver.photo_url && <img src={ver.photo_url} alt="" style={{ width: 72, height: 72, borderRadius: 10, objectFit: 'cover' }} />}
+                        {ver.photo_url && <img src={apiUrl(ver.photo_url)} alt="" style={{ width: 72, height: 72, borderRadius: 10, objectFit: 'cover' }} />}
                         <div style={{ fontSize: 12 }}>
                           <strong>{ver.verification_type}</strong> · {formatDateTime(ver.verified_at)}
                           <div>{ver.notes}</div>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { apiRequest, fileToDataUrl, formatCurrency } from '../../lib/api';
+import { apiRequest, apiUrl, formatCurrency, uploadImageFile } from '../../lib/api';
 import { ApprovalBadge } from '../../components/Badges';
 import { ActionMenu, AdminConfirmPage, AdminLatestFooter, AdminLoader, AdminSubPageHeader } from '../../components/AdminUi';
 import { getVisibleLatest } from '../../lib/adminHelpers';
@@ -88,6 +88,9 @@ export default function AdminClients() {
     setError('');
     setMsg('');
     try {
+      const logoUrl = form.logo
+        ? await uploadImageFile('ADMIN', form.logo, { category: 'logos', prefix: form.brand_name || form.company_name || 'client-logo', maxSize: 720 })
+        : undefined;
       const payload = {
         company_name: form.company_name,
         brand_name: form.brand_name || form.company_name,
@@ -100,7 +103,7 @@ export default function AdminClients() {
         allow_campaign_creation: form.allow_campaign_creation,
         allow_assignment_requests: form.allow_assignment_requests,
         allow_support_requests: form.allow_support_requests,
-        logo: form.logo || undefined,
+        logo: logoUrl || undefined,
         initial_user: form.owner_email ? {
           name: form.owner_name || form.contact_person,
           email: form.owner_email,
@@ -398,7 +401,7 @@ export default function AdminClients() {
                   <td><strong>{c.client_code}</strong></td>
                   <td>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      {c.logo_url && <img src={c.logo_url} alt="" style={{ width: 28, height: 28, borderRadius: 6, objectFit: 'cover' }} />}
+                      {c.logo_url && <img src={apiUrl(c.logo_url)} alt="" style={{ width: 28, height: 28, borderRadius: 6, objectFit: 'cover' }} />}
                       <div style={{ fontWeight: 700 }}>{c.company_name}</div>
                     </div>
                   </td>
@@ -455,8 +458,8 @@ export default function AdminClients() {
                 </div>
                 <div className="field">
                   <label>Client Logo</label>
-                  <input className="input" type="file" accept="image/*" onChange={async (e) => {
-                    if (e.target.files?.[0]) setForm({ ...form, logo: await fileToDataUrl(e.target.files[0]) });
+                  <input className="input" type="file" accept="image/*" onChange={(e) => {
+                    if (e.target.files?.[0]) setForm({ ...form, logo: e.target.files[0] });
                   }} />
                 </div>
               </div>

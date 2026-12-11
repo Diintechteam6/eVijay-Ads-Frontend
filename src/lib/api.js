@@ -158,7 +158,13 @@ export function fileToDataUrl(file) {
   });
 }
 
-export async function compressImageToDataUrl(file, { maxSize = 720, quality = 0.82 } = {}) {
+export async function compressImageToDataUrl(file, optionsOrMaxSize = {}, maybeQuality) {
+  const opts = typeof optionsOrMaxSize === 'number'
+    ? { maxSize: optionsOrMaxSize, quality: typeof maybeQuality === 'number' ? maybeQuality : 0.82 }
+    : optionsOrMaxSize || {};
+  const maxSize = opts.maxSize ?? 720;
+  const quality = opts.quality ?? 0.82;
+
   const raw = await fileToDataUrl(file);
   if (!raw || typeof raw !== 'string' || !raw.startsWith('data:image/') || raw.startsWith('data:image/svg+xml')) {
     return raw;
@@ -199,4 +205,128 @@ export async function compressImageToDataUrl(file, { maxSize = 720, quality = 0.
     img.onerror = () => resolve(raw);
     img.src = raw;
   });
+}
+
+async function optimizeImageBlob(file, { maxSize = 1280, quality = 0.85 } = {}) {
+  if (
+    !file ||
+    typeof file !== 'object' ||
+    !file.type ||
+    !file.type.startsWith('image/') ||
+    file.type === 'image/svg+xml' ||
+    file.type === 'image/gif'
+  ) {
+    return { blob: file, filename: file?.name || 'upload.bin' };
+  }
+
+  // Keep already-small web-friendly images as-is
+  if (file.size <= 350 * 1024) {
+    return { blob: file, filename: file.name || 'image.jpg' };
+  }
+
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const blob = await new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          let { width, height } = img;
+          if (!width || !height) {
+            resolve(file);
+            return;
+          }
+          if (width > maxSize || height > maxSize) {
+            if (width >= height) {
+              height = Math.round((height * maxSize) / width);
+              width = maxSize;
+            } else {
+              width = Math.round((width * maxSize) / height);
+              height = maxSize;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(file);
+            return;
+          }
+          ctx.drawImage(img, 0, 0, width, height);
+          canvas.toBlob(
+            (out) => resolve(out || file),
+            'image/jpeg',
+            quality
+          );
+        } catch {
+          resolve(file);
+        }
+      };
+      img.onerror = () => resolve(file);
+      img.src = objectUrl;
+    });
+    const baseName = (file.name || 'image').replace(/\.[^.]+$/, '');
+    const filename = blob === file ? (file.name || 'image.jpg') : `${baseName}.jpg`;
+    return { blob, filename };
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+export async function uploadImageFile(
+  portal,
+  fileOrUrl,
+  { category = 'creatives', prefix = 'asset', onboarding = false, maxSize = 1280, quality = 0.85 } = {}
+) {
+  if (!fileOrUrl) return '';
+  if (typeof fileOrUrl === 'string') return fileOrUrl;
+
+  const { blob, filename } = await optimizeImageBlob(fileOrUrl, { maxSize, quality });
+  const buildFormData = () => {
+    const fd = new FormData();
+    fd.append('image', blob, filename);
+    fd.append('category', category);
+    fd.append('prefix', prefix);
+    return fd;
+  };
+
+  const session = portal ? getStoredSession(portal) : null;
+  const headers = {};
+  if (!onboarding && session?.access_token) {
+    headers.Authorization = `Bearer ${session.access_token}`;
+  }
+
+  const endpoint = apiUrl(onboarding ? '/api/upload/onboarding' : '/api/upload');
+  let res = await fetch(endpoint, {
+    method: 'POST',
+    headers,
+    body: buildFormData()
+  });
+
+  if (res.status === 401 && !onboarding && session?.refresh_token) {
+    const refreshRes = await fetch(apiUrl('/api/auth/refresh'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: session.refresh_token })
+    });
+    if (refreshRes.ok) {
+      const refData = await refreshRes.json();
+      const updated = { ...session, access_token: refData.access_token };
+      saveStoredSession(portal, updated);
+      headers.Authorization = `Bearer ${refData.access_token}`;
+      res = await fetch(endpoint, {
+        method: 'POST',
+        headers,
+        body: buildFormData()
+      });
+    } else {
+      clearStoredSession(portal);
+    }
+  }
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || `Image upload failed (${res.status})`);
+  }
+  return data.url || '';
 }

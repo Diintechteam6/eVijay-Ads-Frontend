@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { apiRequest, fileToDataUrl, formatDateTime, formatRelativeTime, getStoredSession } from '../../lib/api';
+import { apiRequest, formatDateTime, formatRelativeTime, getStoredSession, uploadImageFile } from '../../lib/api';
 import { createPortalSocket } from '../../lib/socket';
 import { ApprovalBadge, AssignmentStatusBadge, GpsFreshnessBadge } from '../../components/Badges';
 import { ActionMenu, AdminConfirmPage, AdminLatestFooter, AdminLoader, AdminSubPageHeader } from '../../components/AdminUi';
@@ -205,7 +205,22 @@ export default function AdminPartnersVehicles({ mode = 'partners', onOpenPartner
     e.preventDefault();
     setError('');
     try {
-      const res = await apiRequest('ADMIN', '/api/admin/partners', { method: 'POST', body: newPartner });
+      const [driverPhotoUrl, vehiclePhotoUrl] = await Promise.all([
+        newPartner.driver_photo
+          ? uploadImageFile('ADMIN', newPartner.driver_photo, { category: 'partners', prefix: newPartner.mobile || 'driver', maxSize: 720 })
+          : Promise.resolve(''),
+        newPartner.vehicle_photo
+          ? uploadImageFile('ADMIN', newPartner.vehicle_photo, { category: 'vehicles', prefix: newPartner.registration_number || 'vehicle', maxSize: 1080 })
+          : Promise.resolve('')
+      ]);
+      const res = await apiRequest('ADMIN', '/api/admin/partners', {
+        method: 'POST',
+        body: {
+          ...newPartner,
+          driver_photo: driverPhotoUrl || undefined,
+          vehicle_photo: vehiclePhotoUrl || undefined
+        }
+      });
       setMsg(`Onboarded ${res.partner.partner_code} & vehicle ${res.vehicle.vehicle_code}`);
       setShowAddPartner(false);
       setNewPartner({
@@ -757,11 +772,11 @@ export default function AdminPartnersVehicles({ mode = 'partners', onOpenPartner
                 <div className="field"><label>City *</label><input className="input" required readOnly={Boolean(assignedCity)} value={newPartner.city} onChange={(e) => setNewPartner({ ...newPartner, city: e.target.value })} /></div>
                 <div className="field"><label>Operating Zone</label><input className="input" value={newPartner.operating_zone} onChange={(e) => setNewPartner({ ...newPartner, operating_zone: e.target.value })} /></div>
                 <div className="field"><label>UPI ID (Encrypted at rest)</label><input className="input" value={newPartner.upi_id} onChange={(e) => setNewPartner({ ...newPartner, upi_id: e.target.value })} placeholder="name@upi" /></div>
-                <div className="field"><label>Driver Photo</label><input className="input" type="file" accept="image/*" onChange={async (e) => {
-                  if (e.target.files?.[0]) setNewPartner({ ...newPartner, driver_photo: await fileToDataUrl(e.target.files[0]) });
+                <div className="field"><label>Driver Photo</label><input className="input" type="file" accept="image/*" onChange={(e) => {
+                  if (e.target.files?.[0]) setNewPartner({ ...newPartner, driver_photo: e.target.files[0] });
                 }} /></div>
-                <div className="field"><label>Vehicle Photo</label><input className="input" type="file" accept="image/*" onChange={async (e) => {
-                  if (e.target.files?.[0]) setNewPartner({ ...newPartner, vehicle_photo: await fileToDataUrl(e.target.files[0]) });
+                <div className="field"><label>Vehicle Photo</label><input className="input" type="file" accept="image/*" onChange={(e) => {
+                  if (e.target.files?.[0]) setNewPartner({ ...newPartner, vehicle_photo: e.target.files[0] });
                 }} /></div>
               </div>
               <label style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center', marginBottom: 14 }}>

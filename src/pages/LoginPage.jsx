@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import GoogleSignInButton from '../components/GoogleSignInButton';
 import PartnerInstallPopup from '../components/PartnerInstallPopup';
-import { apiRequest, compressImageToDataUrl, saveStoredSession } from '../lib/api';
+import { apiRequest, saveStoredSession, uploadImageFile } from '../lib/api';
 import { savePartnerLang } from '../portals/partner/partnerI18n';
 
 const ROLE_META_BY_LANG = {
@@ -481,9 +481,31 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
     }
     setLoading(true);
     try {
+      const [photo1Url, photo2Url] = await Promise.all([
+        regForm.vehicle_photo
+          ? uploadImageFile(null, regForm.vehicle_photo, {
+              category: 'vehicles',
+              prefix: regForm.registration_number || 'vehicle-1',
+              onboarding: true,
+              maxSize: 1080
+            })
+          : Promise.resolve(''),
+        regForm.vehicle_photo_2
+          ? uploadImageFile(null, regForm.vehicle_photo_2, {
+              category: 'vehicles',
+              prefix: `${regForm.registration_number || 'vehicle'}-2`,
+              onboarding: true,
+              maxSize: 1080
+            })
+          : Promise.resolve('')
+      ]);
       const res = await apiRequest(null, '/api/auth/partner/register', {
         method: 'POST',
-        body: regForm,
+        body: {
+          ...regForm,
+          vehicle_photo: photo1Url || undefined,
+          vehicle_photo_2: photo2Url || undefined
+        },
         skipAuth: true
       });
       setMsg(ui.regSuccess(res.partner_code, res.vehicle_code));
@@ -869,9 +891,9 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
                           type="file"
                           accept="image/*"
                           required
-                          onChange={async (e) => {
+                          onChange={(e) => {
                             if (e.target.files?.[0]) {
-                              setRegForm({ ...regForm, vehicle_photo: await compressImageToDataUrl(e.target.files[0], { maxSize: 900, quality: 0.82 }) });
+                              setRegForm({ ...regForm, vehicle_photo: e.target.files[0] });
                             }
                           }}
                         />
@@ -883,9 +905,9 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
                           type="file"
                           accept="image/*"
                           required
-                          onChange={async (e) => {
+                          onChange={(e) => {
                             if (e.target.files?.[0]) {
-                              setRegForm({ ...regForm, vehicle_photo_2: await compressImageToDataUrl(e.target.files[0], { maxSize: 900, quality: 0.82 }) });
+                              setRegForm({ ...regForm, vehicle_photo_2: e.target.files[0] });
                             }
                           }}
                         />

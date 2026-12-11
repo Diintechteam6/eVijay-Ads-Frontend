@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { apiRequest, fileToDataUrl, formatCurrency, formatDate, getStoredSession } from '../../lib/api';
+import { apiRequest, apiUrl, formatCurrency, formatDate, getStoredSession, uploadImageFile } from '../../lib/api';
 import { ApprovalBadge } from '../../components/Badges';
 import { ActionMenu, AdminConfirmPage, AdminLatestFooter, AdminLoader, AdminSubPageHeader } from '../../components/AdminUi';
 import { getVisibleLatest } from '../../lib/adminHelpers';
@@ -116,8 +116,11 @@ export default function AdminCampaigns() {
     setError('');
     setMsg('');
     try {
+      const initialArtworkUrl = form.creative_title && form.creative_artwork
+        ? await uploadImageFile('ADMIN', form.creative_artwork, { category: 'creatives', prefix: form.creative_title || 'creative', maxSize: 1400 })
+        : undefined;
       const payload = {
-        client_id: Number(form.client_id),
+        client_id: form.client_id,
         name: form.name,
         objective: form.objective,
         city: form.city,
@@ -132,7 +135,7 @@ export default function AdminCampaigns() {
         default_partner_daily_rate: Number(form.default_partner_daily_rate),
         initial_creative: form.creative_title ? {
           title: form.creative_title,
-          artwork: form.creative_artwork || undefined,
+          artwork: initialArtworkUrl || undefined,
           cover_size: form.cover_size,
           material: form.material,
           print_vendor: form.print_vendor
@@ -152,9 +155,12 @@ export default function AdminCampaigns() {
     const targetCampaign = actionPage?.data?.campaign || actionPage?.campaign;
     if (!targetCampaign) return;
     try {
+      const artworkUrl = creativeForm.artwork
+        ? await uploadImageFile('ADMIN', creativeForm.artwork, { category: 'creatives', prefix: creativeForm.title || 'creative', maxSize: 1400 })
+        : '';
       await apiRequest('ADMIN', `/api/admin/campaigns/${targetCampaign.id}/creatives`, {
         method: 'POST',
-        body: creativeForm
+        body: { ...creativeForm, artwork: artworkUrl || undefined }
       });
       setMsg('Creative added to campaign');
       setCreativeForm({ title: '', version: 'v1.0', artwork: '', cover_size: '12-inch Rear Stepney Cover', material: 'Weatherproof Vinyl Flex', print_vendor: '', production_batch: '', installation_notes: '' });
@@ -220,7 +226,7 @@ export default function AdminCampaigns() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 14 }}>
                   {selected.creatives.map((cr) => (
                     <div key={cr.id} style={{ display: 'flex', gap: 12, padding: 10, border: '1px solid var(--border)', borderRadius: 10, alignItems: 'center' }}>
-                      {cr.artwork_url && <img src={cr.artwork_url} alt={cr.title} style={{ width: 64, height: 64, borderRadius: 8, objectFit: 'cover' }} />}
+                      {cr.artwork_url && <img src={apiUrl(cr.artwork_url)} alt={cr.title} style={{ width: 64, height: 64, borderRadius: 8, objectFit: 'cover' }} />}
                       <div style={{ fontSize: 12 }}>
                         <div style={{ fontWeight: 700 }}>{cr.creative_code} · {cr.title} ({cr.version})</div>
                         <div>{cr.cover_size} · {cr.material}</div>
@@ -236,8 +242,8 @@ export default function AdminCampaigns() {
                     <div className="field"><label>Creative Title *</label><input className="input" required value={creativeForm.title} onChange={(e) => setCreativeForm({ ...creativeForm, title: e.target.value })} /></div>
                     <div className="field"><label>Version</label><input className="input" value={creativeForm.version} onChange={(e) => setCreativeForm({ ...creativeForm, version: e.target.value })} /></div>
                     <div className="field"><label>Print Vendor</label><input className="input" value={creativeForm.print_vendor} onChange={(e) => setCreativeForm({ ...creativeForm, print_vendor: e.target.value })} /></div>
-                    <div className="field"><label>Artwork Image</label><input className="input" type="file" accept="image/*" onChange={async (e) => {
-                      if (e.target.files?.[0]) setCreativeForm({ ...creativeForm, artwork: await fileToDataUrl(e.target.files[0]) });
+                    <div className="field"><label>Artwork Image</label><input className="input" type="file" accept="image/*" onChange={(e) => {
+                      if (e.target.files?.[0]) setCreativeForm({ ...creativeForm, artwork: e.target.files[0] });
                     }} /></div>
                   </div>
                   <button type="submit" className="btn btn-primary btn-sm">Add Creative</button>
@@ -369,8 +375,8 @@ export default function AdminCampaigns() {
               <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>Initial Stepney Cover Creative (Optional)</div>
               <div className="grid-2">
                 <div className="field"><label>Creative Title</label><input className="input" value={form.creative_title} onChange={(e) => setForm({ ...form, creative_title: e.target.value })} /></div>
-                <div className="field"><label>Artwork Upload</label><input className="input" type="file" accept="image/*" onChange={async (e) => {
-                  if (e.target.files?.[0]) setForm({ ...form, creative_artwork: await fileToDataUrl(e.target.files[0]) });
+                <div className="field"><label>Artwork Upload</label><input className="input" type="file" accept="image/*" onChange={(e) => {
+                  if (e.target.files?.[0]) setForm({ ...form, creative_artwork: e.target.files[0] });
                 }} /></div>
               </div>
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>

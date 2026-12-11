@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { apiRequest, fileToDataUrl, formatCurrency, formatDate, formatDateTime } from '../../lib/api';
+import { apiRequest, apiUrl, formatCurrency, formatDate, formatDateTime, uploadImageFile } from '../../lib/api';
 import { AssignmentStatusBadge, GpsFreshnessBadge } from '../../components/Badges';
 import { ActionMenu, AdminConfirmPage, AdminLatestFooter, AdminLoader, AdminSubPageHeader } from '../../components/AdminUi';
 import { getVisibleLatest } from '../../lib/adminHelpers';
@@ -278,12 +278,19 @@ export default function AdminAssignments() {
     const target = actionPage?.assignment;
     if (!target) return;
     try {
+      const photoUrl = verifyForm.photo
+        ? await uploadImageFile('ADMIN', verifyForm.photo, {
+            category: 'installations',
+            prefix: `ASN-${target.assignment_code || 'verify'}`,
+            maxSize: 1280
+          })
+        : undefined;
       await apiRequest('ADMIN', `/api/admin/assignments/${target.id}/verifications`, {
         method: 'POST',
         body: {
           verification_type: verifyForm.verification_type,
           installer_name: verifyForm.installer_name,
-          photo: verifyForm.photo || undefined,
+          photo: photoUrl || undefined,
           geo_lat: verifyForm.geo_lat ? Number(verifyForm.geo_lat) : undefined,
           geo_lng: verifyForm.geo_lng ? Number(verifyForm.geo_lng) : undefined,
           notes: verifyForm.notes
@@ -485,8 +492,8 @@ export default function AdminAssignments() {
             </div>
             <div className="field">
               <label>Photo Evidence</label>
-              <input className="input" type="file" accept="image/*" onChange={async (e) => {
-                if (e.target.files?.[0]) setVerifyForm({ ...verifyForm, photo: await fileToDataUrl(e.target.files[0]) });
+              <input className="input" type="file" accept="image/*" onChange={(e) => {
+                if (e.target.files?.[0]) setVerifyForm({ ...verifyForm, photo: e.target.files[0] });
               }} />
             </div>
             <div className="field"><label>Notes</label><textarea className="textarea" rows={2} value={verifyForm.notes} onChange={(e) => setVerifyForm({ ...verifyForm, notes: e.target.value })} /></div>
@@ -540,7 +547,7 @@ export default function AdminAssignments() {
             ) : (
               selectedHistory.verifications.map((v) => (
                 <div key={v.id} style={{ display: 'flex', gap: 12, padding: 10, border: '1px solid var(--border)', borderRadius: 8, marginBottom: 8 }}>
-                  {v.photo_url && <img src={v.photo_url} alt="" style={{ width: 64, height: 64, borderRadius: 8, objectFit: 'cover' }} />}
+                  {v.photo_url && <img src={apiUrl(v.photo_url)} alt="" style={{ width: 64, height: 64, borderRadius: 8, objectFit: 'cover' }} />}
                   <div style={{ fontSize: 12 }}>
                     <strong>{v.verification_type}</strong> by {v.installer_name} · {formatDateTime(v.verified_at)}
                     <div>{v.notes}</div>
