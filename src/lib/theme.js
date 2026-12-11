@@ -23,5 +23,5 @@ export function applyTheme(theme) {
 }
 
 export function initTheme() {
-  return applyTheme(getSavedTheme());
+  return applyTheme('light');
 }

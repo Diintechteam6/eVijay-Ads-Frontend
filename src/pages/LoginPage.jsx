@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import ThemeToggle from '../components/ThemeToggle';
 import GoogleSignInButton from '../components/GoogleSignInButton';
 import PartnerInstallPopup from '../components/PartnerInstallPopup';
 import { apiRequest, compressImageToDataUrl, getStoredSession, saveStoredSession } from '../lib/api';
@@ -428,7 +427,6 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
             <div style={{ fontWeight: 800, fontSize: 16, color: 'var(--text-strong)', lineHeight: 1.1 }}>eVijay Ads</div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-            <ThemeToggle compact />
             <button
               type="button"
               className="btn btn-sm"

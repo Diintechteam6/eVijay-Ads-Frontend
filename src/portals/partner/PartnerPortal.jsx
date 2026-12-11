@@ -1438,26 +1438,31 @@ export default function PartnerPortal({ onSwitchPortal }) {
                   <div style={{ fontWeight: 800, fontSize: 'var(--fs-base)', color: '#111827' }}>{t.currentAdOnVehicle}</div>
                   {uiState?.color === 'GREEN' && currentAd ? (
                     <div className="card" style={{ padding: 14 }}>
-                      <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
+                      <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
                         {currentAd.artwork_url ? (
-                          <img src={currentAd.artwork_url} alt={currentAd.creative_title} style={{ width: 92, height: 92, borderRadius: 12, objectFit: 'cover', border: '2px solid #542B4B' }} />
+                          <img
+                            src={currentAd.artwork_url}
+                            alt={currentAd.creative_title}
+                            style={{ width: 'clamp(58px, 16vw, 72px)', height: 'clamp(58px, 16vw, 72px)', borderRadius: 12, objectFit: 'cover', border: '2px solid #542B4B', flexShrink: 0 }}
+                          />
                         ) : (
-                          <VehicleMiniSvg color="#542B4B" size={92} />
-                        )}
-                        <div style={{ flex: 1, minWidth: 180 }}>
-                          <div style={{ fontWeight: 800, fontSize: 'var(--fs-lg)' }}>{currentAd.brand_name || currentAd.client_name}</div>
-                          <div style={{ fontSize: 'var(--fs-md)', color: '#374151', fontWeight: 600 }}>{currentAd.campaign_name}</div>
-                          {Array.isArray(currentAd.ad_spaces) && currentAd.ad_spaces.length > 0 && (
-                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
-                              {currentAd.ad_spaces.map((sp) => (
-                                <span key={sp} className="badge badge-blue" style={{ fontSize: 'var(--fs-2xs)' }}>{getAdSpaceLabel(sp, lang)}</span>
-                              ))}
-                            </div>
-                          )}
-                          <div style={{ display: 'inline-block', marginTop: 8, padding: '4px 12px', borderRadius: 999, background: '#542B4B', color: '#fff', fontSize: 'var(--fs-sm)', fontWeight: 800 }}>
-                            {t.daysRemainingRate(leftDays, formatCurrency(currentAd.partner_daily_rate))}
+                          <div style={{ flexShrink: 0 }}>
+                            <VehicleMiniSvg color="#542B4B" size={64} />
                           </div>
+                        )}
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontWeight: 800, fontSize: 'var(--fs-lg)', lineHeight: 1.2 }}>{currentAd.brand_name || currentAd.client_name}</div>
+                          <div style={{ fontSize: 'var(--fs-md)', color: '#374151', fontWeight: 600, marginTop: 2, lineHeight: 1.3 }}>{currentAd.campaign_name}</div>
                         </div>
+                      </div>
+
+                      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 10 }}>
+                        {Array.isArray(currentAd.ad_spaces) && currentAd.ad_spaces.map((sp) => (
+                          <span key={sp} className="badge badge-blue" style={{ fontSize: 'var(--fs-2xs)' }}>{getAdSpaceLabel(sp, lang)}</span>
+                        ))}
+                        <span style={{ display: 'inline-block', padding: '4px 11px', borderRadius: 999, background: '#542B4B', color: '#fff', fontSize: 'var(--fs-xs)', fontWeight: 800 }}>
+                          {t.daysRemainingRate(leftDays, formatCurrency(currentAd.partner_daily_rate))}
+                        </span>
                       </div>
 
                       <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid #e5ede7' }}>
@@ -2184,9 +2189,9 @@ export default function PartnerPortal({ onSwitchPortal }) {
           {activePage === 'settings' && profileData && (
             <div className="card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
               <h4 className="card-title" style={{ margin: 0 }}>{t.settingsTitle}</h4>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 14, paddingBottom: 10, borderBottom: '1px solid var(--border-subtle)', flexWrap: 'wrap' }}>
-                <ProfileAvatar key={profilePhotoSrc || 'settings-avatar'} src={profilePhotoSrc} initials={userInitials} name={partnerName} size={68} border="2.5px solid #542B4B" fontSize="var(--fs-xl)" />
-                <div style={{ flex: 1, minWidth: 160 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, paddingBottom: 10, borderBottom: '1px solid var(--border-subtle)' }}>
+                <ProfileAvatar key={profilePhotoSrc || 'settings-avatar'} src={profilePhotoSrc} initials={userInitials} name={partnerName} size={64} border="2.5px solid #542B4B" fontSize="var(--fs-xl)" />
+                <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontWeight: 800, fontSize: 'var(--fs-lg)', color: '#0f172a' }}>{partnerName}</div>
                   <div style={{ fontSize: 'var(--fs-xs)', color: '#64748b', marginBottom: 6 }}>{profileData.partner.partner_code}</div>
                   <label

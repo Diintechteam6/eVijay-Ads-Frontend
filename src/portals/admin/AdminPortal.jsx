@@ -7,7 +7,6 @@ import AdminPartnersVehicles from './AdminPartnersVehicles';
 import AdminAssignments from './AdminAssignments';
 import AdminPricing from './AdminPricing';
 import { AdminFinance, AdminSettingsAudit, AdminSupport } from './AdminFinanceSupport';
-import ThemeToggle from '../../components/ThemeToggle';
 
 export default function AdminPortal({ onSwitchPortal }) {
   const [session, setSession] = useState(() => getStoredSession('ADMIN'));
@@ -241,7 +240,6 @@ export default function AdminPortal({ onSwitchPortal }) {
             <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Every Ride, A Moving Advertisement.</span>
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <ThemeToggle />
             <span className="badge badge-blue">{user?.role_code}</span>
           </div>
         </header>

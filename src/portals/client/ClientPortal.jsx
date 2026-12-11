@@ -15,7 +15,6 @@ import { APP_ENV } from '../../lib/env';
 import { createPortalSocket } from '../../lib/socket';
 import { ApprovalBadge, AssignmentStatusBadge, GpsFreshnessBadge } from '../../components/Badges';
 import RouteMap from '../../components/RouteMap';
-import ThemeToggle from '../../components/ThemeToggle';
 import GoogleSignInButton from '../../components/GoogleSignInButton';
 import { CLIENT_I18N } from './clientI18n';
 
@@ -511,7 +510,6 @@ export default function ClientPortal({ onSwitchPortal }) {
             <button type="button" className="btn btn-sm lp-lang-btn" onClick={toggleLang}>
               {ct.langToggleBtn}
             </button>
-            <ThemeToggle />
             <button
               type="button"
               className="client-profile-trigger client-desktop-profile-btn"
@@ -1284,11 +1282,6 @@ export default function ClientPortal({ onSwitchPortal }) {
                 <button type="button" className="btn btn-sm lp-lang-btn" onClick={toggleLang}>
                   {ct.langToggleBtn}
                 </button>
-              </div>
-
-              <div className="mini-stat-tile client-drawer-mobile-only" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>{ct.themeLabel}</span>
-                <ThemeToggle />
               </div>
 
               <div className="client-drawer-mobile-only" style={{ display: 'flex', gap: 8, paddingTop: 8, borderTop: '1px solid var(--border)' }}>

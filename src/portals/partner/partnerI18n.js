@@ -300,7 +300,7 @@ export function getPartnerStrings(lang = 'hi') {
         buy: 'Buy Vehicle',
         sell: 'Sell Vehicle',
         vehicle: 'My Vehicle & Live GPS',
-        bookings: 'My Bookings (Service)',
+        bookings: 'Service',
         favorites: 'My Favorites',
         settings: 'Settings'
       },
@@ -525,7 +525,7 @@ export function getPartnerStrings(lang = 'hi') {
       navBuySell: 'Buy/Sell',
       drawerVehicle: 'My Vehicle',
       drawerEarnings: 'My Earnings (Ad)',
-      drawerBookings: 'My Bookings (Service)',
+      drawerBookings: 'Service',
       drawerFavs: 'My Favorites',
       drawerLang: 'Language: English',
       drawerLangSwitchBadge: 'हिंदी',
