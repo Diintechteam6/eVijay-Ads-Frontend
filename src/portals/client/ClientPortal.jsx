@@ -7,7 +7,6 @@ import {
   formatCurrency,
   formatDate,
   formatDateTime,
-  formatRelativeTime,
   getStoredSession,
   saveStoredSession
 } from '../../lib/api';
@@ -25,7 +24,10 @@ export default function ClientPortal({ onSwitchPortal }) {
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
 
-  const [tab, setTab] = useState('home'); // home | map | campaigns | billing | requests
+  const [tab, setTab] = useState('home'); // home | map | campaigns | billing | requests | campaign-detail | activity-detail | activity-list | map-vehicles
+  const [selectedOverviewCampaign, setSelectedOverviewCampaign] = useState(null);
+  const [selectedOverviewActivity, setSelectedOverviewActivity] = useState(null);
+  const [detailBackTab, setDetailBackTab] = useState('home');
   const [lang, setLang] = useState('en'); // en | hi
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [editingProfile, setEditingProfile] = useState(false);
@@ -396,7 +398,32 @@ export default function ClientPortal({ onSwitchPortal }) {
   function selectClientTab(nextTab) {
     setTab(nextTab);
     setSelectedVehicle(null);
+    setSelectedOverviewCampaign(null);
+    setSelectedOverviewActivity(null);
     setMobileMenuOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function openCampaignDetailPage(camp, fromTab = 'home') {
+    setDetailBackTab(fromTab);
+    setSelectedOverviewCampaign(camp);
+    setSelectedVehicle(null);
+    setTab('campaign-detail');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function openActivityDetailPage(act) {
+    setDetailBackTab('home');
+    setSelectedOverviewActivity(act);
+    setSelectedVehicle(null);
+    setTab('activity-detail');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function openVehicleDetailPage(assignmentId, fromTab = tab) {
+    setDetailBackTab(fromTab);
+    setTab('campaigns');
+    openVehicleDetail(assignmentId);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -418,10 +445,10 @@ export default function ClientPortal({ onSwitchPortal }) {
         </div>
         <div className="sidebar-nav">
           <div className="sidebar-section-label">{ct.sections.workspace}</div>
-          <button type="button" className={`nav-item ${tab === 'home' ? 'active' : ''}`} onClick={() => selectClientTab('home')}>
+          <button type="button" className={`nav-item ${['home', 'campaign-detail', 'activity-detail', 'activity-list'].includes(tab) ? 'active' : ''}`} onClick={() => selectClientTab('home')}>
             <span style={{ display: 'inline-flex' }}>{clientNavIcons.home}</span><span>{ct.tabs.homeFull}</span>
           </button>
-          <button type="button" className={`nav-item ${tab === 'map' ? 'active' : ''}`} onClick={() => selectClientTab('map')}>
+          <button type="button" className={`nav-item ${['map', 'map-vehicles'].includes(tab) ? 'active' : ''}`} onClick={() => selectClientTab('map')}>
             <span style={{ display: 'inline-flex' }}>{clientNavIcons.map}</span><span>{ct.tabs.map}</span>
           </button>
           <button type="button" className={`nav-item ${tab === 'campaigns' ? 'active' : ''}`} onClick={() => selectClientTab('campaigns')}>
@@ -473,7 +500,17 @@ export default function ClientPortal({ onSwitchPortal }) {
           <div style={{ minWidth: 0 }}>
             <div className="client-mobile-brand">{client?.brand_name || client?.company_name || APP_ENV.appName}</div>
             <div className="client-mobile-sub">
-              <span>{mobileNavTabs.find((m) => m.id === tab)?.label || ct.tabs.home}</span>
+              <span>
+                {tab === 'campaign-detail'
+                  ? ct.overview.campaignDetailTitle
+                  : tab === 'activity-detail'
+                    ? ct.overview.activityDetailTitle
+                    : tab === 'activity-list'
+                      ? ct.overview.allActivityTitle
+                      : tab === 'map-vehicles'
+                        ? ct.overview.allMapVehiclesTitle
+                        : mobileNavTabs.find((m) => m.id === tab)?.label || ct.tabs.home}
+              </span>
               {client?.gps_detail_level && <span className="client-mobile-gps-dot">• {client.gps_detail_level}</span>}
             </div>
           </div>
@@ -534,14 +571,11 @@ export default function ClientPortal({ onSwitchPortal }) {
           {msg && <div className="alert-banner alert-success">{msg}</div>}
 
           {tab === 'home' && summary && (
-            <div key="client-home" className="client-tab-pane" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div key="client-home" className="client-tab-pane" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div className="dash-welcome-bar">
                 <div>
                   <div style={{ fontSize: 'clamp(16px, 4vw, 19px)', fontWeight: 800, color: '#ffffff' }}>
                     {ct.welcomePrefix} {client?.brand_name || client?.company_name || 'Advertiser'}
-                  </div>
-                  <div style={{ fontSize: 12.5, color: '#FCE8E2', marginTop: 3, lineHeight: 1.45 }}>
-                    {ct.welcomeSub}
                   </div>
                 </div>
                 <div className="client-welcome-actions" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -559,7 +593,6 @@ export default function ClientPortal({ onSwitchPortal }) {
                     </span>
                   </div>
                   <div className="stat-value">{summary.active_campaigns}</div>
-                  <div className="stat-sub">{summary.total_campaigns} {ct.kpis.totalCampaigns}</div>
                 </div>
                 <div className="stat-card">
                   <div className="stat-card-head">
@@ -569,7 +602,6 @@ export default function ClientPortal({ onSwitchPortal }) {
                     </span>
                   </div>
                   <div className="stat-value">{summary.assigned_vehicles}</div>
-                  <div className="stat-sub">{ct.kpis.allTracked}</div>
                 </div>
                 <div className="stat-card">
                   <div className="stat-card-head">
@@ -578,8 +610,7 @@ export default function ClientPortal({ onSwitchPortal }) {
                       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12" /></svg>
                     </span>
                   </div>
-                  <div className="stat-value" style={{ color: 'var(--success)' }}>{summary.running_ads} {ct.kpis.runningSuffix}</div>
-                  <div className="stat-sub">{summary.stopped_ads} {ct.kpis.stoppedSuffix}</div>
+                  <div className="stat-value" style={{ color: 'var(--success)' }}>{summary.running_ads}</div>
                 </div>
                 <div className="stat-card">
                   <div className="stat-card-head">
@@ -589,112 +620,289 @@ export default function ClientPortal({ onSwitchPortal }) {
                     </span>
                   </div>
                   <div className="stat-value">{formatCurrency(summary.outstanding_balance)}</div>
-                  <div className="stat-sub">{ct.kpis.invoiced}: {formatCurrency(summary.total_invoiced)} · {ct.kpis.paid}: {formatCurrency(summary.total_paid)}</div>
                 </div>
               </div>
 
               <div className="dash-asymmetric-grid">
                 <div className="card client-overview-card">
-                  <h3 className="card-title">{ct.overview.campaignsTitle}</h3>
-                  {/* Desktop Table */}
-                  <div className="table-wrap client-desktop-table">
-                    <table className="data-table">
-                      <thead><tr><th>{ct.overview.colCampaign}</th><th>{ct.overview.colDates}</th><th>{ct.overview.colVehicles}</th><th>{ct.overview.colStatus}</th><th>{ct.overview.colReport}</th></tr></thead>
-                      <tbody>
-                        {homeData.campaigns.map((c) => (
-                          <tr key={c.id}>
-                            <td><strong>{c.name}</strong><div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{c.campaign_code} · {c.city}</div></td>
-                            <td style={{ fontSize: 12 }}>{formatDate(c.start_date)} → {formatDate(c.end_date)}</td>
-                            <td>{c.running_ads} / {c.assigned_vehicles}</td>
-                            <td><ApprovalBadge status={c.status} /></td>
-                            <td>
-                              <button type="button" className="btn btn-sm" onClick={() => triggerDownload(`/api/client/campaigns/${c.id}/report`)}>
-                                {ct.overview.downloadCsv}
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  {/* Clean Responsive Phone Campaign Cards */}
-                  <div className="client-mobile-campaign-list">
-                    {homeData.campaigns.length === 0 ? (
-                      <div className="empty-state">{ct.overview.noCampaigns}</div>
-                    ) : (
-                      homeData.campaigns.map((c) => (
-                        <div key={c.id} className="client-mobile-camp-card">
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
-                            <div style={{ minWidth: 0 }}>
-                              <div style={{ fontWeight: 800, fontSize: 13.5, color: 'var(--text-strong)' }}>{c.name}</div>
-                              <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 1 }}>{c.campaign_code} · {c.city}</div>
-                            </div>
-                            <ApprovalBadge status={c.status} />
-                          </div>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 8, paddingTop: 8, borderTop: '1px solid var(--border-subtle)', flexWrap: 'wrap' }}>
-                            <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-                              <strong style={{ color: 'var(--primary-mauve)' }}>{c.running_ads}/{c.assigned_vehicles}</strong> {ct.overview.colVehicles} · {formatDate(c.start_date)} → {formatDate(c.end_date)}
-                            </div>
-                            <button type="button" className="btn btn-sm btn-mauve" onClick={() => triggerDownload(`/api/client/campaigns/${c.id}/report`)}>
-                              {ct.overview.downloadCsv}
-                            </button>
-                          </div>
-                        </div>
-                      ))
+                  <div className="client-overview-head">
+                    <h3 className="card-title" style={{ margin: 0 }}>{ct.overview.campaignsTitle}</h3>
+                    {homeData.campaigns.length > 4 && (
+                      <button type="button" className="client-viewall-btn" onClick={() => selectClientTab('campaigns')}>
+                        {ct.overview.viewAll}
+                      </button>
                     )}
                   </div>
+                  {homeData.campaigns.length === 0 ? (
+                    <div className="empty-state">{ct.overview.noCampaigns}</div>
+                  ) : (
+                    <div className="client-overview-list">
+                      {homeData.campaigns.slice(0, 4).map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          className="client-overview-list-item"
+                          onClick={() => openCampaignDetailPage(c, 'home')}
+                        >
+                          <div style={{ minWidth: 0, textAlign: 'left' }}>
+                            <div className="client-ov-item-title">{c.name}</div>
+                            <div className="client-ov-item-sub">{c.city} · {c.running_ads}/{c.assigned_vehicles} {ct.overview.colVehicles}</div>
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                            <ApprovalBadge status={c.status} />
+                            <span className="client-ov-chevron">›</span>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 <div className="card client-overview-card">
-                  <h3 className="card-title">{ct.overview.recentTitle}</h3>
+                  <div className="client-overview-head">
+                    <h3 className="card-title" style={{ margin: 0 }}>{ct.overview.recentTitle}</h3>
+                    {homeData.recent_activity.length > 4 && (
+                      <button type="button" className="client-viewall-btn" onClick={() => selectClientTab('activity-list')}>
+                        {ct.overview.viewAll}
+                      </button>
+                    )}
+                  </div>
                   {homeData.recent_activity.length === 0 ? (
                     <div className="empty-state">{ct.overview.noActivity}</div>
                   ) : (
-                    homeData.recent_activity.map((act) => (
-                      <div key={act.id} className="client-activity-row">
-                        <div style={{ minWidth: 0 }}>
-                          <strong style={{ color: 'var(--text-strong)' }}>{act.masked_identifier}</strong> · {act.campaign_name}
-                          <div style={{ color: 'var(--text-muted)', marginTop: 2 }}>
-                            {act.old_status || 'NEW'} → <strong style={{ color: 'var(--accent-coral)' }}>{act.new_status}</strong> {act.reason ? `(${act.reason})` : ''}
+                    <div className="client-overview-list">
+                      {homeData.recent_activity.slice(0, 4).map((act) => (
+                        <button
+                          key={act.id}
+                          type="button"
+                          className="client-overview-list-item"
+                          onClick={() => openActivityDetailPage(act)}
+                        >
+                          <div style={{ minWidth: 0, textAlign: 'left' }}>
+                            <div className="client-ov-item-title">{act.masked_identifier}</div>
+                            <div className="client-ov-item-sub">
+                              {act.old_status || 'NEW'} → <strong style={{ color: 'var(--accent-coral)' }}>{act.new_status}</strong>
+                            </div>
                           </div>
-                        </div>
-                        <span className="client-activity-time">{formatDateTime(act.changed_at)}</span>
-                      </div>
-                    ))
+                          <span className="client-ov-chevron">›</span>
+                        </button>
+                      ))}
+                    </div>
                   )}
                 </div>
               </div>
             </div>
           )}
 
+          {tab === 'campaign-detail' && selectedOverviewCampaign && (() => {
+            const fullCamp = campaignsData.find((c) => String(c.id) === String(selectedOverviewCampaign.id));
+            const campVehicles = fullCamp?.vehicles || selectedOverviewCampaign.vehicles || [];
+            const runningCount = selectedOverviewCampaign.running_ads ?? campVehicles.filter((v) => v.status === 'ACTIVE').length;
+            const totalCount = selectedOverviewCampaign.assigned_vehicles ?? campVehicles.length;
+            return (
+              <div key="client-campaign-detail" className="client-tab-pane" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                <div className="card">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
+                    <button type="button" className="btn btn-sm" onClick={() => selectClientTab(detailBackTab === 'campaigns' ? 'campaigns' : 'home')}>
+                      {detailBackTab === 'campaigns' ? ct.overview.backBtn : ct.overview.backToOverview}
+                    </button>
+                    <button type="button" className="btn btn-sm btn-mauve" onClick={() => triggerDownload(`/api/client/campaigns/${selectedOverviewCampaign.id}/report`)}>
+                      {ct.overview.downloadCsv}
+                    </button>
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, flexWrap: 'wrap' }}>
+                    <div>
+                      <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--accent-coral)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                        {ct.overview.campaignDetailTitle}
+                      </div>
+                      <h2 style={{ margin: '2px 0 4px', fontSize: 20, color: 'var(--text-strong)' }}>{selectedOverviewCampaign.name}</h2>
+                      <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+                        {selectedOverviewCampaign.campaign_code} · {selectedOverviewCampaign.city}
+                      </div>
+                    </div>
+                    <ApprovalBadge status={selectedOverviewCampaign.status} />
+                  </div>
+
+                  <div className="mini-stat-grid" style={{ marginTop: 14 }}>
+                    <div className="mini-stat-tile">
+                      <div className="stat-label">{ct.overview.durationLabel}</div>
+                      <div style={{ fontSize: 13, fontWeight: 700, marginTop: 3 }}>
+                        {formatDate(selectedOverviewCampaign.start_date)} → {formatDate(selectedOverviewCampaign.end_date)}
+                      </div>
+                    </div>
+                    <div className="mini-stat-tile">
+                      <div className="stat-label">{ct.overview.colVehicles}</div>
+                      <div style={{ fontSize: 13, fontWeight: 700, marginTop: 3 }}>
+                        {runningCount} / {totalCount}
+                      </div>
+                    </div>
+                    <div className="mini-stat-tile">
+                      <div className="stat-label">{ct.overview.targetAreasLabel}</div>
+                      <div style={{ fontSize: 13, fontWeight: 700, marginTop: 3 }}>
+                        {selectedOverviewCampaign.target_areas || selectedOverviewCampaign.city}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="card">
+                  <h3 className="card-title">{ct.tabs.campaignsFull} ({campVehicles.length})</h3>
+                  {campVehicles.length === 0 ? (
+                    <div className="empty-state">{ct.overview.noCampaigns}</div>
+                  ) : (
+                    <div className="client-overview-list">
+                      {campVehicles.map((v) => (
+                        <div key={v.assignment_id} className="client-mobile-camp-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontWeight: 800, fontSize: 13.5, color: 'var(--text-strong)' }}>{v.masked_identifier}</div>
+                            <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+                              {v.operating_zone || v.city} · {v.active_days} days · {v.physical_verified ? 'Verified' : 'Pending'}
+                            </div>
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                            <AssignmentStatusBadge status={v.status} />
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-primary"
+                              onClick={() => openVehicleDetailPage(v.assignment_id, 'campaigns')}
+                            >
+                              {ct.overview.inspectVehicleBtn}
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
+
+          {tab === 'activity-detail' && selectedOverviewActivity && (() => {
+            const matchedVehicle = selectedOverviewActivity.assignment_id
+              ? { assignment_id: selectedOverviewActivity.assignment_id }
+              : campaignScopedVehicles.find((v) => v.masked_identifier === selectedOverviewActivity.masked_identifier);
+            return (
+              <div key="client-activity-detail" className="client-tab-pane" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                <div className="card">
+                  <div style={{ marginBottom: 12 }}>
+                    <button type="button" className="btn btn-sm" onClick={() => selectClientTab('home')}>
+                      {ct.overview.backToOverview}
+                    </button>
+                  </div>
+                  <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--accent-coral)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                    {ct.overview.activityDetailTitle}
+                  </div>
+                  <h2 style={{ margin: '4px 0 6px', fontSize: 20, color: 'var(--text-strong)' }}>
+                    {selectedOverviewActivity.masked_identifier}
+                  </h2>
+                  <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 14 }}>
+                    {selectedOverviewActivity.campaign_name || ct.tabs.campaignsFull}
+                  </div>
+
+                  <div className="mini-stat-grid">
+                    <div className="mini-stat-tile">
+                      <div className="stat-label">{ct.overview.colStatus}</div>
+                      <div style={{ fontSize: 13.5, fontWeight: 800, marginTop: 4 }}>
+                        {selectedOverviewActivity.old_status || 'NEW'} → <span style={{ color: 'var(--accent-coral)' }}>{selectedOverviewActivity.new_status}</span>
+                      </div>
+                    </div>
+                    <div className="mini-stat-tile">
+                      <div className="stat-label">{ct.overview.timeLabel}</div>
+                      <div style={{ fontSize: 13, fontWeight: 700, marginTop: 4 }}>
+                        {formatDateTime(selectedOverviewActivity.changed_at)}
+                      </div>
+                    </div>
+                    <div className="mini-stat-tile">
+                      <div className="stat-label">{ct.overview.reasonLabel}</div>
+                      <div style={{ fontSize: 13, fontWeight: 600, marginTop: 4 }}>
+                        {selectedOverviewActivity.reason || 'Status updated'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: 10, marginTop: 16, flexWrap: 'wrap' }}>
+                    {matchedVehicle?.assignment_id && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-primary"
+                        onClick={() => {
+                          setTab('campaigns');
+                          openVehicleDetail(matchedVehicle.assignment_id);
+                        }}
+                      >
+                        {ct.overview.inspectVehicleBtn}
+                      </button>
+                    )}
+                    <button type="button" className="btn btn-sm btn-mauve" onClick={() => selectClientTab('map')}>
+                      {ct.btnLiveMap}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
+          {tab === 'activity-list' && homeData && (
+            <div key="client-activity-list" className="client-tab-pane" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div className="card">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
+                  <h3 className="card-title" style={{ margin: 0 }}>{ct.overview.allActivityTitle} ({homeData.recent_activity.length})</h3>
+                  <button type="button" className="btn btn-sm" onClick={() => selectClientTab('home')}>
+                    {ct.overview.backToOverview}
+                  </button>
+                </div>
+                {homeData.recent_activity.length === 0 ? (
+                  <div className="empty-state">{ct.overview.noActivity}</div>
+                ) : (
+                  <div className="client-overview-list">
+                    {homeData.recent_activity.map((act) => (
+                      <button
+                        key={act.id}
+                        type="button"
+                        className="client-overview-list-item"
+                        onClick={() => openActivityDetailPage(act)}
+                      >
+                        <div style={{ minWidth: 0, textAlign: 'left' }}>
+                          <div className="client-ov-item-title">{act.masked_identifier} · {act.campaign_name}</div>
+                          <div className="client-ov-item-sub">
+                            {act.old_status || 'NEW'} → <strong style={{ color: 'var(--accent-coral)' }}>{act.new_status}</strong> · {formatDateTime(act.changed_at)}
+                          </div>
+                        </div>
+                        <span className="client-ov-chevron">›</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
           {tab === 'map' && (
-            <div key="client-map" className="client-tab-pane" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div key="client-map" className="client-tab-pane" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div className="grid-4 client-kpi-grid">
                 <div className="stat-card">
                   <div className="stat-label">{ct.map.vehiclesOnAds}</div>
                   <div className="stat-value">{allAssignedMapVehicles.length}</div>
-                  <div className="stat-sub">{allAssignedMapVehicles.filter((v) => v.ad_status === 'ACTIVE').length} {ct.map.runningAds}</div>
                 </div>
                 <div className="stat-card">
                   <div className="stat-label">{ct.map.liveGpsCity}</div>
                   <div className="stat-value" style={{ color: 'var(--success)' }}>
                     {allAssignedMapVehicles.filter((v) => v.gps_freshness?.status === 'ONLINE').length} {ct.map.liveSuffix}
                   </div>
-                  <div className="stat-sub">{ct.map.recentCoords}</div>
                 </div>
                 <div className="stat-card">
                   <div className="stat-label">{ct.map.staleGps}</div>
                   <div className="stat-value" style={{ color: 'var(--warning-text)' }}>
                     {allAssignedMapVehicles.filter((v) => v.gps_freshness?.status === 'STALE').length} {ct.map.staleSuffix}
                   </div>
-                  <div className="stat-sub">{ct.map.staleSub}</div>
                 </div>
                 <div className="stat-card">
                   <div className="stat-label">{ct.map.gpsOff}</div>
                   <div className="stat-value" style={{ color: 'var(--text-muted)' }}>
                     {allAssignedMapVehicles.filter((v) => !v.gps_freshness || v.gps_freshness.status === 'UNAVAILABLE').length} {ct.map.offSuffix}
                   </div>
-                  <div className="stat-sub">{ct.gpsPolicy}: {client?.gps_detail_level || 'PRECISE'}</div>
                 </div>
               </div>
 
@@ -702,8 +910,8 @@ export default function ClientPortal({ onSwitchPortal }) {
                 <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
                   <select className="select" style={{ width: 'auto' }} value={mapCityFilter} onChange={(e) => { setMapCityFilter(e.target.value); setSelectedMapVehicle(null); }}>
                     <option value="">All Cities ({campaignScopedVehicles.length})</option>
-                    {mapCityOptions.map((ct) => (
-                      <option key={ct.label} value={ct.label}>{ct.label} ({ct.count})</option>
+                    {mapCityOptions.map((cOpt) => (
+                      <option key={cOpt.label} value={cOpt.label}>{cOpt.label} ({cOpt.count})</option>
                     ))}
                   </select>
                   <select className="select" style={{ width: 'auto' }} value={mapCampaignFilter} onChange={(e) => { setMapCampaignFilter(e.target.value); setSelectedMapVehicle(null); }}>
@@ -743,7 +951,7 @@ export default function ClientPortal({ onSwitchPortal }) {
               <div className="client-map-split">
                 <div className="card" style={{ padding: 14 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, gap: 8 }}>
-                    <h3 className="card-title" style={{ margin: 0 }}>{ct.map.cityMapHeading} ({filteredMapVehicles.length} {ct.map.vehiclesUnit})</h3>
+                    <h3 className="card-title" style={{ margin: 0 }}>{ct.map.cityMapHeading} ({filteredMapVehicles.length})</h3>
                     <span className="client-mobile-hide" style={{ fontSize: 12, color: 'var(--text-muted)' }}>{ct.map.pinHint}</span>
                   </div>
                   <RouteMap
@@ -752,7 +960,7 @@ export default function ClientPortal({ onSwitchPortal }) {
                     gaps={showMapRoute && selectedMapRoute ? selectedMapRoute.tracking_gaps : []}
                     gpsDetailLevel={client?.gps_detail_level || 'PRECISE'}
                     cityHint={mapCityFilter}
-                    height={430}
+                    height={390}
                     selectedVehicleId={selectedMapVehicle?.id}
                     onSelectVehicle={(v) => { setSelectedMapRoute(null); setSelectedMapVehicle(v); }}
                   />
@@ -772,12 +980,7 @@ export default function ClientPortal({ onSwitchPortal }) {
                       <div style={{ fontSize: 12 }}>
                         <div style={{ fontWeight: 700, fontSize: 14 }}>{selectedMapVehicle.masked_identifier}</div>
                         <div style={{ color: 'var(--text-muted)' }}>
-                          Campaign: <strong>{selectedMapVehicle.active_campaign_name}</strong> · Zone: {selectedMapVehicle.operating_zone || selectedMapVehicle.city}
-                          {' · '}{selectedMapVehicle.vehicle_category === 'TAXI_CAB' ? 'Taxi / Cab' : 'E-Rickshaw'}
-                          {selectedMapVehicle.ad_spaces?.length > 0 ? ` (${selectedMapVehicle.ad_spaces.join(', ')})` : ''}
-                        </div>
-                        <div style={{ color: 'var(--text-muted)', marginTop: 2 }}>
-                          Last Update: {formatDateTime(selectedMapVehicle.last_gps_at)} ({formatRelativeTime(selectedMapVehicle.last_gps_at)}) · Active Days: {selectedMapVehicle.active_days}
+                          {selectedMapVehicle.operating_zone || selectedMapVehicle.city} · {selectedMapVehicle.active_campaign_name}
                         </div>
                       </div>
                       <div className="client-date-bar" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -786,55 +989,79 @@ export default function ClientPortal({ onSwitchPortal }) {
                         <button
                           type="button"
                           className="btn btn-sm btn-primary"
-                          onClick={() => {
-                            setTab('campaigns');
-                            openVehicleDetail(selectedMapVehicle.assignment_id);
-                          }}
+                          onClick={() => openVehicleDetailPage(selectedMapVehicle.assignment_id, 'map')}
                         >
-                          Route & Timeline →
+                          {ct.overview.inspectVehicleBtn}
                         </button>
                       </div>
                     </div>
                   )}
                 </div>
 
-                <div className="card" style={{ padding: 14, display: 'flex', flexDirection: 'column', maxHeight: 560 }}>
-                  <h4 className="card-title" style={{ marginBottom: 10 }}>Assigned Vehicles ({filteredMapVehicles.length})</h4>
-                  <div style={{ overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    {filteredMapVehicles.length === 0 ? (
-                      <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>No vehicles match the selected filter.</div>
-                    ) : (
-                      filteredMapVehicles.map((v) => {
-                        const isSel = selectedMapVehicle?.id === v.id;
-                        return (
-                          <div
-                            key={v.id}
-                            onClick={() => { setSelectedMapRoute(null); setSelectedMapVehicle(v); }}
-                            style={{
-                              padding: 10,
-                              borderRadius: 9,
-                              border: isSel ? '2px solid var(--accent-coral)' : '1px solid var(--border)',
-                              background: isSel ? 'var(--light-pink)' : 'var(--surface)',
-                              cursor: 'pointer',
-                              fontSize: 12
-                            }}
-                          >
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                              <strong>{v.masked_identifier}</strong>
-                              <AssignmentStatusBadge status={v.ad_status} />
-                            </div>
-                            <div style={{ color: 'var(--text-muted)', marginBottom: 4 }}>
-                              {v.operating_zone || 'City'} ({v.city}) · {v.active_campaign_name}
-                            </div>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                              <GpsFreshnessBadge freshness={v.gps_freshness} />
-                              <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{formatDateTime(v.last_gps_at)}</span>
-                            </div>
-                          </div>
-                        );
-                      })
+                <div className="card client-overview-card">
+                  <div className="client-overview-head">
+                    <h4 className="card-title" style={{ margin: 0 }}>{ct.map.assignedVehicles} ({filteredMapVehicles.length})</h4>
+                    {filteredMapVehicles.length > 4 && (
+                      <button type="button" className="client-viewall-btn" onClick={() => setTab('map-vehicles')}>
+                        {ct.overview.viewAll}
+                      </button>
                     )}
                   </div>
+                  {filteredMapVehicles.length === 0 ? (
+                    <div className="empty-state">No vehicles match the selected filter.</div>
+                  ) : (
+                    <div className="client-overview-list">
+                      {filteredMapVehicles.slice(0, 4).map((v) => (
+                        <button
+                          key={v.id}
+                          type="button"
+                          className="client-overview-list-item"
+                          onClick={() => openVehicleDetailPage(v.assignment_id, 'map')}
+                        >
+                          <div style={{ minWidth: 0, textAlign: 'left' }}>
+                            <div className="client-ov-item-title">{v.masked_identifier}</div>
+                            <div className="client-ov-item-sub">{v.operating_zone || v.city}</div>
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                            <GpsFreshnessBadge freshness={v.gps_freshness} />
+                            <span className="client-ov-chevron">›</span>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {tab === 'map-vehicles' && (
+            <div key="client-map-vehicles" className="client-tab-pane" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div className="card">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
+                  <h3 className="card-title" style={{ margin: 0 }}>{ct.overview.allMapVehiclesTitle} ({filteredMapVehicles.length})</h3>
+                  <button type="button" className="btn btn-sm" onClick={() => selectClientTab('map')}>
+                    {ct.overview.backBtn}
+                  </button>
+                </div>
+                <div className="client-overview-list">
+                  {filteredMapVehicles.map((v) => (
+                    <button
+                      key={v.id}
+                      type="button"
+                      className="client-overview-list-item"
+                      onClick={() => openVehicleDetailPage(v.assignment_id, 'map')}
+                    >
+                      <div style={{ minWidth: 0, textAlign: 'left' }}>
+                        <div className="client-ov-item-title">{v.masked_identifier} · {v.active_campaign_name}</div>
+                        <div className="client-ov-item-sub">{v.operating_zone || v.city} · {formatDateTime(v.last_gps_at)}</div>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                        <GpsFreshnessBadge freshness={v.gps_freshness} />
+                        <span className="client-ov-chevron">›</span>
+                      </div>
+                    </button>
+                  ))}
                 </div>
               </div>
             </div>
@@ -910,7 +1137,7 @@ export default function ClientPortal({ onSwitchPortal }) {
                               <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>{formatDateTime(v.last_gps_at)}</div>
                             </td>
                             <td>
-                              <button type="button" className="btn btn-sm btn-primary" onClick={() => openVehicleDetail(v.assignment_id)}>
+                              <button type="button" className="btn btn-sm btn-primary" onClick={() => openVehicleDetailPage(v.assignment_id, 'campaigns')}>
                                 Route & Timeline
                               </button>
                             </td>
@@ -928,7 +1155,17 @@ export default function ClientPortal({ onSwitchPortal }) {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               <div className="card client-filter-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
                 <div>
-                  <button type="button" className="btn btn-sm" style={{ marginBottom: 6 }} onClick={() => setSelectedVehicle(null)}>← Back to All Vehicles</button>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    style={{ marginBottom: 6 }}
+                    onClick={() => {
+                      setSelectedVehicle(null);
+                      if (detailBackTab === 'map') setTab('map');
+                    }}
+                  >
+                    {ct.overview.backBtn}
+                  </button>
                   <h3 className="card-title" style={{ margin: 0 }}>
                     {selectedVehicle.vehicle_assignment.masked_identifier} · {selectedVehicle.vehicle_assignment.campaign_name}
                   </h3>
@@ -1106,7 +1343,7 @@ export default function ClientPortal({ onSwitchPortal }) {
             <button
               key={item.id}
               type="button"
-              className={`lp-bottom-item ${tab === item.id ? 'active' : ''}`}
+              className={`lp-bottom-item ${tab === item.id || (item.id === 'home' && ['campaign-detail', 'activity-detail', 'activity-list'].includes(tab)) || (item.id === 'map' && tab === 'map-vehicles') ? 'active' : ''}`}
               onClick={() => selectClientTab(item.id)}
             >
               {item.icon}

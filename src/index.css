@@ -1195,6 +1195,80 @@ table.data-table tr:hover td {
   animation: lpFadeIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+.client-overview-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.client-viewall-btn {
+  border: 1px solid var(--border);
+  background: var(--light-mauve);
+  color: var(--primary-mauve);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.client-viewall-btn:hover {
+  background: var(--light-pink);
+  border-color: var(--accent-coral);
+  color: var(--accent-coral);
+}
+
+.client-overview-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.client-overview-list-item {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.16s ease;
+}
+
+.client-overview-list-item:hover {
+  border-color: var(--secondary-peach);
+  background: var(--light-pink);
+  transform: translateY(-1px);
+}
+
+.client-ov-item-title {
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--text-strong);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.client-ov-item-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.client-ov-chevron {
+  font-size: 18px;
+  line-height: 1;
+  color: var(--accent-coral);
+  font-weight: 700;
+}
+
 .lp-profile-nav-item.active-drawer-tab {
   background: var(--light-pink);
   border-color: var(--accent-coral);
