@@ -1,85 +1,323 @@
 import { useEffect, useState } from 'react';
-import ThemeToggle from '../components/ThemeToggle';
 import GoogleSignInButton from '../components/GoogleSignInButton';
-import { apiRequest, fileToDataUrl, getStoredSession, saveStoredSession } from '../lib/api';
+import PartnerInstallPopup from '../components/PartnerInstallPopup';
+import { apiRequest, compressImageToDataUrl, saveStoredSession } from '../lib/api';
+import { savePartnerLang } from '../portals/partner/partnerI18n';
 
-const ROLE_META = {
-  superadmin: {
-    key: 'ADMIN',
-    label: 'Super Admin',
-    heading: 'Super Admin Sign In',
-    formDesc: 'Authorized platform governance credentials required.',
-    footerNote: 'Protected with encrypted JWT sessions & 2FA support.',
-    title: 'Super Admin Control Portal',
-    subtitle: 'Full platform governance: staff accounts, system settings, audit trail & financial controls.',
-    image: '/images/hero-transit-ads.jpg',
-    imageAlt: 'eVijay Ads Super Admin command center',
-    badge: 'Platform Super Admin',
-    bullets: [
-      'Create & manage Operations, Finance & Support Admin staff',
-      'Global city pricing, GPS retention & security settings',
-      'Complete audit trail, client billing & withdrawal approvals'
-    ],
-    route: '/admin'
+const ROLE_META_BY_LANG = {
+  en: {
+    superadmin: {
+      key: 'SUPER_ADMIN',
+      label: 'Super Admin',
+      heading: 'Super Admin Sign In',
+      formDesc: 'Authorized platform governance credentials required.',
+      title: 'Super Admin Control Portal',
+      subtitle: 'Full platform governance: staff accounts, system settings, audit trail & financial controls.',
+      image: '/images/hero-transit-ads.jpg',
+      imageAlt: 'eVijay Ads Super Admin command center',
+      badge: 'Platform Super Admin',
+      bullets: [
+        'Create & manage City Admins, Operations, Finance & Support staff',
+        'Global city pricing, GPS retention & security settings across all cities',
+        'Complete audit trail, client billing & withdrawal approvals'
+      ],
+      route: '/superAdmin'
+    },
+    admin: {
+      key: 'ADMIN',
+      label: 'City Admin',
+      heading: 'City Admin Sign In',
+      formDesc: 'Sign in to manage campaigns, partners, vehicles & pricing in your assigned city.',
+      title: 'City Admin Operations Portal',
+      subtitle: 'Dedicated city-level command center for City Admins & Operations teams.',
+      image: '/images/hero-transit-ads.jpg',
+      imageAlt: 'eVijay Ads city fleet operations command',
+      badge: 'City Admin Panel',
+      bullets: [
+        'City-scoped E-Rickshaw & Taxi/Cab ad space pricing',
+        'Real-time Google Maps GPS fleet tracking for your city',
+        'Partner approvals, ad assignments & local support tickets'
+      ],
+      route: '/admin'
+    },
+    client: {
+      key: 'CLIENT',
+      label: 'Client',
+      heading: 'Advertiser Sign In',
+      formDesc: 'Track active vehicle campaigns, live routes, and GST invoices.',
+      title: 'Advertiser / Client Portal',
+      subtitle: 'Multi-tenant isolated campaign monitoring, GPS routes & GST billing.',
+      image: '/images/cab-fleet-branding.jpg',
+      imageAlt: 'Branded taxi cab fleet for advertisers',
+      badge: 'Multi-Tenant Isolated',
+      bullets: [
+        'Live Google Map filtered by city, zone & active campaign',
+        'Photo-verified Stepney Cover installation evidence',
+        'Downloadable CSV telemetry reports & GST invoices'
+      ],
+      route: '/client'
+    },
+    partner: {
+      key: 'PARTNER',
+      label: 'Partner',
+      heading: 'Partner App Sign In',
+      formDesc: 'Manage active vehicle ads, daily earnings wallet, and payouts.',
+      title: 'Driver & Fleet Partner App',
+      subtitle: 'Manage active vehicle ads, daily earnings wallet & UPI payouts.',
+      image: '/images/partner-driver-happy.jpg',
+      imageAlt: 'Happy eVijay Ads driver partner holding earnings app',
+      badge: 'Driver & Owner App',
+      bullets: [
+        'Active campaign spotlight & 1-tap "I WANT AN AD" button',
+        'Available Balance vs Future Earnings transparent wallet',
+        'Instant Bank / UPI withdrawal requests & live GPS sync'
+      ],
+      route: '/partner'
+    }
   },
-  admin: {
-    key: 'ADMIN',
-    label: 'Admin',
-    heading: 'Admin Portal Sign In',
-    formDesc: 'Sign in with your Operations, Finance, or Support Staff credentials.',
-    footerNote: 'Role-based staff access for daily eVijay Ads operations.',
-    title: 'Admin Operations Portal',
-    subtitle: 'Super Admin, Operations, Finance & Support Staff control center.',
-    image: '/images/hero-transit-ads.jpg',
-    imageAlt: 'eVijay Ads fleet operations command',
-    badge: 'Operations & Control',
-    bullets: [
-      'City-wise E-Rickshaw & Taxi/Cab ad space pricing',
-      'Real-time Google Maps GPS fleet tracking & Socket.IO sync',
-      'Withdrawal approvals, client billing & full audit trail'
-    ],
-    route: '/admin'
-  },
-  client: {
-    key: 'CLIENT',
-    label: 'Client',
-    heading: 'Advertiser Sign In',
-    formDesc: 'Track active vehicle campaigns, live routes, and GST invoices.',
-    footerNote: 'Strict multi-tenant isolated advertiser workspace.',
-    title: 'Advertiser / Client Portal',
-    subtitle: 'Multi-tenant isolated campaign monitoring, GPS routes & GST billing.',
-    image: '/images/cab-fleet-branding.jpg',
-    imageAlt: 'Branded taxi cab fleet for advertisers',
-    badge: 'Multi-Tenant Isolated',
-    bullets: [
-      'Live Google Map filtered by city, zone & active campaign',
-      'Photo-verified Stepney Cover installation evidence',
-      'Downloadable CSV telemetry reports & GST invoices'
-    ],
-    route: '/client'
-  },
-  partner: {
-    key: 'PARTNER',
-    label: 'Partner',
-    heading: 'Partner App Sign In',
-    formDesc: 'Manage active vehicle ads, daily earnings wallet, and payouts.',
-    footerNote: 'Verified driver & vehicle owner portal.',
-    title: 'Driver & Fleet Partner App',
-    subtitle: 'Manage active vehicle ads, daily earnings wallet & UPI payouts.',
-    image: '/images/partner-driver-happy.jpg',
-    imageAlt: 'Happy eVijay Ads driver partner holding earnings app',
-    badge: 'Driver & Owner App',
-    bullets: [
-      'Active campaign spotlight & 1-tap "I WANT AN AD" button',
-      'Available Balance vs Future Earnings transparent wallet',
-      'Instant Bank / UPI withdrawal requests & live GPS sync'
-    ],
-    route: '/partner'
+  hi: {
+    superadmin: {
+      key: 'SUPER_ADMIN',
+      label: 'सुपर एडमिन',
+      heading: 'सुपर एडमिन लॉगिन',
+      formDesc: 'अधिकृत प्लेटफ़ॉर्म गवर्नेंस लॉगिन विवरण दर्ज करें।',
+      title: 'सुपर एडमिन कंट्रोल पोर्टल',
+      subtitle: 'संपूर्ण प्लेटफ़ॉर्म प्रबंधन: स्टाफ खाते, सिस्टम सेटिंग्स, ऑडिट ट्रेल और वित्तीय नियंत्रण।',
+      image: '/images/hero-transit-ads.jpg',
+      imageAlt: 'eVijay Ads सुपर एडमिन कंट्रोल सेंटर',
+      badge: 'प्लेटफ़ॉर्म सुपर एडमिन',
+      bullets: [
+        'सिटी एडमिन, ऑपरेशंस, फाइनेंस और सपोर्ट स्टाफ बनाएं व प्रबंधित करें',
+        'सभी शहरों के मूल्य, GPS डेटा और सुरक्षा सेटिंग्स नियंत्रित करें',
+        'पूर्ण ऑडिट ट्रेल, क्लाइंट बिलिंग और निकासी स्वीकृति'
+      ],
+      route: '/superAdmin'
+    },
+    admin: {
+      key: 'ADMIN',
+      label: 'सिटी एडमिन',
+      heading: 'सिटी एडमिन पोर्टल लॉगिन',
+      formDesc: 'अपने निर्धारित शहर के अभियान, पार्टनर, वाहन और मूल्य प्रबंधन के लिए लॉगिन करें।',
+      title: 'सिटी एडमिन ऑपरेशंस पोर्टल',
+      subtitle: 'शहर-वार संचालन के लिए समर्पित सिटी एडमिन और ऑपरेशंस कंट्रोल सेंटर।',
+      image: '/images/hero-transit-ads.jpg',
+      imageAlt: 'eVijay Ads सिटी फ्लीट ऑपरेशंस कमांड',
+      badge: 'सिटी एडमिन पैनल',
+      bullets: [
+        'आपके शहर के ई-रिक्शा व टैक्सी/कैब विज्ञापन मूल्य प्रबंधन',
+        'शहर की गाड़ियों की Google Maps पर लाइव GPS ट्रैकिंग',
+        'पार्टनर स्वीकृति, विज्ञापन असाइनमेंट और लोकल सपोर्ट टिकट'
+      ],
+      route: '/admin'
+    },
+    client: {
+      key: 'CLIENT',
+      label: 'क्लाइंट',
+      heading: 'विज्ञापनदाता लॉगिन',
+      formDesc: 'अपने सक्रिय वाहन अभियान, लाइव रूट और GST बिल ट्रैक करें।',
+      title: 'विज्ञापनदाता / क्लाइंट पोर्टल',
+      subtitle: 'सुरक्षित अभियान निगरानी, GPS रूट ट्रैकिंग और GST बिलिंग।',
+      image: '/images/cab-fleet-branding.jpg',
+      imageAlt: 'विज्ञापनदाताओं के लिए ब्रांडेड टैक्सी फ्लीट',
+      badge: 'मल्टी-टेनेंट सुरक्षित',
+      bullets: [
+        'शहर, ज़ोन और सक्रिय अभियान के अनुसार लाइव Google Map',
+        'फोटो-सत्यापित स्टेपनी कवर इंस्टॉलेशन प्रमाण',
+        'CSV टेलीमेट्री रिपोर्ट और GST इनवॉइस डाउनलोड करें'
+      ],
+      route: '/client'
+    },
+    partner: {
+      key: 'PARTNER',
+      label: 'पार्टनर',
+      heading: 'पार्टनर ऐप लॉगिन',
+      formDesc: 'सक्रिय वाहन विज्ञापन, दैनिक कमाई वॉलेट और निकासी प्रबंधित करें।',
+      title: 'ड्राइवर और फ्लीट पार्टनर ऐप',
+      subtitle: 'सक्रिय वाहन विज्ञापन, दैनिक कमाई वॉलेट और UPI निकासी प्रबंधित करें।',
+      image: '/images/partner-driver-happy.jpg',
+      imageAlt: 'eVijay Ads ड्राइवर पार्टनर ऐप के साथ खुश ड्राइवर',
+      badge: 'ड्राइवर और मालिक ऐप',
+      bullets: [
+        'सक्रिय विज्ञापन जानकारी और 1-टैप "मुझे नया विज्ञापन चाहिए" बटन',
+        'उपलब्ध बैलेंस बनाम आगामी कमाई का पारदर्शी वॉलेट',
+        'तुरंत बैंक / UPI निकासी अनुरोध और लाइव GPS सिंक'
+      ],
+      route: '/partner'
+    }
   }
 };
 
+const LOGIN_UI = {
+  en: {
+    signInSub: 'Sign-In',
+    translateBtn: 'हिंदी',
+    tagline: 'Every Ride, A Moving Advertisement.',
+    securityTag: 'Encrypted JWT & AES-256',
+    activeSession: (label, name) => `Active ${label} session detected (${name}).`,
+    signedIn: 'Signed In',
+    openWorkspace: (label) => `Open ${label} Workspace →`,
+    signingIn: 'Signing in...',
+    verifying: 'Verifying...',
+    submitting: 'Submitting...',
+    superAdminIdLbl: 'Super Admin Email or Mobile',
+    superAdminIdPh: 'Enter super admin email or mobile',
+    adminIdLbl: 'City Admin Email or Mobile',
+    adminIdPh: 'Enter city admin email or mobile',
+    passwordLbl: 'Password',
+    passwordPh: 'Enter password',
+    superAdminSubmit: 'Sign In to Super Admin Portal →',
+    adminSubmit: 'Sign In to City Admin Panel →',
+    twoFaNotice: '2FA Verification required.',
+    twoFaOtpLbl: '6-Digit Verification Code',
+    twoFaSubmit: 'Verify 2FA & Enter Admin Panel →',
+    clientIdLbl: 'Client Email or Mobile',
+    clientIdPh: 'Enter client email or mobile',
+    clientSubmit: 'Sign In to Client Portal →',
+    loginTab: 'Login',
+    registerTab: 'Registration',
+    partnerMobileLbl: 'Registered Mobile Number',
+    partnerMobilePh: 'Enter registered mobile number',
+    partnerPinLbl: 'Password / PIN',
+    partnerPinPh: 'Enter password or PIN',
+    partnerSubmit: 'Open Partner App →',
+    regNameLbl: 'Driver / Owner Name *',
+    regMobileLbl: 'Mobile Number *',
+    regCatLbl: 'Vehicle Category *',
+    catRickshaw: 'E-Rickshaw',
+    catTaxi: 'Taxi / Cab',
+    regNoLbl: 'Registration No *',
+    regCityLbl: 'City *',
+    regZoneLbl: 'Operating Zone',
+    regUpiLbl: 'UPI ID (Encrypted)',
+    regPassLbl: 'Create Password *',
+    regPassPh: 'Min 5 characters',
+    regConfirmLbl: 'Confirm Password *',
+    regConfirmPh: 'Re-enter password',
+    passMinErr: 'Password must be at least 5 characters long.',
+    passMismatchErr: 'Password and Confirm Password do not match.',
+    showPass: 'Show password',
+    hidePass: 'Hide password',
+    regPhotoLbl: 'Vehicle Photo',
+    gpsConsent: 'I consent to eVijay Ads GPS route verification during active campaigns to validate daily earnings.',
+    regSubmit: 'Submit Partner Registration →',
+    regSuccess: (pCode, vCode) => `Registered ${pCode} (${vCode})! Account is PENDING admin approval.`,
+    orDivider: 'OR',
+    googleLoginBtn: 'Continue with Google',
+    googleSigningIn: 'Signing in with Google...'
+  },
+  hi: {
+    signInSub: 'लॉगिन',
+    translateBtn: 'EN',
+    tagline: 'हर सवारी, एक चलता-फिरता विज्ञापन।',
+    securityTag: 'एन्क्रिप्टेड JWT और AES-256',
+    activeSession: (label, name) => `सक्रिय ${label} सेशन मिला (${name})।`,
+    signedIn: 'लॉगिन है',
+    openWorkspace: (label) => `${label} पोर्टल खोलें →`,
+    signingIn: 'लॉगिन हो रहा है...',
+    verifying: 'सत्यापित हो रहा है...',
+    submitting: 'सबमिट हो रहा है...',
+    superAdminIdLbl: 'सुपर एडमिन ईमेल या मोबाइल',
+    superAdminIdPh: 'सुपर एडमिन ईमेल या मोबाइल दर्ज करें',
+    adminIdLbl: 'सिटी एडमिन ईमेल या मोबाइल',
+    adminIdPh: 'सिटी एडमिन ईमेल या मोबाइल दर्ज करें',
+    passwordLbl: 'पासवर्ड',
+    passwordPh: 'पासवर्ड दर्ज करें',
+    superAdminSubmit: 'सुपर एडमिन पोर्टल में लॉगिन करें →',
+    adminSubmit: 'सिटी एडमिन पैनल में लॉगिन करें →',
+    twoFaNotice: '2FA सत्यापन आवश्यक है।',
+    twoFaOtpLbl: '6-अंकों का सत्यापन कोड',
+    twoFaSubmit: '2FA सत्यापित करें और एडमिन पैनल खोलें →',
+    clientIdLbl: 'क्लाइंट ईमेल या मोबाइल',
+    clientIdPh: 'क्लाइंट ईमेल या मोबाइल दर्ज करें',
+    clientSubmit: 'क्लाइंट पोर्टल में लॉगिन करें →',
+    loginTab: 'लॉगिन',
+    registerTab: 'नया रजिस्ट्रेशन',
+    partnerMobileLbl: 'पंजीकृत मोबाइल नंबर',
+    partnerMobilePh: 'पंजीकृत मोबाइल नंबर दर्ज करें',
+    partnerPinLbl: 'पासवर्ड / पिन',
+    partnerPinPh: 'पासवर्ड या पिन दर्ज करें',
+    partnerSubmit: 'पार्टनर ऐप खोलें →',
+    regNameLbl: 'ड्राइवर / मालिक का नाम *',
+    regMobileLbl: 'मोबाइल नंबर *',
+    regCatLbl: 'वाहन श्रेणी *',
+    catRickshaw: 'ई-रिक्शा',
+    catTaxi: 'टैक्सी / कैब',
+    regNoLbl: 'वाहन नंबर *',
+    regCityLbl: 'शहर *',
+    regZoneLbl: 'संचालन क्षेत्र',
+    regUpiLbl: 'UPI ID (सुरक्षित)',
+    regPassLbl: 'पासवर्ड बनाएं *',
+    regPassPh: 'कम से कम 5 अक्षर',
+    regConfirmLbl: 'पासवर्ड कन्फर्म करें *',
+    regConfirmPh: 'पासवर्ड दोबारा लिखें',
+    passMinErr: 'पासवर्ड कम से कम 5 अक्षरों का होना चाहिए।',
+    passMismatchErr: 'पासवर्ड और कन्फर्म पासवर्ड एक जैसे नहीं हैं।',
+    showPass: 'पासवर्ड दिखाएं',
+    hidePass: 'पासवर्ड छिपाएं',
+    regPhotoLbl: 'वाहन की फोटो',
+    gpsConsent: 'मैं दैनिक कमाई सत्यापन के लिए सक्रिय अभियानों के दौरान eVijay Ads GPS रूट सत्यापन की सहमति देता हूँ।',
+    regSubmit: 'पार्टनर रजिस्ट्रेशन सबमिट करें →',
+    regSuccess: (pCode, vCode) => `पंजीकरण सफल: ${pCode} (${vCode})! एडमिन अनुमोदन लंबित है।`,
+    orDivider: 'या',
+    googleLoginBtn: 'Google से जारी रखें',
+    googleSigningIn: 'Google से लॉगिन हो रहा है...'
+  }
+};
+
+function PasswordField({ value, onChange, placeholder, showLabel, hideLabel, minLength = 5 }) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <div style={{ position: 'relative' }}>
+      <input
+        className="input"
+        type={visible ? 'text' : 'password'}
+        required
+        minLength={minLength}
+        autoComplete="new-password"
+        placeholder={placeholder}
+        value={value}
+        onChange={onChange}
+        style={{ paddingRight: 40 }}
+      />
+      <button
+        type="button"
+        onClick={() => setVisible((v) => !v)}
+        aria-label={visible ? hideLabel : showLabel}
+        title={visible ? hideLabel : showLabel}
+        style={{
+          position: 'absolute',
+          right: 8,
+          top: '50%',
+          transform: 'translateY(-50%)',
+          border: 'none',
+          background: 'transparent',
+          cursor: 'pointer',
+          color: 'var(--primary-mauve, #542B4B)',
+          display: 'inline-flex',
+          alignItems: 'center',
+          padding: 2
+        }}
+      >
+        {visible ? (
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+            <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+            <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" />
+            <line x1="1" y1="1" x2="23" y2="23" />
+          </svg>
+        ) : (
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+        )}
+      </button>
+    </div>
+  );
+}
+
 function readInitialRole(fixedRole) {
-  if (fixedRole && ROLE_META[fixedRole]) return fixedRole;
+  if (fixedRole && ROLE_META_BY_LANG.en[fixedRole]) return fixedRole;
   if (typeof window === 'undefined') return 'client';
   const params = new URLSearchParams(window.location.search);
   const r = String(params.get('role') || '').toLowerCase();
@@ -89,6 +327,7 @@ function readInitialRole(fixedRole) {
 
 export default function LoginPage({ onNavigate, fixedRole = null }) {
   const [role, setRole] = useState(() => readInitialRole(fixedRole));
+  const [lang, setLang] = useState('en');
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
   const [loading, setLoading] = useState(false);
@@ -101,12 +340,10 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
 
   // Partner state
   const [partnerView, setPartnerView] = useState('login'); // login | register
-  const [partnerLoginMode, setPartnerLoginMode] = useState('password'); // password | otp
   const [mobile, setMobile] = useState('');
   const [partnerPassword, setPartnerPassword] = useState('');
-  const [otpCode, setOtpCode] = useState('');
-  const [demoOtp, setDemoOtp] = useState('');
 
+  const [regConfirm, setRegConfirm] = useState('');
   const [regForm, setRegForm] = useState({
     full_name: '',
     mobile: '',
@@ -117,6 +354,7 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
     payout_method: 'UPI',
     upi_id: '',
     vehicle_photo: '',
+    vehicle_photo_2: '',
     gps_consent_given: true,
     password: ''
   });
@@ -127,9 +365,17 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
     return () => window.removeEventListener('popstate', onPop);
   }, [fixedRole]);
 
-  const activeRole = fixedRole && ROLE_META[fixedRole] ? fixedRole : role;
-  const meta = ROLE_META[activeRole];
-  const existingSession = getStoredSession(meta.key);
+  const activeRole = fixedRole && ROLE_META_BY_LANG.en[fixedRole] ? fixedRole : role;
+  const meta = (ROLE_META_BY_LANG[lang] || ROLE_META_BY_LANG.en)[activeRole];
+  const ui = LOGIN_UI[lang] || LOGIN_UI.en;
+
+  function toggleLang() {
+    setLang((prev) => {
+      const next = prev === 'hi' ? 'en' : 'hi';
+      savePartnerLang(next);
+      return next;
+    });
+  }
 
   async function handleAdminLogin(e) {
     e.preventDefault();
@@ -139,15 +385,20 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
     try {
       const res = await apiRequest(null, '/api/auth/admin/login', {
         method: 'POST',
-        body: { identifier, password },
+        body: {
+          identifier,
+          password,
+          login_panel: activeRole === 'superadmin' ? 'SUPER_ADMIN' : 'CITY_ADMIN'
+        },
         skipAuth: true
       });
       if (res.requires_2fa) {
         setTwoFaChallenge(res);
         setTwoFaOtp(res.demo_otp || '');
       } else {
-        saveStoredSession('ADMIN', res);
-        onNavigate('/admin');
+        const isSuper = res.user?.role_code === 'SUPER_ADMIN';
+        saveStoredSession(isSuper ? 'SUPER_ADMIN' : 'ADMIN', res);
+        onNavigate(isSuper ? '/superAdmin' : '/admin');
       }
     } catch (err) {
       setError(err.message);
@@ -166,8 +417,9 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
         body: { challenge_token: twoFaChallenge.challenge_token, otp_code: twoFaOtp },
         skipAuth: true
       });
-      saveStoredSession('ADMIN', res);
-      onNavigate('/admin');
+      const isSuper = res.user?.role_code === 'SUPER_ADMIN';
+      saveStoredSession(isSuper ? 'SUPER_ADMIN' : 'ADMIN', res);
+      onNavigate(isSuper ? '/superAdmin' : '/admin');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -195,40 +447,17 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
     }
   }
 
-  async function handleRequestOtp() {
-    setError('');
-    setMsg('');
-    try {
-      const res = await apiRequest(null, '/api/auth/otp/request', {
-        method: 'POST',
-        body: { portal: 'PARTNER', mobile },
-        skipAuth: true
-      });
-      setDemoOtp(res.demo_otp || '');
-      if (res.demo_otp) setOtpCode(res.demo_otp);
-      setMsg(`OTP sent to ${mobile}`);
-    } catch (err) {
-      setError(err.message);
-    }
-  }
-
   async function handlePartnerLogin(e) {
     e.preventDefault();
     setError('');
     setMsg('');
     setLoading(true);
     try {
-      const res = partnerLoginMode === 'password'
-        ? await apiRequest(null, '/api/auth/partner/login', {
-            method: 'POST',
-            body: { mobile, password: partnerPassword },
-            skipAuth: true
-          })
-        : await apiRequest(null, '/api/auth/otp/verify', {
-            method: 'POST',
-            body: { portal: 'PARTNER', mobile, otp_code: otpCode },
-            skipAuth: true
-          });
+      const res = await apiRequest(null, '/api/auth/partner/login', {
+        method: 'POST',
+        body: { mobile, password: partnerPassword },
+        skipAuth: true
+      });
       saveStoredSession('PARTNER', res);
       onNavigate('/partner');
     } catch (err) {
@@ -242,6 +471,14 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
     e.preventDefault();
     setError('');
     setMsg('');
+    if (String(regForm.password || '').length < 5) {
+      setError(ui.passMinErr);
+      return;
+    }
+    if (regForm.password !== regConfirm) {
+      setError(ui.passMismatchErr);
+      return;
+    }
     setLoading(true);
     try {
       const res = await apiRequest(null, '/api/auth/partner/register', {
@@ -249,8 +486,9 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
         body: regForm,
         skipAuth: true
       });
-      setMsg(`Registered ${res.partner_code} (${res.vehicle_code})! Account is PENDING admin approval.`);
+      setMsg(ui.regSuccess(res.partner_code, res.vehicle_code));
       setMobile(regForm.mobile);
+      setRegConfirm('');
       setPartnerView('login');
     } catch (err) {
       setError(err.message);
@@ -266,15 +504,18 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
         <div className="lp-nav-inner">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }} onClick={() => onNavigate('/')}>
             <img src="/images/evijay-logo.jpg" alt="eVijay Ads" className="brand-logo-img" />
-            <div>
-              <div style={{ fontWeight: 800, fontSize: 16, color: 'var(--text-strong)', lineHeight: 1.1 }}>eVijay Ads</div>
-              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{meta.label} Sign-In</div>
-            </div>
+            <div style={{ fontWeight: 800, fontSize: 16, color: 'var(--text-strong)', lineHeight: 1.1 }}>eVijay Ads</div>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <ThemeToggle compact />
-            <button type="button" className="btn btn-sm" onClick={() => onNavigate('/')}>
-              ← Back to Landing Page
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+            <button
+              type="button"
+              className="btn btn-sm"
+              style={{ whiteSpace: 'nowrap', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 5 }}
+              onClick={toggleLang}
+              title={lang === 'hi' ? 'Switch to English' : 'हिंदी में बदलें'}
+            >
+              <span>🌐</span>
+              <span>{ui.translateBtn}</span>
             </button>
           </div>
         </div>
@@ -316,8 +557,8 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
           </div>
 
           <div style={{ paddingTop: 14, borderTop: '1px solid rgba(224, 211, 221, 0.2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, fontSize: 12, color: '#E0D3DD' }}>
-            <span>Every Ride, A Moving Advertisement.</span>
-            <span style={{ color: '#F5A28F', fontWeight: 700 }}>Encrypted JWT & AES-256</span>
+            <span>{ui.tagline}</span>
+            <span style={{ color: '#F5A28F', fontWeight: 700 }}>{ui.securityTag}</span>
           </div>
         </div>
 
@@ -336,7 +577,7 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
               <img
                 src="/evijay-logo.png"
                 alt="eVijay Ads Logo"
-                style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover', display: 'block', background: '#0f172a' }}
+                style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover', display: 'block', background: '#3D1D35' }}
               />
             </div>
             <span className="badge badge-blue" style={{ fontSize: 11, marginBottom: 6 }}>{meta.badge}</span>
@@ -345,319 +586,332 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
           </div>
 
           <div>
-            {existingSession && (
-            <div className="alert-banner alert-success" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <span>
-                Active <strong>{meta.label}</strong> session detected ({existingSession.user?.name || 'Signed In'}).
-              </span>
-              <button type="button" className="btn btn-sm btn-success" onClick={() => onNavigate(meta.route)}>
-                Open {meta.label} Workspace →
-              </button>
-            </div>
-          )}
+            {error && <div className="alert-banner alert-error">{error}</div>}
+            {msg && <div className="alert-banner alert-theme">{msg}</div>}
 
-          {error && <div className="alert-banner alert-error">{error}</div>}
-          {msg && <div className="alert-banner alert-success">{msg}</div>}
-
-          {/* SUPER ADMIN / ADMIN LOGIN */}
-          {(activeRole === 'superadmin' || activeRole === 'admin') && (
-            !twoFaChallenge ? (
-              <>
-                <form key={activeRole} autoComplete="off" onSubmit={handleAdminLogin}>
+            {/* SUPER ADMIN / ADMIN LOGIN */}
+            {(activeRole === 'superadmin' || activeRole === 'admin') && (
+              !twoFaChallenge ? (
+                <>
+                  <form key={activeRole} autoComplete="off" onSubmit={handleAdminLogin}>
+                    <div className="field">
+                      <label>{activeRole === 'superadmin' ? ui.superAdminIdLbl : ui.adminIdLbl}</label>
+                      <input
+                        className="input"
+                        name={`admin-id-${activeRole}`}
+                        autoComplete="off"
+                        readOnly
+                        onFocus={(e) => e.currentTarget.removeAttribute('readonly')}
+                        required
+                        placeholder={activeRole === 'superadmin' ? ui.superAdminIdPh : ui.adminIdPh}
+                        value={identifier}
+                        onChange={(e) => setIdentifier(e.target.value)}
+                      />
+                    </div>
+                    <div className="field">
+                      <label>{ui.passwordLbl}</label>
+                      <input
+                        className="input"
+                        name={`admin-pw-${activeRole}`}
+                        type="password"
+                        autoComplete="new-password"
+                        readOnly
+                        onFocus={(e) => e.currentTarget.removeAttribute('readonly')}
+                        required
+                        placeholder={ui.passwordPh}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                      />
+                    </div>
+                    <button type="submit" className="btn btn-mauve" style={{ width: '100%', padding: 12, fontSize: 14 }} disabled={loading}>
+                      {loading ? ui.signingIn : (activeRole === 'superadmin' ? ui.superAdminSubmit : ui.adminSubmit)}
+                    </button>
+                  </form>
+                  {activeRole === 'admin' && (
+                    <GoogleSignInButton
+                      portal="ADMIN"
+                      dividerText={ui.orDivider}
+                      buttonLabel={ui.googleLoginBtn}
+                      loadingLabel={ui.googleSigningIn}
+                      locale={lang}
+                      onSuccess={(res) => {
+                        setError('');
+                        if (res?.requires_2fa) {
+                          setTwoFaChallenge(res);
+                          setTwoFaOtp(res.demo_otp || '');
+                        } else {
+                          saveStoredSession('ADMIN', res);
+                          onNavigate(res.user?.role_code === 'SUPER_ADMIN' ? '/superAdmin' : '/admin');
+                        }
+                      }}
+                      onError={(errMsg) => setError(errMsg)}
+                    />
+                  )}
+                </>
+              ) : (
+                <form onSubmit={handleAdminVerify2FA}>
+                  <div className="alert-banner alert-info">
+                    {ui.twoFaNotice} {twoFaChallenge.demo_otp ? `Demo OTP: ${twoFaChallenge.demo_otp}` : ''}
+                  </div>
                   <div className="field">
-                    <label>{activeRole === 'superadmin' ? 'Super Admin Email or Mobile' : 'Admin Email or Mobile'}</label>
+                    <label>{ui.twoFaOtpLbl}</label>
+                    <input className="input" required value={twoFaOtp} onChange={(e) => setTwoFaOtp(e.target.value)} />
+                  </div>
+                  <button type="submit" className="btn btn-primary" style={{ width: '100%', padding: 12 }} disabled={loading}>
+                    {loading ? ui.verifying : ui.twoFaSubmit}
+                  </button>
+                </form>
+              )
+            )}
+
+            {/* CLIENT LOGIN */}
+            {activeRole === 'client' && (
+              <>
+                <form onSubmit={handleClientLogin}>
+                  <div className="field">
+                    <label>{ui.clientIdLbl}</label>
                     <input
                       className="input"
-                      name={`admin-id-${activeRole}`}
-                      autoComplete="off"
-                      readOnly
-                      onFocus={(e) => e.currentTarget.removeAttribute('readonly')}
                       required
-                      placeholder={activeRole === 'superadmin' ? 'Enter super admin email or mobile' : 'Enter admin email or mobile'}
+                      placeholder={ui.clientIdPh}
                       value={identifier}
                       onChange={(e) => setIdentifier(e.target.value)}
                     />
                   </div>
                   <div className="field">
-                    <label>Password</label>
+                    <label>{ui.passwordLbl}</label>
                     <input
                       className="input"
-                      name={`admin-pw-${activeRole}`}
                       type="password"
-                      autoComplete="new-password"
-                      readOnly
-                      onFocus={(e) => e.currentTarget.removeAttribute('readonly')}
                       required
-                      placeholder="Enter password"
+                      placeholder={ui.passwordPh}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                     />
                   </div>
-                  <button type="submit" className="btn btn-mauve" style={{ width: '100%', padding: 12, fontSize: 14 }} disabled={loading}>
-                    {loading ? 'Signing in...' : (activeRole === 'superadmin' ? 'Sign In to Super Admin Portal →' : 'Sign In to Admin Dashboard →')}
+                  <button type="submit" className="btn btn-primary" style={{ width: '100%', padding: 12, fontSize: 14 }} disabled={loading}>
+                    {loading ? ui.signingIn : ui.clientSubmit}
                   </button>
                 </form>
-                {activeRole === 'admin' && (
-                  <GoogleSignInButton
-                    portal="ADMIN"
-                    onSuccess={(res) => {
-                      setError('');
-                      if (res?.requires_2fa) {
-                        setTwoFaChallenge(res);
-                        setTwoFaOtp(res.demo_otp || '');
-                      } else {
-                        saveStoredSession('ADMIN', res);
-                        onNavigate('/admin');
-                      }
-                    }}
-                    onError={(errMsg) => setError(errMsg)}
-                  />
-                )}
+                <GoogleSignInButton
+                  portal="CLIENT"
+                  dividerText={ui.orDivider}
+                  buttonLabel={ui.googleLoginBtn}
+                  loadingLabel={ui.googleSigningIn}
+                  locale={lang}
+                  onSuccess={(res) => {
+                    setError('');
+                    saveStoredSession('CLIENT', res);
+                    onNavigate('/client');
+                  }}
+                  onError={(errMsg) => setError(errMsg)}
+                />
               </>
-            ) : (
-              <form onSubmit={handleAdminVerify2FA}>
-                <div className="alert-banner alert-info">
-                  2FA Verification required. {twoFaChallenge.demo_otp ? `Demo OTP: ${twoFaChallenge.demo_otp}` : ''}
+            )}
+
+            {/* PARTNER LOGIN & REGISTER */}
+            {activeRole === 'partner' && (
+              <div>
+                <div style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                  gap: 6,
+                  padding: 5,
+                  background: 'var(--light-pink, #FCE8E2)',
+                  border: '1px solid var(--secondary-peach, #F5A28F)',
+                  borderRadius: 12,
+                  marginBottom: 18
+                }}>
+                  <button
+                    type="button"
+                    className="btn"
+                    style={{
+                      padding: '10px 14px',
+                      fontSize: 13.5,
+                      fontWeight: 700,
+                      borderRadius: 9,
+                      border: 'none',
+                      background: partnerView === 'login' ? 'linear-gradient(135deg, #542B4B 0%, #3D1D35 100%)' : 'transparent',
+                      color: partnerView === 'login' ? '#FFFFFF' : '#542B4B',
+                      boxShadow: partnerView === 'login' ? '0 4px 12px rgba(84, 43, 75, 0.22)' : 'none'
+                    }}
+                    onClick={() => { setPartnerView('login'); setError(''); }}
+                  >
+                    {ui.loginTab}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    style={{
+                      padding: '10px 14px',
+                      fontSize: 13.5,
+                      fontWeight: 700,
+                      borderRadius: 9,
+                      border: 'none',
+                      background: partnerView === 'register' ? 'linear-gradient(135deg, #542B4B 0%, #3D1D35 100%)' : 'transparent',
+                      color: partnerView === 'register' ? '#FFFFFF' : '#542B4B',
+                      boxShadow: partnerView === 'register' ? '0 4px 12px rgba(84, 43, 75, 0.22)' : 'none'
+                    }}
+                    onClick={() => { setPartnerView('register'); setError(''); }}
+                  >
+                    {ui.registerTab}
+                  </button>
                 </div>
-                <div className="field">
-                  <label>6-Digit Verification Code</label>
-                  <input className="input" required value={twoFaOtp} onChange={(e) => setTwoFaOtp(e.target.value)} />
-                </div>
-                <button type="submit" className="btn btn-primary" style={{ width: '100%', padding: 12 }} disabled={loading}>
-                  {loading ? 'Verifying...' : 'Verify 2FA & Enter Admin Portal →'}
-                </button>
-              </form>
-            )
-          )}
 
-          {/* CLIENT LOGIN */}
-          {activeRole === 'client' && (
-            <>
-              <form onSubmit={handleClientLogin}>
-                <div className="field">
-                  <label>Client Email or Mobile</label>
-                  <input
-                    className="input"
-                    required
-                    placeholder="Enter client email or mobile"
-                    value={identifier}
-                    onChange={(e) => setIdentifier(e.target.value)}
-                  />
-                </div>
-                <div className="field">
-                  <label>Password</label>
-                  <input
-                    className="input"
-                    type="password"
-                    required
-                    placeholder="Enter password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                  />
-                </div>
-                <button type="submit" className="btn btn-primary" style={{ width: '100%', padding: 12, fontSize: 14 }} disabled={loading}>
-                  {loading ? 'Signing in...' : 'Sign In to Client Portal →'}
-                </button>
-              </form>
-              <GoogleSignInButton
-                portal="CLIENT"
-                onSuccess={(res) => {
-                  setError('');
-                  saveStoredSession('CLIENT', res);
-                  onNavigate('/client');
-                }}
-                onError={(errMsg) => setError(errMsg)}
-              />
-            </>
-          )}
-
-          {/* PARTNER LOGIN & REGISTER */}
-          {activeRole === 'partner' && (
-            <div>
-              <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>
-                <button
-                  type="button"
-                  className={`btn btn-sm ${partnerView === 'login' ? 'btn-primary' : ''}`}
-                  style={{ flex: 1 }}
-                  onClick={() => { setPartnerView('login'); setError(''); }}
-                >
-                  Partner Login
-                </button>
-                <button
-                  type="button"
-                  className={`btn btn-sm ${partnerView === 'register' ? 'btn-primary' : ''}`}
-                  style={{ flex: 1 }}
-                  onClick={() => { setPartnerView('register'); setError(''); }}
-                >
-                  New Vehicle Registration
-                </button>
-              </div>
-
-              {partnerView === 'login' ? (
-                <>
-                  <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
-                    <button
-                      type="button"
-                      className={`btn btn-sm ${partnerLoginMode === 'password' ? 'btn-mauve' : ''}`}
-                      onClick={() => setPartnerLoginMode('password')}
-                    >
-                      Mobile + Password
-                    </button>
-                    <button
-                      type="button"
-                      className={`btn btn-sm ${partnerLoginMode === 'otp' ? 'btn-mauve' : ''}`}
-                      onClick={() => setPartnerLoginMode('otp')}
-                    >
-                      Mobile + OTP
-                    </button>
-                  </div>
-
-                  <form onSubmit={handlePartnerLogin}>
-                    <div className="field">
-                      <label>Registered Mobile Number</label>
-                      <input
-                        className="input"
-                        required
-                        placeholder="Enter registered mobile number"
-                        value={mobile}
-                        onChange={(e) => setMobile(e.target.value)}
-                      />
-                    </div>
-
-                    {partnerLoginMode === 'password' ? (
+                {partnerView === 'login' ? (
+                  <>
+                    <form autoComplete="off" onSubmit={handlePartnerLogin}>
                       <div className="field">
-                        <label>Password / PIN</label>
+                        <label>{ui.partnerMobileLbl}</label>
                         <input
                           className="input"
-                          type="password"
+                          name="partner-login-mobile"
+                          autoComplete="off"
+                          readOnly
+                          onFocus={(e) => e.currentTarget.removeAttribute('readonly')}
                           required
-                          placeholder="Enter password or PIN"
+                          placeholder={ui.partnerMobilePh}
+                          value={mobile}
+                          onChange={(e) => setMobile(e.target.value)}
+                        />
+                      </div>
+
+                      <div className="field">
+                        <label>{ui.partnerPinLbl}</label>
+                        <input
+                          className="input"
+                          name="partner-login-password"
+                          type="password"
+                          autoComplete="new-password"
+                          readOnly
+                          onFocus={(e) => e.currentTarget.removeAttribute('readonly')}
+                          required
+                          placeholder={ui.partnerPinPh}
                           value={partnerPassword}
                           onChange={(e) => setPartnerPassword(e.target.value)}
                         />
                       </div>
-                    ) : (
-                      <>
-                        <button type="button" className="btn btn-sm" style={{ marginBottom: 10, width: '100%' }} onClick={handleRequestOtp}>
-                          Send 6-Digit OTP
-                        </button>
-                        {demoOtp && <div className="alert-banner alert-info">Demo OTP: <strong>{demoOtp}</strong></div>}
-                        <div className="field">
-                          <label>6-Digit OTP</label>
-                          <input className="input" required placeholder="Enter 6-digit OTP" value={otpCode} onChange={(e) => setOtpCode(e.target.value)} />
-                        </div>
-                      </>
-                    )}
 
-                    <button type="submit" className="btn btn-success" style={{ width: '100%', padding: 12, fontSize: 14 }} disabled={loading}>
-                      {loading ? 'Signing in...' : 'Open Partner App →'}
-                    </button>
-                  </form>
-                  <GoogleSignInButton
-                    portal="PARTNER"
-                    onSuccess={(res) => {
-                      setError('');
-                      saveStoredSession('PARTNER', res);
-                      onNavigate('/partner');
-                    }}
-                    onError={(errMsg) => setError(errMsg)}
-                  />
-                </>
-              ) : (
-                <form onSubmit={handlePartnerRegister}>
-                  <div className="grid-2" style={{ gap: 10 }}>
-                    <div className="field">
-                      <label>Driver / Owner Name *</label>
-                      <input className="input" required value={regForm.full_name} onChange={(e) => setRegForm({ ...regForm, full_name: e.target.value })} />
+                      <button type="submit" className="btn btn-mauve" style={{ width: '100%', padding: 12, fontSize: 14 }} disabled={loading}>
+                        {loading ? ui.signingIn : ui.partnerSubmit}
+                      </button>
+                    </form>
+                    <GoogleSignInButton
+                      portal="PARTNER"
+                      dividerText={ui.orDivider}
+                      buttonLabel={ui.googleLoginBtn}
+                      loadingLabel={ui.googleSigningIn}
+                      locale={lang}
+                      onSuccess={(res) => {
+                        setError('');
+                        saveStoredSession('PARTNER', res);
+                        onNavigate('/partner');
+                      }}
+                      onError={(errMsg) => setError(errMsg)}
+                    />
+                  </>
+                ) : (
+                  <form onSubmit={handlePartnerRegister}>
+                    <div className="grid-2" style={{ gap: 10 }}>
+                      <div className="field">
+                        <label>{ui.regNameLbl}</label>
+                        <input className="input" required value={regForm.full_name} onChange={(e) => setRegForm({ ...regForm, full_name: e.target.value })} />
+                      </div>
+                      <div className="field">
+                        <label>{ui.regMobileLbl}</label>
+                        <input className="input" required value={regForm.mobile} onChange={(e) => setRegForm({ ...regForm, mobile: e.target.value })} />
+                      </div>
+                    </div>
+                    <div className="grid-2" style={{ gap: 10 }}>
+                      <div className="field">
+                        <label>{ui.regCatLbl}</label>
+                        <select className="select" value={regForm.vehicle_category} onChange={(e) => setRegForm({ ...regForm, vehicle_category: e.target.value })}>
+                          <option value="E_RICKSHAW">{ui.catRickshaw}</option>
+                          <option value="TAXI_CAB">{ui.catTaxi}</option>
+                        </select>
+                      </div>
+                      <div className="field">
+                        <label>{ui.regNoLbl}</label>
+                        <input className="input" required placeholder="UP32ER7788" value={regForm.registration_number} onChange={(e) => setRegForm({ ...regForm, registration_number: e.target.value })} />
+                      </div>
                     </div>
                     <div className="field">
-                      <label>Mobile Number *</label>
-                      <input className="input" required value={regForm.mobile} onChange={(e) => setRegForm({ ...regForm, mobile: e.target.value })} />
-                    </div>
-                  </div>
-                  <div className="grid-2" style={{ gap: 10 }}>
-                    <div className="field">
-                      <label>Vehicle Category *</label>
-                      <select className="select" value={regForm.vehicle_category} onChange={(e) => setRegForm({ ...regForm, vehicle_category: e.target.value })}>
-                        <option value="E_RICKSHAW">E-Rickshaw</option>
-                        <option value="TAXI_CAB">Taxi / Cab</option>
-                      </select>
-                    </div>
-                    <div className="field">
-                      <label>Registration No *</label>
-                      <input className="input" required placeholder="UP32ER7788" value={regForm.registration_number} onChange={(e) => setRegForm({ ...regForm, registration_number: e.target.value })} />
-                    </div>
-                  </div>
-                  <div className="grid-2" style={{ gap: 10 }}>
-                    <div className="field">
-                      <label>City *</label>
+                      <label>{ui.regCityLbl}</label>
                       <input className="input" required value={regForm.city} onChange={(e) => setRegForm({ ...regForm, city: e.target.value })} />
                     </div>
-                    <div className="field">
-                      <label>Operating Zone</label>
-                      <input className="input" value={regForm.operating_zone} onChange={(e) => setRegForm({ ...regForm, operating_zone: e.target.value })} />
+                    <div className="grid-2" style={{ gap: 10 }}>
+                      <div className="field">
+                        <label>{ui.regPassLbl}</label>
+                        <PasswordField
+                          placeholder={ui.regPassPh}
+                          value={regForm.password}
+                          onChange={(e) => setRegForm({ ...regForm, password: e.target.value })}
+                          showLabel={ui.showPass}
+                          hideLabel={ui.hidePass}
+                        />
+                      </div>
+                      <div className="field">
+                        <label>{ui.regConfirmLbl}</label>
+                        <PasswordField
+                          placeholder={ui.regConfirmPh}
+                          value={regConfirm}
+                          onChange={(e) => setRegConfirm(e.target.value)}
+                          showLabel={ui.showPass}
+                          hideLabel={ui.hidePass}
+                        />
+                      </div>
                     </div>
-                  </div>
-                  <div className="grid-2" style={{ gap: 10 }}>
-                    <div className="field">
-                      <label>UPI ID (Encrypted)</label>
-                      <input className="input" placeholder="driver@upi" value={regForm.upi_id} onChange={(e) => setRegForm({ ...regForm, upi_id: e.target.value })} />
+                    <div className="grid-2" style={{ gap: 10 }}>
+                      <div className="field">
+                        <label>{ui.regPhotoLbl} 1 *</label>
+                        <input
+                          className="input"
+                          type="file"
+                          accept="image/*"
+                          required
+                          onChange={async (e) => {
+                            if (e.target.files?.[0]) {
+                              setRegForm({ ...regForm, vehicle_photo: await compressImageToDataUrl(e.target.files[0], { maxSize: 900, quality: 0.82 }) });
+                            }
+                          }}
+                        />
+                      </div>
+                      <div className="field">
+                        <label>{ui.regPhotoLbl} 2 *</label>
+                        <input
+                          className="input"
+                          type="file"
+                          accept="image/*"
+                          required
+                          onChange={async (e) => {
+                            if (e.target.files?.[0]) {
+                              setRegForm({ ...regForm, vehicle_photo_2: await compressImageToDataUrl(e.target.files[0], { maxSize: 900, quality: 0.82 }) });
+                            }
+                          }}
+                        />
+                      </div>
                     </div>
-                    <div className="field">
-                      <label>Create Password *</label>
-                      <input className="input" type="password" required placeholder="Min 4 chars" value={regForm.password} onChange={(e) => setRegForm({ ...regForm, password: e.target.value })} />
+                    <div style={{ background: 'var(--light-pink)', border: '1px solid var(--secondary-peach)', padding: 10, borderRadius: 9, fontSize: 11.5, marginBottom: 12 }}>
+                      <label style={{ display: 'flex', gap: 6, alignItems: 'flex-start', cursor: 'pointer' }}>
+                        <input
+                          type="checkbox"
+                          checked={regForm.gps_consent_given}
+                          onChange={(e) => setRegForm({ ...regForm, gps_consent_given: e.target.checked })}
+                        />
+                        <span>{ui.gpsConsent}</span>
+                      </label>
                     </div>
-                  </div>
-                  <div className="field">
-                    <label>Vehicle Photo</label>
-                    <input
-                      className="input"
-                      type="file"
-                      accept="image/*"
-                      onChange={async (e) => {
-                        if (e.target.files?.[0]) {
-                          setRegForm({ ...regForm, vehicle_photo: await fileToDataUrl(e.target.files[0]) });
-                        }
-                      }}
-                    />
-                  </div>
-                  <div style={{ background: 'var(--light-pink)', border: '1px solid var(--secondary-peach)', padding: 10, borderRadius: 9, fontSize: 11.5, marginBottom: 12 }}>
-                    <label style={{ display: 'flex', gap: 6, alignItems: 'flex-start', cursor: 'pointer' }}>
-                      <input
-                        type="checkbox"
-                        checked={regForm.gps_consent_given}
-                        onChange={(e) => setRegForm({ ...regForm, gps_consent_given: e.target.checked })}
-                      />
-                      <span>I consent to eVijay Ads GPS route verification during active campaigns to validate daily earnings.</span>
-                    </label>
-                  </div>
-                  <button type="submit" className="btn btn-primary" style={{ width: '100%', padding: 12 }} disabled={loading}>
-                    {loading ? 'Submitting...' : 'Submit Partner Registration →'}
-                  </button>
-                </form>
-              )}
-            </div>
-          )}
-          </div>
-
-          <div style={{
-            padding: '10px 14px',
-            borderRadius: 10,
-            background: 'var(--bg-soft, #f8fafc)',
-            border: '1px solid var(--border-subtle, #e2e8f0)',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: 8,
-            fontSize: 12,
-            color: 'var(--text-muted)'
-          }}>
-            <span>🔒 {meta.footerNote}</span>
-            <span style={{ color: 'var(--accent-coral)', fontWeight: 700 }}>eVijay Ads Security</span>
+                    <button type="submit" className="btn btn-mauve" style={{ width: '100%', padding: 12, fontSize: 14 }} disabled={loading}>
+                      {loading ? ui.submitting : ui.regSubmit}
+                    </button>
+                  </form>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </div>
+      {activeRole === 'partner' && <PartnerInstallPopup isAuth lang={lang} />}
     </div>
   );
 }

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { apiRequest, formatCurrency } from '../../lib/api';
+import { apiRequest, formatCurrency, getStoredSession } from '../../lib/api';
 
 const PRESET_CITIES = ['Lucknow', 'Kanpur', 'Delhi', 'Gurugram', 'Noida', 'Jaipur', 'Varanasi', 'Agra'];
 
 export default function AdminPricing() {
+  const assignedCity = getStoredSession('ADMIN')?.user?.assigned_city || '';
   const [spaces, setSpaces] = useState([]);
   const [pricingRows, setPricingRows] = useState([]);
-  const [cityFilter, setCityFilter] = useState('');
+  const [cityFilter, setCityFilter] = useState(assignedCity || '');
   const [categoryFilter, setCategoryFilter] = useState('');
   const [showPricingModal, setShowPricingModal] = useState(false);
   const [showSpaceModal, setShowSpaceModal] = useState(false);
@@ -15,7 +16,7 @@ export default function AdminPricing() {
 
   const [pricingForm, setPricingForm] = useState({
     id: '',
-    city: 'Lucknow',
+    city: assignedCity || 'Lucknow',
     vehicle_category: 'E_RICKSHAW',
     ad_space: 'Back Side',
     advertiser_price_per_day: '50',
@@ -80,7 +81,7 @@ export default function AdminPricing() {
     const firstSpace = matchingSpaces[0];
     setPricingForm({
       id: '',
-      city: cityFilter || 'Lucknow',
+      city: assignedCity || cityFilter || 'Lucknow',
       vehicle_category: defaultCat,
       ad_space: firstSpace?.name || 'Back Side',
       advertiser_price_per_day: String(firstSpace?.default_advertiser_price_per_day ?? 50),
@@ -218,12 +219,14 @@ export default function AdminPricing() {
 
       {/* Filters */}
       <div className="card" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', padding: 12 }}>
-        <select className="select" style={{ width: 'auto' }} value={cityFilter} onChange={(e) => setCityFilter(e.target.value)}>
-          <option value="">All Cities</option>
-          {cityChoices.map((c) => (
-            <option key={c} value={c}>{c}</option>
-          ))}
-        </select>
+        {!assignedCity && (
+          <select className="select" style={{ width: 'auto' }} value={cityFilter} onChange={(e) => setCityFilter(e.target.value)}>
+            <option value="">All Cities</option>
+            {cityChoices.map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+        )}
         <select className="select" style={{ width: 'auto' }} value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
           <option value="">All Vehicle Categories</option>
           <option value="E_RICKSHAW">E-Rickshaw</option>
@@ -323,7 +326,7 @@ export default function AdminPricing() {
                 <div className="grid-3">
                   <div className="field">
                     <label>City *</label>
-                    <input className="input" list="evijay-city-list" required value={pricingForm.city} onChange={(e) => setPricingForm({ ...pricingForm, city: e.target.value })} />
+                    <input className="input" list="evijay-city-list" required readOnly={Boolean(assignedCity)} value={pricingForm.city} onChange={(e) => setPricingForm({ ...pricingForm, city: e.target.value })} />
                     <datalist id="evijay-city-list">
                       {PRESET_CITIES.map((c) => <option key={c} value={c} />)}
                     </datalist>

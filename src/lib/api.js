@@ -1,10 +1,22 @@
 import { APP_ENV } from './env';
 
 const STORAGE_KEYS = {
+  SUPER_ADMIN: 'evijay_superadmin_session',
   ADMIN: 'evijay_admin_session',
   CLIENT: 'evijay_client_session',
   PARTNER: 'evijay_partner_session'
 };
+
+function resolveStorageKey(portal) {
+  if (
+    portal === 'ADMIN' &&
+    typeof window !== 'undefined' &&
+    window.location.pathname.toLowerCase().startsWith('/superadmin')
+  ) {
+    return STORAGE_KEYS.SUPER_ADMIN;
+  }
+  return STORAGE_KEYS[portal];
+}
 
 export const API_BASE_URL = APP_ENV.apiBaseUrl;
 
@@ -17,7 +29,8 @@ export function apiUrl(path) {
 
 export function getStoredSession(portal) {
   try {
-    const raw = localStorage.getItem(STORAGE_KEYS[portal]);
+    const key = resolveStorageKey(portal);
+    const raw = key ? localStorage.getItem(key) : null;
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
@@ -25,15 +38,18 @@ export function getStoredSession(portal) {
 }
 
 export function saveStoredSession(portal, session) {
+  const key = resolveStorageKey(portal);
+  if (!key) return;
   if (!session) {
-    localStorage.removeItem(STORAGE_KEYS[portal]);
+    localStorage.removeItem(key);
     return;
   }
-  localStorage.setItem(STORAGE_KEYS[portal], JSON.stringify(session));
+  localStorage.setItem(key, JSON.stringify(session));
 }
 
 export function clearStoredSession(portal) {
-  localStorage.removeItem(STORAGE_KEYS[portal]);
+  const key = resolveStorageKey(portal);
+  if (key) localStorage.removeItem(key);
 }
 
 export async function apiRequest(portal, path, { method = 'GET', body = null, skipAuth = false } = {}) {

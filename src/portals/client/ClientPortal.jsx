@@ -14,15 +14,10 @@ import { APP_ENV } from '../../lib/env';
 import { createPortalSocket } from '../../lib/socket';
 import { ApprovalBadge, AssignmentStatusBadge, GpsFreshnessBadge } from '../../components/Badges';
 import RouteMap from '../../components/RouteMap';
-import ThemeToggle from '../../components/ThemeToggle';
-import GoogleSignInButton from '../../components/GoogleSignInButton';
 import { CLIENT_I18N } from './clientI18n';
 
 export default function ClientPortal({ onSwitchPortal }) {
   const [session, setSession] = useState(() => getStoredSession('CLIENT'));
-  const [identifier, setIdentifier] = useState('');
-  const [password, setPassword] = useState('');
-  const [authError, setAuthError] = useState('');
 
   const [tab, setTab] = useState('home'); // home | map | campaigns | billing | requests | campaign-detail | activity-detail | activity-list | map-vehicles
   const [selectedOverviewCampaign, setSelectedOverviewCampaign] = useState(null);
@@ -168,28 +163,17 @@ export default function ClientPortal({ onSwitchPortal }) {
     }
   }
 
-  async function handlePasswordLogin(e) {
-    e.preventDefault();
-    setAuthError('');
-    try {
-      const res = await apiRequest(null, '/api/auth/client/login', {
-        method: 'POST',
-        body: { identifier, password },
-        skipAuth: true
-      });
-      saveStoredSession('CLIENT', res);
-      setSession(res);
-    } catch (err) {
-      setAuthError(err.message);
-    }
-  }
-
   async function handleLogout() {
     try { await apiRequest('CLIENT', '/api/auth/logout', { method: 'POST' }); } catch { /* ignore */ }
     clearStoredSession('CLIENT');
     setSession(null);
     setSelectedVehicle(null);
+    onSwitchPortal('/client/login');
   }
+
+  useEffect(() => {
+    if (!session) onSwitchPortal('/client/login');
+  }, [session, onSwitchPortal]);
 
   function triggerDownload(urlPath) {
     const token = getStoredSession('CLIENT')?.access_token;
@@ -210,39 +194,7 @@ export default function ClientPortal({ onSwitchPortal }) {
   }
 
   if (!session) {
-    return (
-      <div className="client-login-shell" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, background: 'var(--hub-bg)' }}>
-        <div className="card client-login-card" style={{ maxWidth: 460, width: '100%', padding: 28 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, gap: 8 }}>
-            <span className="badge badge-blue">Client / Advertiser Portal</span>
-            <button type="button" className="btn btn-sm" onClick={() => onSwitchPortal('/')}>Home</button>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '0 0 4px' }}>
-            <img src="/images/evijay-logo.jpg" alt={APP_ENV.appName} className="brand-logo-img" style={{ width: 38, height: 38 }} />
-            <h2 style={{ margin: 0, color: 'var(--text-strong)' }}>Advertiser Workspace Login</h2>
-          </div>
-          <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--text-muted)' }}>Strict multi-tenant isolated campaign & GPS route tracking</p>
-
-          {authError && <div className="alert-banner alert-error">{authError}</div>}
-
-          <form onSubmit={handlePasswordLogin}>
-            <div className="field"><label>Email or Mobile</label><input className="input" required placeholder="Enter client email or mobile" value={identifier} onChange={(e) => setIdentifier(e.target.value)} /></div>
-            <div className="field"><label>Password</label><input className="input" type="password" required placeholder="Enter password" value={password} onChange={(e) => setPassword(e.target.value)} /></div>
-            <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>Sign In to Client Portal</button>
-          </form>
-
-          <GoogleSignInButton
-            portal="CLIENT"
-            onSuccess={(res) => {
-              setAuthError('');
-              saveStoredSession('CLIENT', res);
-              setSession(res);
-            }}
-            onError={(errMsg) => setAuthError(errMsg)}
-          />
-        </div>
-      </div>
-    );
+    return null;
   }
 
   const user = session.user;
@@ -548,7 +500,6 @@ export default function ClientPortal({ onSwitchPortal }) {
             <button type="button" className="btn btn-sm lp-lang-btn" onClick={toggleLang}>
               {ct.langToggleBtn}
             </button>
-            <ThemeToggle />
             <button
               type="button"
               className="client-profile-trigger client-desktop-profile-btn"
@@ -1521,11 +1472,6 @@ export default function ClientPortal({ onSwitchPortal }) {
                 <button type="button" className="btn btn-sm lp-lang-btn" onClick={toggleLang}>
                   {ct.langToggleBtn}
                 </button>
-              </div>
-
-              <div className="mini-stat-tile client-drawer-mobile-only" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>{ct.themeLabel}</span>
-                <ThemeToggle />
               </div>
 
               <div className="client-drawer-mobile-only" style={{ display: 'flex', gap: 8, paddingTop: 8, borderTop: '1px solid var(--border)' }}>

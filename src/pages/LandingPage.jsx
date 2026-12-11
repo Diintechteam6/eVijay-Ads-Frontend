@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import ThemeToggle from '../components/ThemeToggle';
 import { LANDING_CONTENT } from './landingContent';
 
 export default function LandingPage() {
@@ -117,7 +116,6 @@ export default function LandingPage() {
             >
               {t.langToggleLabel}
             </button>
-            <ThemeToggle compact />
             <button type="button" className="btn btn-primary" onClick={() => scrollToSection('estimator')}>
               {t.nav.planBtn}
             </button>
@@ -895,11 +893,6 @@ export default function LandingPage() {
                 <button type="button" className="btn btn-sm lp-lang-btn" onClick={toggleLanguage}>
                   {t.langToggleLabel}
                 </button>
-              </div>
-
-              <div className="mini-stat-tile" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>{t.mobileHeader.themeLabel}</span>
-                <ThemeToggle />
               </div>
             </div>
           </aside>

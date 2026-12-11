@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { apiRequest, fileToDataUrl, formatDateTime, formatRelativeTime } from '../../lib/api';
+import { apiRequest, fileToDataUrl, formatDateTime, formatRelativeTime, getStoredSession } from '../../lib/api';
 import { createPortalSocket } from '../../lib/socket';
 import { ApprovalBadge, AssignmentStatusBadge, GpsFreshnessBadge } from '../../components/Badges';
 import RouteMap from '../../components/RouteMap';
 
 export default function AdminPartnersVehicles({ mode = 'partners' }) {
+  const assignedCity = getStoredSession('ADMIN')?.user?.assigned_city || '';
   const [partners, setPartners] = useState([]);
   const [vehicles, setVehicles] = useState([]);
   const [selectedPartner, setSelectedPartner] = useState(null);
@@ -22,7 +23,7 @@ export default function AdminPartnersVehicles({ mode = 'partners' }) {
   const [newPartner, setNewPartner] = useState({
     full_name: '',
     mobile: '',
-    city: 'Lucknow',
+    city: assignedCity || 'Lucknow',
     operating_zone: 'Gomti Nagar',
     vehicle_category: 'E_RICKSHAW',
     registration_number: '',
@@ -157,7 +158,7 @@ export default function AdminPartnersVehicles({ mode = 'partners' }) {
       setMsg(`Onboarded ${res.partner.partner_code} & vehicle ${res.vehicle.vehicle_code}`);
       setShowAddPartner(false);
       setNewPartner({
-        full_name: '', mobile: '', city: 'Lucknow', operating_zone: 'Gomti Nagar',
+        full_name: '', mobile: '', city: assignedCity || 'Lucknow', operating_zone: 'Gomti Nagar',
         vehicle_category: 'E_RICKSHAW', registration_number: '', payout_method: 'UPI', upi_id: '', driver_photo: '', vehicle_photo: '', auto_approve: true
       });
       loadData();
@@ -466,7 +467,7 @@ export default function AdminPartnersVehicles({ mode = 'partners' }) {
                   </select>
                 </div>
                 <div className="field"><label>Vehicle Registration No *</label><input className="input" required value={newPartner.registration_number} onChange={(e) => setNewPartner({ ...newPartner, registration_number: e.target.value })} placeholder="UP32ER9999" /></div>
-                <div className="field"><label>City *</label><input className="input" required value={newPartner.city} onChange={(e) => setNewPartner({ ...newPartner, city: e.target.value })} /></div>
+                <div className="field"><label>City *</label><input className="input" required readOnly={Boolean(assignedCity)} value={newPartner.city} onChange={(e) => setNewPartner({ ...newPartner, city: e.target.value })} /></div>
                 <div className="field"><label>Operating Zone</label><input className="input" value={newPartner.operating_zone} onChange={(e) => setNewPartner({ ...newPartner, operating_zone: e.target.value })} /></div>
                 <div className="field"><label>UPI ID (Encrypted at rest)</label><input className="input" value={newPartner.upi_id} onChange={(e) => setNewPartner({ ...newPartner, upi_id: e.target.value })} placeholder="name@upi" /></div>
                 <div className="field"><label>Driver Photo</label><input className="input" type="file" accept="image/*" onChange={async (e) => {

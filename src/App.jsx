@@ -6,14 +6,16 @@ import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
 
 function normalizePath(pathname) {
-  if (pathname.startsWith('/superadmin/login')) return '/superadmin/login';
-  if (pathname.startsWith('/admin/login')) return '/admin/login';
-  if (pathname.startsWith('/client/login')) return '/client/login';
-  if (pathname.startsWith('/partner/login')) return '/partner/login';
-  if (pathname.startsWith('/login')) return '/login';
-  if (pathname.startsWith('/admin')) return '/admin';
-  if (pathname.startsWith('/client')) return '/client';
-  if (pathname.startsWith('/partner')) return '/partner';
+  const lower = String(pathname || '/').toLowerCase();
+  if (lower.startsWith('/superadmin/login')) return '/superAdmin/login';
+  if (lower.startsWith('/admin/login')) return '/admin/login';
+  if (lower.startsWith('/client/login')) return '/client/login';
+  if (lower.startsWith('/partner/login')) return '/partner/login';
+  if (lower.startsWith('/login')) return '/login';
+  if (lower.startsWith('/superadmin')) return '/superAdmin';
+  if (lower.startsWith('/admin')) return '/admin';
+  if (lower.startsWith('/client')) return '/client';
+  if (lower.startsWith('/partner')) return '/partner';
   return '/';
 }
 
@@ -37,12 +39,13 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
-  if (route === '/superadmin/login') return <LoginPage onNavigate={navigate} fixedRole="superadmin" />;
+  if (route === '/superAdmin/login') return <LoginPage onNavigate={navigate} fixedRole="superadmin" />;
   if (route === '/admin/login') return <LoginPage onNavigate={navigate} fixedRole="admin" />;
   if (route === '/client/login') return <LoginPage onNavigate={navigate} fixedRole="client" />;
-  if (route === '/partner/login') return <PartnerPortal onSwitchPortal={navigate} />;
+  if (route === '/partner/login') return <LoginPage onNavigate={navigate} fixedRole="partner" />;
   if (route === '/login') return <LoginPage onNavigate={navigate} />;
-  if (route === '/admin') return <AdminPortal onSwitchPortal={navigate} />;
+  if (route === '/superAdmin') return <AdminPortal key="superadmin" onSwitchPortal={navigate} portalMode="superadmin" />;
+  if (route === '/admin') return <AdminPortal key="admin" onSwitchPortal={navigate} portalMode="admin" />;
   if (route === '/client') return <ClientPortal onSwitchPortal={navigate} />;
   if (route === '/partner') return <PartnerPortal onSwitchPortal={navigate} />;
 

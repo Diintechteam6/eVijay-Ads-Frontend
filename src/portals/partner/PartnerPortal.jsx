@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import PartnerInstallPopup from '../../components/PartnerInstallPopup';
 import {
   apiRequest,
   apiUrl,
@@ -177,11 +178,8 @@ export default function PartnerPortal({ onSwitchPortal }) {
 
   const [session, setSession] = useState(() => getStoredSession('PARTNER'));
   const [authView, setAuthView] = useState('login'); // login | register
-  const [loginMode, setLoginMode] = useState('password'); // password | otp
   const [mobile, setMobile] = useState('');
   const [password, setPassword] = useState('');
-  const [otpCode, setOtpCode] = useState('');
-  const [demoOtp, setDemoOtp] = useState('');
   const [authError, setAuthError] = useState('');
   const [authMsg, setAuthMsg] = useState('');
 
@@ -224,13 +222,6 @@ export default function PartnerPortal({ onSwitchPortal }) {
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [localPhotoPreview, setLocalPhotoPreview] = useState('');
   const [photoFeedback, setPhotoFeedback] = useState({ type: '', text: '' });
-  const [installPrompt, setInstallPrompt] = useState(() => (typeof window !== 'undefined' ? window.__evijayInstallPrompt : null));
-  const [isInstalledApp, setIsInstalledApp] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    return Boolean(window.matchMedia?.('(display-mode: standalone)')?.matches || window.navigator?.standalone);
-  });
-  const [installDismissed, setInstallDismissed] = useState(false);
-  const [installGuideText, setInstallGuideText] = useState('');
 
   const [marketFilter, setMarketFilter] = useState('ALL'); // ALL | NEW | USED
   const [marketSearchOpen, setMarketSearchOpen] = useState(false);
@@ -281,27 +272,6 @@ export default function PartnerPortal({ onSwitchPortal }) {
   useEffect(() => { gpsQueueRef.current = gpsQueue; }, [gpsQueue]);
   useEffect(() => { offlineSimRef.current = offlineSim; }, [offlineSim]);
   useEffect(() => { tRef.current = t; }, [t]);
-
-  useEffect(() => {
-    const onPromptReady = () => setInstallPrompt(window.__evijayInstallPrompt || null);
-    const onInstalled = () => {
-      setInstallPrompt(null);
-      setIsInstalledApp(true);
-    };
-    const onBeforeInstall = (e) => {
-      e.preventDefault();
-      window.__evijayInstallPrompt = e;
-      setInstallPrompt(e);
-    };
-    window.addEventListener('evijay-pwa-prompt-ready', onPromptReady);
-    window.addEventListener('evijay-pwa-installed', onInstalled);
-    window.addEventListener('beforeinstallprompt', onBeforeInstall);
-    return () => {
-      window.removeEventListener('evijay-pwa-prompt-ready', onPromptReady);
-      window.removeEventListener('evijay-pwa-installed', onInstalled);
-      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
-    };
-  }, []);
 
   const loadPartnerData = useCallback(async () => {
     if (!session) return;
@@ -399,38 +369,15 @@ export default function PartnerPortal({ onSwitchPortal }) {
     return () => { cancelled = true; };
   }, [session, lang]);
 
-  async function handleRequestOtp() {
-    setAuthError('');
-    setAuthMsg('');
-    try {
-      const res = await apiRequest(null, '/api/auth/otp/request', {
-        method: 'POST',
-        body: { portal: 'PARTNER', mobile },
-        skipAuth: true
-      });
-      setDemoOtp(res.demo_otp || '');
-      if (res.demo_otp) setOtpCode(res.demo_otp);
-      setAuthMsg(t.otpSentMsg(mobile));
-    } catch (err) {
-      setAuthError(err.message);
-    }
-  }
-
   async function handlePartnerLogin(e) {
     e.preventDefault();
     setAuthError('');
     try {
-      const res = loginMode === 'password'
-        ? await apiRequest(null, '/api/auth/partner/login', {
-            method: 'POST',
-            body: { mobile, password },
-            skipAuth: true
-          })
-        : await apiRequest(null, '/api/auth/otp/verify', {
-            method: 'POST',
-            body: { portal: 'PARTNER', mobile, otp_code: otpCode },
-            skipAuth: true
-          });
+      const res = await apiRequest(null, '/api/auth/partner/login', {
+        method: 'POST',
+        body: { mobile, password },
+        skipAuth: true
+      });
       saveStoredSession('PARTNER', res);
       setSession(res);
     } catch (err) {
@@ -556,6 +503,10 @@ export default function PartnerPortal({ onSwitchPortal }) {
     setPhotoFeedback({ type: '', text: '' });
     try { await apiRequest('PARTNER', '/api/auth/logout', { method: 'POST' }); } catch { /* ignore */ }
     clearStoredSession('PARTNER');
+    setMobile('');
+    setPassword('');
+    setAuthError('');
+    setAuthMsg('');
     setSession(null);
   }
 
@@ -871,76 +822,6 @@ export default function PartnerPortal({ onSwitchPortal }) {
     }
   }
 
-  async function handleInstallAppClick() {
-    if (installPrompt && typeof installPrompt.prompt === 'function') {
-      try {
-        await installPrompt.prompt();
-        const choice = await installPrompt.userChoice;
-        window.__evijayInstallPrompt = null;
-        setInstallPrompt(null);
-        if (choice?.outcome === 'accepted') {
-          setIsInstalledApp(true);
-          setMsg(t.pwaInstalledMsg);
-        }
-        return;
-      } catch {
-        /* fallback to manual guide below */
-      }
-    }
-    const isIos = typeof navigator !== 'undefined' && /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
-    setInstallGuideText(isIos ? t.pwaIosGuide : t.pwaBrowserGuide);
-  }
-
-  function handleDismissInstallPopup() {
-    setInstallDismissed(true);
-    setInstallGuideText('');
-  }
-
-  function renderInstallPopup(isAuth = false) {
-    if (isInstalledApp || installDismissed) return null;
-    return (
-      <div className={`partner-pwa-float ${isAuth ? 'auth-bottom' : ''}`} role="dialog" aria-label={t.pwaTitle}>
-        <div className="partner-pwa-card">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-              <img
-                src="/images/evijay-logo.jpg"
-                alt="eVijay App"
-                style={{ width: 38, height: 38, borderRadius: '50%', objectFit: 'cover', flexShrink: 0, border: '1.5px solid #542B4B' }}
-              />
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 800, fontSize: 'var(--fs-sm)', color: '#3D1D35', lineHeight: 1.25 }}>{t.pwaTitle}</div>
-              </div>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-              <button
-                type="button"
-                className="btn btn-sm"
-                style={{ background: 'linear-gradient(135deg, #542B4B 0%, #E86F52 100%)', borderColor: '#542B4B', color: '#ffffff', fontWeight: 800, borderRadius: 999 }}
-                onClick={handleInstallAppClick}
-              >
-                📲 {t.pwaInstallBtn}
-              </button>
-              <button
-                type="button"
-                aria-label="Close"
-                onClick={handleDismissInstallPopup}
-                style={{ border: '1px solid #F5A28F', background: '#FCE8E2', color: '#542B4B', borderRadius: '50%', width: 24, height: 24, fontSize: 12, fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-              >
-                ✕
-              </button>
-            </div>
-          </div>
-          {installGuideText && (
-            <div style={{ fontSize: 'var(--fs-2xs)', color: '#3D1D35', background: '#FCE8E2', border: '1px solid #F5A28F', padding: '5px 8px', borderRadius: 8, fontWeight: 600 }}>
-              {installGuideText}
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  }
-
   function goTo(page, subTab = null) {
     setDrawerOpen(false);
     setError('');
@@ -1002,7 +883,7 @@ export default function PartnerPortal({ onSwitchPortal }) {
             flexDirection: 'column',
             justifyContent: 'flex-start',
             paddingTop: 14,
-            paddingBottom: !isInstalledApp && !installDismissed ? 88 : 24
+            paddingBottom: 72
           }}
         >
           <div className="partner-auth-inner" style={{ margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -1061,58 +942,40 @@ export default function PartnerPortal({ onSwitchPortal }) {
             </div>
 
             {authError && <div className="alert-banner alert-error" style={{ marginBottom: 0 }}>{authError}</div>}
-            {authMsg && <div className="alert-banner alert-success" style={{ marginBottom: 0 }}>{authMsg}</div>}
+            {authMsg && <div className="alert-banner alert-theme" style={{ marginBottom: 0 }}>{authMsg}</div>}
 
             {authView === 'login' ? (
               <div className="card" style={{ border: '1px solid #F5A28F', boxShadow: '0 8px 24px rgba(84, 43, 75, 0.08)' }}>
-                <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    style={{
-                      flex: 1,
-                      background: loginMode === 'password' ? '#542B4B' : '#FCE8E2',
-                      color: loginMode === 'password' ? '#FFFFFF' : '#542B4B',
-                      borderColor: loginMode === 'password' ? '#542B4B' : '#F5A28F',
-                      fontWeight: 700
-                    }}
-                    onClick={() => setLoginMode('password')}
-                  >
-                    {t.mobilePassword}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    style={{
-                      flex: 1,
-                      background: loginMode === 'otp' ? '#542B4B' : '#FCE8E2',
-                      color: loginMode === 'otp' ? '#FFFFFF' : '#542B4B',
-                      borderColor: loginMode === 'otp' ? '#542B4B' : '#F5A28F',
-                      fontWeight: 700
-                    }}
-                    onClick={() => setLoginMode('otp')}
-                  >
-                    {t.mobileOtp}
-                  </button>
-                </div>
-                <form onSubmit={handlePartnerLogin}>
-                  <div className="field"><label>{t.registeredMobile}</label><input className="input" required placeholder={t.enterMobilePh} value={mobile} onChange={(e) => setMobile(e.target.value)} /></div>
-                  {loginMode === 'password' ? (
-                    <div className="field"><label>{t.passwordLbl}</label><input className="input" type="password" required placeholder={t.enterPasswordPh} value={password} onChange={(e) => setPassword(e.target.value)} /></div>
-                  ) : (
-                    <>
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        style={{ marginBottom: 10, width: '100%', background: '#FCE8E2', color: '#542B4B', borderColor: '#F5A28F', fontWeight: 700 }}
-                        onClick={handleRequestOtp}
-                      >
-                        {t.sendOtp}
-                      </button>
-                      {demoOtp && <div className="alert-banner alert-info">{t.demoOtpLbl} <strong>{demoOtp}</strong></div>}
-                      <div className="field"><label>{t.otpLbl}</label><input className="input" required placeholder={t.enterOtpPh} value={otpCode} onChange={(e) => setOtpCode(e.target.value)} /></div>
-                    </>
-                  )}
+                <form autoComplete="off" onSubmit={handlePartnerLogin}>
+                  <div className="field">
+                    <label>{t.registeredMobile}</label>
+                    <input
+                      className="input"
+                      name="partner-portal-mobile"
+                      autoComplete="off"
+                      readOnly
+                      onFocus={(e) => e.currentTarget.removeAttribute('readonly')}
+                      required
+                      placeholder={t.enterMobilePh}
+                      value={mobile}
+                      onChange={(e) => setMobile(e.target.value)}
+                    />
+                  </div>
+                  <div className="field">
+                    <label>{t.passwordLbl}</label>
+                    <input
+                      className="input"
+                      name="partner-portal-password"
+                      type="password"
+                      autoComplete="new-password"
+                      readOnly
+                      onFocus={(e) => e.currentTarget.removeAttribute('readonly')}
+                      required
+                      placeholder={t.enterPasswordPh}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                    />
+                  </div>
                   <button
                     type="submit"
                     className="btn"
@@ -1213,7 +1076,7 @@ export default function PartnerPortal({ onSwitchPortal }) {
             </div>
           </div>
         </div>
-        {renderInstallPopup(true)}
+        <PartnerInstallPopup isAuth lang={lang} strings={t} onInstalled={(m) => setAuthMsg(m)} />
       </div>
     );
   }
@@ -1262,7 +1125,7 @@ export default function PartnerPortal({ onSwitchPortal }) {
       fallbackPhoto,
       coverPhoto: resolvedPhotos[0] || fallbackPhoto,
       metaDisplay,
-      color: item.color || (cond === 'NEW' ? '#15803d' : '#1d4ed8')
+      color: item.color || (cond === 'NEW' ? '#542B4B' : '#E87963')
     };
   });
 
@@ -1407,7 +1270,7 @@ export default function PartnerPortal({ onSwitchPortal }) {
       <main className="partner-app-body">
         <div className="partner-app-inner">
           {error && <div className="alert-banner alert-error">{error}</div>}
-          {msg && <div className="alert-banner alert-success">{msg}</div>}
+          {msg && <div className="alert-banner alert-theme">{msg}</div>}
 
           {adsData?.partner_approval_status === 'PENDING' && (
             <div className="alert-banner alert-pending">
@@ -1575,26 +1438,31 @@ export default function PartnerPortal({ onSwitchPortal }) {
                   <div style={{ fontWeight: 800, fontSize: 'var(--fs-base)', color: '#111827' }}>{t.currentAdOnVehicle}</div>
                   {uiState?.color === 'GREEN' && currentAd ? (
                     <div className="card" style={{ padding: 14 }}>
-                      <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
+                      <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
                         {currentAd.artwork_url ? (
-                          <img src={currentAd.artwork_url} alt={currentAd.creative_title} style={{ width: 92, height: 92, borderRadius: 12, objectFit: 'cover', border: '2px solid #542B4B' }} />
+                          <img
+                            src={currentAd.artwork_url}
+                            alt={currentAd.creative_title}
+                            style={{ width: 'clamp(58px, 16vw, 72px)', height: 'clamp(58px, 16vw, 72px)', borderRadius: 12, objectFit: 'cover', border: '2px solid #542B4B', flexShrink: 0 }}
+                          />
                         ) : (
-                          <VehicleMiniSvg color="#542B4B" size={92} />
-                        )}
-                        <div style={{ flex: 1, minWidth: 180 }}>
-                          <div style={{ fontWeight: 800, fontSize: 'var(--fs-lg)' }}>{currentAd.brand_name || currentAd.client_name}</div>
-                          <div style={{ fontSize: 'var(--fs-md)', color: '#374151', fontWeight: 600 }}>{currentAd.campaign_name}</div>
-                          {Array.isArray(currentAd.ad_spaces) && currentAd.ad_spaces.length > 0 && (
-                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
-                              {currentAd.ad_spaces.map((sp) => (
-                                <span key={sp} className="badge badge-blue" style={{ fontSize: 'var(--fs-2xs)' }}>{getAdSpaceLabel(sp, lang)}</span>
-                              ))}
-                            </div>
-                          )}
-                          <div style={{ display: 'inline-block', marginTop: 8, padding: '4px 12px', borderRadius: 999, background: '#542B4B', color: '#fff', fontSize: 'var(--fs-sm)', fontWeight: 800 }}>
-                            {t.daysRemainingRate(leftDays, formatCurrency(currentAd.partner_daily_rate))}
+                          <div style={{ flexShrink: 0 }}>
+                            <VehicleMiniSvg color="#542B4B" size={64} />
                           </div>
+                        )}
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontWeight: 800, fontSize: 'var(--fs-lg)', lineHeight: 1.2 }}>{currentAd.brand_name || currentAd.client_name}</div>
+                          <div style={{ fontSize: 'var(--fs-md)', color: '#374151', fontWeight: 600, marginTop: 2, lineHeight: 1.3 }}>{currentAd.campaign_name}</div>
                         </div>
+                      </div>
+
+                      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 10 }}>
+                        {Array.isArray(currentAd.ad_spaces) && currentAd.ad_spaces.map((sp) => (
+                          <span key={sp} className="badge badge-blue" style={{ fontSize: 'var(--fs-2xs)' }}>{getAdSpaceLabel(sp, lang)}</span>
+                        ))}
+                        <span style={{ display: 'inline-block', padding: '4px 11px', borderRadius: 999, background: '#542B4B', color: '#fff', fontSize: 'var(--fs-xs)', fontWeight: 800 }}>
+                          {t.daysRemainingRate(leftDays, formatCurrency(currentAd.partner_daily_rate))}
+                        </span>
                       </div>
 
                       <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid #e5ede7' }}>
@@ -1655,8 +1523,8 @@ export default function PartnerPortal({ onSwitchPortal }) {
 
                   <button
                     type="button"
-                    className="btn btn-success"
-                    style={{ width: '100%', padding: 13, fontSize: 'var(--fs-lg)', fontWeight: 800, borderRadius: 12, background: '#542B4B', borderColor: '#542B4B' }}
+                    className="btn btn-mauve"
+                    style={{ width: '100%', padding: 13, fontSize: 'var(--fs-lg)', fontWeight: 800, borderRadius: 12 }}
                     disabled={!uiState?.request_button_enabled}
                     onClick={handleRedButtonTap}
                   >
@@ -1677,7 +1545,7 @@ export default function PartnerPortal({ onSwitchPortal }) {
                       <div className="stat-value" style={{ fontSize: 'var(--fs-xl)' }}>{formatCurrency(summary.total_earnings ?? summary.gross_earned)}</div>
                       <div className="stat-sub">{t.completedDaysSub}</div>
                     </div>
-                    <div className="stat-card" style={{ padding: 12, borderLeft: '4px solid #16a34a' }}>
+                    <div className="stat-card" style={{ padding: 12, borderLeft: '4px solid #E87963' }}>
                       <div className="stat-label">{t.availableBalanceLbl}</div>
                       <div className="stat-value" style={{ fontSize: 'var(--fs-xl)', color: '#542B4B' }}>{formatCurrency(summary.available_balance)}</div>
                       <div className="stat-sub">{t.readyWithdrawSub}</div>
@@ -1733,8 +1601,8 @@ export default function PartnerPortal({ onSwitchPortal }) {
                       </div>
                       <button
                         type="submit"
-                        className="btn btn-success"
-                        style={{ width: '100%', background: '#542B4B', borderColor: '#542B4B' }}
+                        className="btn btn-mauve"
+                        style={{ width: '100%' }}
                         disabled={submittingWithdraw || Number(summary.available_balance || 0) <= 0}
                       >
                         {submittingWithdraw ? t.submittingBtn : t.requestWithdrawBtn}
@@ -1789,8 +1657,7 @@ export default function PartnerPortal({ onSwitchPortal }) {
                     <h4 className="card-title" style={{ margin: 0 }}>{t.adRequestsTitle}</h4>
                     <button
                       type="button"
-                      className="btn btn-sm btn-success"
-                      style={{ background: '#542B4B', borderColor: '#542B4B' }}
+                      className="btn btn-sm btn-mauve"
                       disabled={!uiState?.request_button_enabled}
                       onClick={handleRedButtonTap}
                     >
@@ -1884,7 +1751,7 @@ export default function PartnerPortal({ onSwitchPortal }) {
                       <input className="input" required value={ticketForm.subject} onChange={(e) => setTicketForm({ ...ticketForm, subject: e.target.value })} placeholder={t.issueSummaryPh} />
                     </div>
                   </div>
-                  <button type="submit" className="btn btn-success" style={{ width: '100%', background: '#542B4B', borderColor: '#542B4B' }}>
+                  <button type="submit" className="btn btn-mauve" style={{ width: '100%' }}>
                     {t.sendHelpBtn}
                   </button>
                 </form>
@@ -1927,7 +1794,7 @@ export default function PartnerPortal({ onSwitchPortal }) {
                         <div style={{ fontSize: 'var(--fs-md)', fontWeight: 800 }}>{srv.title}</div>
                         <div style={{ fontSize: 'var(--fs-xs)', color: '#374151', fontWeight: 600 }}>{srv.sub}</div>
                       </div>
-                      {selected && <span className="badge badge-green" style={{ fontSize: 'var(--fs-2xs)' }}>{t.selectedBadge}</span>}
+                      {selected && <span className="badge badge-blue" style={{ fontSize: 'var(--fs-2xs)' }}>{t.selectedBadge}</span>}
                     </button>
                   );
                 })}
@@ -1940,8 +1807,8 @@ export default function PartnerPortal({ onSwitchPortal }) {
                 </div>
                 <button
                   type="button"
-                  className="btn btn-success"
-                  style={{ width: '100%', padding: 13, fontSize: 'var(--fs-lg)', fontWeight: 800, borderRadius: 12, background: '#542B4B', borderColor: '#542B4B' }}
+                  className="btn btn-mauve"
+                  style={{ width: '100%', padding: 13, fontSize: 'var(--fs-lg)', fontWeight: 800, borderRadius: 12 }}
                   onClick={handleBookService}
                 >
                   {t.bookServiceBtn(selectedServiceIds.length)}
@@ -2056,10 +1923,10 @@ export default function PartnerPortal({ onSwitchPortal }) {
                             <div style={{ fontWeight: 900, fontSize: 'var(--fs-xl)', color: '#542B4B', marginTop: 2 }}>{formatCurrency(item.price)}</div>
                             <div style={{ fontSize: 'var(--fs-xs)', color: '#4b5563', marginTop: 2 }}>{item.metaDisplay}</div>
                             <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 5, flexWrap: 'wrap' }}>
-                              <span className="badge badge-green" style={{ fontSize: 'var(--fs-2xs)' }}>{item.condLabel}</span>
+                              <span className="badge badge-blue" style={{ fontSize: 'var(--fs-2xs)' }}>{item.condLabel}</span>
                               <span style={{ fontSize: 'var(--fs-xs)', color: '#64748b' }}>📍 {item.cityDisplay}{item.operating_area ? ` (${item.operating_area})` : ''}</span>
                               {item.resolvedPhotos.length > 1 && (
-                                <span style={{ fontSize: 'var(--fs-2xs)', color: '#0369a1', fontWeight: 700 }}>📷 {item.resolvedPhotos.length}</span>
+                                <span style={{ fontSize: 'var(--fs-2xs)', color: '#542B4B', fontWeight: 700 }}>📷 {item.resolvedPhotos.length}</span>
                               )}
                             </div>
                           </div>
@@ -2195,7 +2062,7 @@ export default function PartnerPortal({ onSwitchPortal }) {
                   <label>{t.detailsLbl}</label>
                   <textarea className="textarea" rows={2} placeholder={t.detailsPh} value={sellForm.details} onChange={(e) => setSellForm({ ...sellForm, details: e.target.value })} />
                 </div>
-                <button type="submit" disabled={publishingSell} className="btn btn-success" style={{ width: '100%', padding: 13, fontSize: 'var(--fs-lg)', fontWeight: 800, borderRadius: 12, background: '#542B4B', borderColor: '#542B4B' }}>
+                <button type="submit" disabled={publishingSell} className="btn btn-mauve" style={{ width: '100%', padding: 13, fontSize: 'var(--fs-lg)', fontWeight: 800, borderRadius: 12 }}>
                   {publishingSell ? t.publishingBtn : t.publishBtn}
                 </button>
               </form>
@@ -2236,7 +2103,7 @@ export default function PartnerPortal({ onSwitchPortal }) {
                 </div>
 
                 {liveMode !== 'off' && (
-                  <div className="alert-banner alert-success" style={{ fontSize: 'var(--fs-xs)', marginBottom: 10 }}>
+                  <div className="alert-banner alert-theme" style={{ fontSize: 'var(--fs-xs)', marginBottom: 10 }}>
                     <strong>{liveMode === 'real' ? t.gpsRealActive : t.gpsSimActive}</strong> ({t.secIntervalTxt(intervalSeconds)})
                     {liveTelemetry && (
                       <div style={{ marginTop: 3 }}>
@@ -2249,7 +2116,7 @@ export default function PartnerPortal({ onSwitchPortal }) {
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
                   <button
                     type="button"
-                    className={`btn btn-sm ${liveMode === 'real' ? 'btn-danger' : 'btn-success'}`}
+                    className={`btn btn-sm ${liveMode === 'real' ? 'btn-danger' : 'btn-mauve'}`}
                     disabled={!profileData.partner.gps_consent_given}
                     onClick={() => {
                       if (liveMode === 'real') setLiveMode('off');
@@ -2270,7 +2137,7 @@ export default function PartnerPortal({ onSwitchPortal }) {
                   <button type="button" className="btn btn-sm" onClick={() => handleSendGpsPing(false)}>{t.pingSimBtn}</button>
                   <button type="button" className="btn btn-sm" onClick={() => handleSendGpsPing(true)}>{t.pingDevBtn}</button>
                   <button type="button" className="btn btn-sm" onClick={() => setOfflineSim((o) => !o)}>{offlineSim ? t.offlineOn : t.offlineOff}</button>
-                  {gpsQueue.length > 0 && <button type="button" className="btn btn-sm btn-success" onClick={handleFlushQueue}>{t.syncQueuedBtn(gpsQueue.length)}</button>}
+                  {gpsQueue.length > 0 && <button type="button" className="btn btn-sm btn-mauve" onClick={handleFlushQueue}>{t.syncQueuedBtn(gpsQueue.length)}</button>}
                 </div>
               </div>
             </div>
@@ -2322,14 +2189,14 @@ export default function PartnerPortal({ onSwitchPortal }) {
           {activePage === 'settings' && profileData && (
             <div className="card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
               <h4 className="card-title" style={{ margin: 0 }}>{t.settingsTitle}</h4>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 14, paddingBottom: 10, borderBottom: '1px solid var(--border-subtle)', flexWrap: 'wrap' }}>
-                <ProfileAvatar key={profilePhotoSrc || 'settings-avatar'} src={profilePhotoSrc} initials={userInitials} name={partnerName} size={68} border="2.5px solid #542B4B" fontSize="var(--fs-xl)" />
-                <div style={{ flex: 1, minWidth: 160 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, paddingBottom: 10, borderBottom: '1px solid var(--border-subtle)' }}>
+                <ProfileAvatar key={profilePhotoSrc || 'settings-avatar'} src={profilePhotoSrc} initials={userInitials} name={partnerName} size={64} border="2.5px solid #542B4B" fontSize="var(--fs-xl)" />
+                <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontWeight: 800, fontSize: 'var(--fs-lg)', color: '#0f172a' }}>{partnerName}</div>
                   <div style={{ fontSize: 'var(--fs-xs)', color: '#64748b', marginBottom: 6 }}>{profileData.partner.partner_code}</div>
                   <label
-                    className="btn btn-sm btn-success"
-                    style={{ background: '#542B4B', borderColor: '#542B4B', cursor: uploadingPhoto ? 'wait' : 'pointer', opacity: uploadingPhoto ? 0.7 : 1 }}
+                    className="btn btn-sm btn-mauve"
+                    style={{ cursor: uploadingPhoto ? 'wait' : 'pointer', opacity: uploadingPhoto ? 0.7 : 1 }}
                   >
                     📷 {uploadingPhoto ? t.uploadingPhotoBtn : t.uploadPhotoBtn}
                     <input
@@ -2341,7 +2208,7 @@ export default function PartnerPortal({ onSwitchPortal }) {
                     />
                   </label>
                   {photoFeedback.text && (
-                    <div style={{ fontSize: 'var(--fs-xs)', marginTop: 6, fontWeight: 700, color: photoFeedback.type === 'error' ? '#b91c1c' : '#15803d' }}>
+                    <div style={{ fontSize: 'var(--fs-xs)', marginTop: 6, fontWeight: 700, color: photoFeedback.type === 'error' ? '#b91c1c' : '#542B4B' }}>
                       {photoFeedback.text}
                     </div>
                   )}
@@ -2369,7 +2236,7 @@ export default function PartnerPortal({ onSwitchPortal }) {
       </main>
 
       {/* PWA Install Popup floating right above the Bottom Navbar */}
-      {renderInstallPopup(false)}
+      <PartnerInstallPopup lang={lang} strings={t} onInstalled={(m) => setMsg(m)} />
 
       {/* 5-Tab Bottom Navigation Bar matching Mockup */}
       <nav className="partner-bottom-5">
@@ -2445,7 +2312,7 @@ export default function PartnerPortal({ onSwitchPortal }) {
                   <span>🌐</span>
                   <span>{t.drawerLang}</span>
                 </span>
-                <span className="badge badge-green" style={{ fontSize: 'var(--fs-2xs)' }}>
+                <span className="badge badge-blue" style={{ fontSize: 'var(--fs-2xs)' }}>
                   {t.drawerLangSwitchBadge}
                 </span>
               </button>
@@ -2476,7 +2343,7 @@ export default function PartnerPortal({ onSwitchPortal }) {
               <div>
                 <div style={{ fontWeight: 900, fontSize: 'var(--fs-xl)', color: '#0f172a' }}>{selectedListing.titleDisplay}</div>
                 <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 4, flexWrap: 'wrap' }}>
-                  <span className="badge badge-green">{selectedListing.condLabel}</span>
+                  <span className="badge badge-blue">{selectedListing.condLabel}</span>
                   {selectedListing.listing_code && <span className="badge badge-slate">{selectedListing.listing_code}</span>}
                   <span style={{ fontSize: 'var(--fs-xs)', color: '#64748b' }}>📍 {selectedListing.cityDisplay}{selectedListing.operating_area ? ` · ${selectedListing.operating_area}` : ''}</span>
                 </div>
@@ -2585,8 +2452,8 @@ export default function PartnerPortal({ onSwitchPortal }) {
               {(selectedListing.seller_mobile || profileData?.support_phone) && (
                 <a
                   href={`tel:${selectedListing.seller_mobile || profileData?.support_phone}`}
-                  className="btn btn-success"
-                  style={{ flex: 1, background: '#542B4B', borderColor: '#542B4B', textAlign: 'center' }}
+                  className="btn btn-mauve"
+                  style={{ flex: 1, textAlign: 'center' }}
                 >
                   {t.callSellerBtn}
                 </a>
