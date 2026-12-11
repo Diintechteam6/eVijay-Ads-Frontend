@@ -30,12 +30,12 @@ export const CLIENT_I18N = {
       home: 'Overview',
       homeFull: 'Home Overview',
       map: 'Live Map',
-      campaigns: 'Fleet',
-      campaignsFull: 'Campaigns & Vehicles',
-      billing: 'Billing',
-      billingFull: 'Billing & Invoices',
+      campaigns: 'Vehicles',
+      campaignsFull: 'Vehicles',
+      billing: 'Invoices',
+      billingFull: 'Invoices',
       requests: 'Support',
-      requestsFull: 'Requests & Support'
+      requestsFull: 'Support'
     },
     sections: {
       workspace: 'Workspace',
@@ -148,12 +148,12 @@ export const CLIENT_I18N = {
       home: 'ओवरव्यू',
       homeFull: 'होम ओवरव्यू',
       map: 'लाइव मैप',
-      campaigns: 'फ्लीट',
-      campaignsFull: 'कैंपेन व वाहन',
-      billing: 'बिलिंग',
-      billingFull: 'बिल व चालान',
+      campaigns: 'वाहन',
+      campaignsFull: 'वाहन',
+      billing: 'इनवॉइस',
+      billingFull: 'इनवॉइस',
       requests: 'सहायता',
-      requestsFull: 'सहायता व अनुरोध'
+      requestsFull: 'सहायता'
     },
     sections: {
       workspace: 'कार्यक्षेत्र',

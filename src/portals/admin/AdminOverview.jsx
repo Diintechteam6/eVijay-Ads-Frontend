@@ -188,6 +188,7 @@ export default function AdminOverview({ onNavigate }) {
             <div className="alert-tile" style={{ marginTop: 10, fontSize: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
               <div>
                 <strong>{selectedVehicle.vehicle_code}</strong> ({selectedVehicle.registration_number}) · Partner: {selectedVehicle.partner_name} ·{' '}
+                Today: <strong style={{ color: 'var(--primary-mauve)' }}>{Number(selectedVehicle.today_distance_km || 0).toFixed(2)} km</strong> ·{' '}
                 Ad: <strong>{selectedVehicle.ad_state}</strong> · Cover: <strong>{selectedVehicle.physical_cover_status}</strong>
               </div>
               <button type="button" className="btn btn-sm btn-primary" onClick={() => onNavigate('vehicles')}>Inspect Fleet →</button>

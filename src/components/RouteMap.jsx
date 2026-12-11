@@ -91,6 +91,7 @@ function buildInfoWindowHtml(v, gpsDetailLevel) {
       ${gpsDetailLevel !== 'AREA_ONLY' && coords ? `<div style="color:#806A7B;font-size:11px;">Coords: ${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}${v.last_gps_speed ? ` • ${Number(v.last_gps_speed).toFixed(0)} km/h` : ''}</div>` : ''}
       ${v.active_campaign_name ? `<div style="margin-top:4px;"><strong>Active Ad:</strong> ${escapeHtml(v.active_campaign_name)}${v.active_client_name ? ` (${escapeHtml(v.active_client_name)})` : ''}</div>` : ''}
       ${spacesText ? `<div style="color:#542B4B;"><strong>Spaces:</strong> ${escapeHtml(spacesText)}</div>` : ''}
+      ${v.today_distance_km !== undefined && v.today_distance_km !== null ? `<div style="margin-top:4px;color:#542B4B;"><strong>Today Travelled (1 Day):</strong> ${Number(v.today_distance_km || 0).toFixed(2)} km</div>` : ''}
       <div style="margin-top:6px;padding-top:5px;border-top:1px solid #EADDE5;color:#806A7B;font-size:11px;">
         <div><strong>Last Location Update:</strong> ${escapeHtml(v.last_gps_at ? formatDateTime(v.last_gps_at) : 'GPS Unavailable')}</div>
         <div><strong>Last Active Time:</strong> ${escapeHtml(formatRelativeTime(v.last_gps_at))}</div>
@@ -111,6 +112,7 @@ export default function RouteMap({
   vehicles = [],
   routePoints = [],
   gaps = [],
+  routeDistanceKm = null,
   gpsDetailLevel = 'PRECISE',
   cityHint = '',
   height = 380,
@@ -402,6 +404,9 @@ export default function RouteMap({
           {routePoints.length > 1 && gpsDetailLevel !== 'AREA_ONLY' && (
             <span style={{ color: 'var(--primary)' }}>━ Saved Route Path ({routePoints.length} pts)</span>
           )}
+          {routeDistanceKm !== null && routeDistanceKm !== undefined && (
+            <span style={{ color: 'var(--accent-coral)' }}>🛣️ Distance: {Number(routeDistanceKm).toFixed(2)} km</span>
+          )}
           {gpsDetailLevel === 'AREA_ONLY' && (
             <span className="badge badge-blue">Zone-Only Privacy Mode</span>
           )}
@@ -468,6 +473,11 @@ export default function RouteMap({
                       {v.operating_zone || 'City Route'}, {v.city || '—'}
                       {gpsDetailLevel !== 'AREA_ONLY' && coords ? ` (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)})` : ''}
                     </div>
+                    {v.today_distance_km !== undefined && v.today_distance_km !== null && (
+                      <div style={{ marginTop: 4, fontSize: 11.5, fontWeight: 700, color: 'var(--primary-mauve)' }}>
+                        🛣️ Today Travelled: {Number(v.today_distance_km || 0).toFixed(2)} km
+                      </div>
+                    )}
                     <div style={{ marginTop: 5, fontSize: 11, color: 'var(--text-muted)' }}>
                       Update: {v.last_gps_at ? formatDateTime(v.last_gps_at) : 'GPS Unavailable'} • {formatRelativeTime(v.last_gps_at)}
                     </div>

@@ -53,10 +53,10 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
     { id: 'overview', section: 'Core Operations', label: 'Overview', show: can('admin:overview') },
     { id: 'clients', section: 'Core Operations', label: 'Clients', show: can('clients:read') },
     { id: 'campaigns', section: 'Core Operations', label: 'Campaigns', show: can('campaigns:read') },
-    { id: 'partners', section: 'Fleet, Pricing & Ads', label: 'Partner', show: can('partners:read') },
-    { id: 'vehicles', section: 'Fleet, Pricing & Ads', label: 'GPS Map', show: can('vehicles:read') },
-    { id: 'pricing', section: 'Fleet, Pricing & Ads', label: 'City Pricing', show: can('campaigns:read') },
-    { id: 'assignments', section: 'Fleet, Pricing & Ads', label: 'Ad Assignments', show: can('assignments:read') },
+    { id: 'partners', section: '', label: 'Partner', show: can('partners:read') },
+    { id: 'vehicles', section: '', label: 'GPS Map', show: can('vehicles:read') },
+    { id: 'pricing', section: '', label: 'City Pricing', show: can('campaigns:read') },
+    { id: 'assignments', section: '', label: 'Ad Assignments', show: can('assignments:read') },
     { id: 'support', section: 'Finance & Admin', label: 'Support', show: can('support:read') },
     { id: 'finance', section: 'Finance & Admin', label: 'Earnings & Billing', show: can('finance:read') },
     { id: 'settings', section: 'Finance & Admin', label: 'Staff, Settings & Audit', show: isSuper }
@@ -113,11 +113,13 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
           </div>
         <div className="sidebar-nav">
           {navItems.map((item, idx) => {
-            const showHeader = idx === 0 || navItems[idx - 1].section !== item.section;
+            const showHeader = Boolean(item.section) && (idx === 0 || navItems[idx - 1].section !== item.section);
+            const showDivider = !item.section && idx > 0 && Boolean(navItems[idx - 1].section);
             const currentTab = partnerDetailId ? 'partners' : activeTab;
             return (
               <div key={item.id}>
                 {showHeader && <div className="sidebar-section-label">{item.section}</div>}
+                {showDivider && <div style={{ height: 1, background: 'rgba(255,255,255,0.1)', margin: '8px 12px' }} />}
                 <button
                   type="button"
                   className={`nav-item ${currentTab === item.id ? 'active' : ''}`}

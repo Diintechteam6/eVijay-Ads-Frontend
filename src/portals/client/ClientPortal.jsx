@@ -223,7 +223,8 @@ export default function ClientPortal({ onSwitchPortal }) {
       last_gps_lat: v.latest_location?.latitude ?? null,
       last_gps_lng: v.latest_location?.longitude ?? null,
       last_gps_at: v.last_gps_at,
-      gps_freshness: v.gps_freshness
+      gps_freshness: v.gps_freshness,
+      today_distance_km: v.today_distance_km ?? 0
     })));
 
   const mapCityMap = new Map();
@@ -931,7 +932,8 @@ export default function ClientPortal({ onSwitchPortal }) {
                       <div style={{ fontSize: 12 }}>
                         <div style={{ fontWeight: 700, fontSize: 14 }}>{selectedMapVehicle.masked_identifier}</div>
                         <div style={{ color: 'var(--text-muted)' }}>
-                          {selectedMapVehicle.operating_zone || selectedMapVehicle.city} · {selectedMapVehicle.active_campaign_name}
+                          {selectedMapVehicle.operating_zone || selectedMapVehicle.city} · {selectedMapVehicle.active_campaign_name} ·{' '}
+                          <strong style={{ color: 'var(--primary-mauve)' }}>{Number(selectedMapVehicle.today_distance_km || 0).toFixed(2)} km today</strong>
                         </div>
                       </div>
                       <div className="client-date-bar" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -1137,7 +1139,13 @@ export default function ClientPortal({ onSwitchPortal }) {
 
               <div className="card">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
-                  <h4 className="card-title" style={{ margin: 0 }}>Permitted Route History ({selectedVehicle.route_points.length} points)</h4>
+                  <div>
+                    <h4 className="card-title" style={{ margin: 0 }}>Permitted Route History ({selectedVehicle.route_points.length} points)</h4>
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+                      Today Travelled: <strong style={{ color: 'var(--primary-mauve)' }}>{Number(selectedVehicle.vehicle_assignment.today_distance_km || 0).toFixed(2)} km</strong>
+                      {' · '}Selected Route Distance: <strong style={{ color: 'var(--accent-coral)' }}>{Number(selectedVehicle.vehicle_assignment.route_distance_km || 0).toFixed(2)} km</strong>
+                    </div>
+                  </div>
                   <div className="client-date-bar" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                     <input type="date" className="input" style={{ width: 'auto' }} value={dateFilter.start_date} onChange={(e) => setDateFilter({ ...dateFilter, start_date: e.target.value })} />
                     <input type="date" className="input" style={{ width: 'auto' }} value={dateFilter.end_date} onChange={(e) => setDateFilter({ ...dateFilter, end_date: e.target.value })} />
@@ -1156,6 +1164,7 @@ export default function ClientPortal({ onSwitchPortal }) {
                   }] : []}
                   routePoints={selectedVehicle.route_points}
                   gaps={selectedVehicle.tracking_gaps}
+                  routeDistanceKm={selectedVehicle.vehicle_assignment.route_distance_km}
                   gpsDetailLevel={selectedVehicle.gps_policy.detail_level}
                   height={360}
                 />

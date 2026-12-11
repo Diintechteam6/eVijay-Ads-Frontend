@@ -14,6 +14,7 @@ export default function AdminPartnersVehicles({ mode = 'partners', onOpenPartner
   const [showAllPartners, setShowAllPartners] = useState(false);
   const [showAllVehicles, setShowAllVehicles] = useState(false);
   const [actionPage, setActionPage] = useState(null);
+  const [gpsDateFilter, setGpsDateFilter] = useState('');
   const [selectedMapVehicle, setSelectedMapVehicle] = useState(null);
   const [showAddPartner, setShowAddPartner] = useState(false);
   const [filterStatus, setFilterStatus] = useState('');
@@ -158,12 +159,14 @@ export default function AdminPartnersVehicles({ mode = 'partners', onOpenPartner
     }
   }
 
-  async function openVehicleGpsPage(vehicle) {
+  async function openVehicleGpsPage(vehicle, dateStr = '') {
     setError('');
+    setGpsDateFilter(dateStr);
     setActionPage({ type: 'vehicle-gps', vehicle, data: null, detailLoading: true });
     window.scrollTo({ top: 0, behavior: 'smooth' });
     try {
-      const res = await apiRequest('ADMIN', `/api/admin/vehicles/${vehicle.id}/gps`);
+      const qs = dateStr ? `?date=${encodeURIComponent(dateStr)}` : '';
+      const res = await apiRequest('ADMIN', `/api/admin/vehicles/${vehicle.id}/gps${qs}`);
       setActionPage({ type: 'vehicle-gps', vehicle: res.vehicle, data: res, detailLoading: false });
     } catch (err) {
       setError(err.message);
@@ -422,6 +425,7 @@ export default function AdminPartnersVehicles({ mode = 'partners', onOpenPartner
   if (actionPage?.type === 'vehicle-gps') {
     const selectedVehicleGps = actionPage.data;
     const v = selectedVehicleGps?.vehicle || actionPage.vehicle;
+    const dailyRows = (selectedVehicleGps?.daily_breakdown || []).slice(0, 5);
     return (
       <div className="admin-subpage-stack">
         {error && <div className="alert-banner alert-error">{error}</div>}
@@ -429,21 +433,103 @@ export default function AdminPartnersVehicles({ mode = 'partners', onOpenPartner
           eyebrow="Vehicle GPS Route & Telemetry Page"
           title={`${v.vehicle_code} — ${v.registration_number}`}
           subtitle={`Partner: ${v.partner_name} · Last Update: ${formatDateTime(v.last_gps_at)}`}
-          backLabel="← Back to Fleet & GPS"
+          backLabel="← Back to GPS Map"
           onBack={closeActionPage}
           badge={selectedVehicleGps?.vehicle?.gps_freshness ? <GpsFreshnessBadge freshness={selectedVehicleGps.vehicle.gps_freshness} /> : null}
+          actions={(
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+              <input
+                type="date"
+                className="input"
+                style={{ width: 'auto', padding: '4px 8px', fontSize: 12 }}
+                value={gpsDateFilter}
+                onChange={(e) => openVehicleGpsPage(v, e.target.value)}
+              />
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                onClick={() => openVehicleGpsPage(v, selectedVehicleGps?.today_date || new Date().toISOString().slice(0, 10))}
+              >
+                Today Only
+              </button>
+              {gpsDateFilter && (
+                <button type="button" className="btn btn-sm" onClick={() => openVehicleGpsPage(v, '')}>
+                  All Saved
+                </button>
+              )}
+            </div>
+          )}
         />
         {actionPage.detailLoading || !selectedVehicleGps ? (
           <AdminLoader label={`Loading GPS route history for ${v.vehicle_code}...`} />
         ) : (
-          <div className="card">
-            <RouteMap
-              vehicles={[selectedVehicleGps.vehicle]}
-              routePoints={selectedVehicleGps.points}
-              gaps={selectedVehicleGps.gaps}
-              height={460}
-            />
-          </div>
+          <>
+            <div className="grid-3">
+              <div className="stat-card">
+                <div className="stat-label">Today Travelled (1 Day)</div>
+                <div className="stat-value" style={{ color: 'var(--primary-mauve)' }}>
+                  {Number(selectedVehicleGps.today_distance_km || 0).toFixed(2)} km
+                </div>
+                <div className="stat-sub">
+                  {selectedVehicleGps.today_gps_points || 0} GPS updates on {selectedVehicleGps.today_date || 'today'}
+                </div>
+              </div>
+              <div className="stat-card">
+                <div className="stat-label">{gpsDateFilter ? `Travelled on ${gpsDateFilter}` : 'Selected Route Distance'}</div>
+                <div className="stat-value" style={{ color: 'var(--accent-coral)' }}>
+                  {Number(selectedVehicleGps.route_distance_km || 0).toFixed(2)} km
+                </div>
+                <div className="stat-sub">{selectedVehicleGps.points.length} saved GPS points shown</div>
+              </div>
+              <div className="stat-card">
+                <div className="stat-label">Tracking Gaps Detected</div>
+                <div className="stat-value">{selectedVehicleGps.gaps.length}</div>
+                <div className="stat-sub">Intervals exceeding GPS gap threshold</div>
+              </div>
+            </div>
+
+            <div className="card">
+              <RouteMap
+                vehicles={[selectedVehicleGps.vehicle]}
+                routePoints={selectedVehicleGps.points}
+                gaps={selectedVehicleGps.gaps}
+                routeDistanceKm={selectedVehicleGps.route_distance_km}
+                height={420}
+              />
+            </div>
+
+            {dailyRows.length > 0 && (
+              <div className="card">
+                <h4 className="card-title" style={{ marginBottom: 10 }}>Daily Travel Distance (1-Day Breakdown · Latest 5 Days)</h4>
+                <div className="table-wrap">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Date</th>
+                        <th>Distance Travelled (km)</th>
+                        <th>GPS Pings</th>
+                        <th>View Day Route</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {dailyRows.map((d) => (
+                        <tr key={d.date}>
+                          <td><strong>{d.date}</strong>{d.date === selectedVehicleGps.today_date ? ' (Today)' : ''}</td>
+                          <td><strong style={{ color: 'var(--primary-mauve)' }}>{Number(d.distance_km || 0).toFixed(2)} km</strong></td>
+                          <td>{d.points_count} pts</td>
+                          <td>
+                            <button type="button" className="btn btn-sm" onClick={() => openVehicleGpsPage(v, d.date)}>
+                              Filter Day
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </>
         )}
       </div>
     );
@@ -519,6 +605,7 @@ export default function AdminPartnersVehicles({ mode = 'partners', onOpenPartner
                 <strong>{selectedMapVehicle.registration_number}</strong> ({selectedMapVehicle.vehicle_code} · {selectedMapVehicle.vehicle_category === 'TAXI_CAB' ? 'Taxi / Cab' : 'E-Rickshaw'}) ·
                 Driver: <strong>{selectedMapVehicle.partner_name}</strong> ({selectedMapVehicle.partner_mobile}) ·{' '}
                 {selectedMapVehicle.operating_zone}, {selectedMapVehicle.city} ·{' '}
+                Today: <strong style={{ color: 'var(--primary-mauve)' }}>{Number(selectedMapVehicle.today_distance_km || 0).toFixed(2)} km</strong> ·{' '}
                 Last Active: <strong>{formatRelativeTime(selectedMapVehicle.last_gps_at)}</strong>
               </div>
               <button type="button" className="btn btn-sm btn-primary" onClick={() => openVehicleGpsPage(selectedMapVehicle)}>Saved Route History →</button>
@@ -619,7 +706,10 @@ export default function AdminPartnersVehicles({ mode = 'partners', onOpenPartner
                     </td>
                     <td><ApprovalBadge status={v.physical_cover_status} /></td>
                     <td>
-                      <GpsFreshnessBadge freshness={v.gps_freshness} />
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <GpsFreshnessBadge freshness={v.gps_freshness} />
+                        <span className="badge badge-purple">🛣️ {Number(v.today_distance_km || 0).toFixed(2)} km today</span>
+                      </div>
                       <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 3 }}>
                         Active: {formatRelativeTime(v.last_gps_at)} · {formatDateTime(v.last_gps_at)}
                       </div>
