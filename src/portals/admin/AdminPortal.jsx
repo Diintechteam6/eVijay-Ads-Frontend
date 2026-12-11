@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { apiRequest, clearStoredSession, getStoredSession, saveStoredSession } from '../../lib/api';
+import { useEffect, useState } from 'react';
+import { apiRequest, clearStoredSession, getStoredSession } from '../../lib/api';
 import AdminOverview from './AdminOverview';
 import AdminClients from './AdminClients';
 import AdminCampaigns from './AdminCampaigns';
@@ -8,56 +8,24 @@ import AdminAssignments from './AdminAssignments';
 import AdminPricing from './AdminPricing';
 import { AdminFinance, AdminSettingsAudit, AdminSupport } from './AdminFinanceSupport';
 
-export default function AdminPortal({ onSwitchPortal }) {
+export default function AdminPortal({ onSwitchPortal, portalMode = 'admin' }) {
   const [session, setSession] = useState(() => getStoredSession('ADMIN'));
   const [activeTab, setActiveTab] = useState('overview');
-  const [identifier, setIdentifier] = useState('');
-  const [password, setPassword] = useState('');
-  const [twoFaChallenge, setTwoFaChallenge] = useState(null);
-  const [twoFaOtp, setTwoFaOtp] = useState('');
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
 
-  async function handleLogin(e) {
-    e.preventDefault();
-    setError('');
-    setLoading(true);
-    try {
-      const res = await apiRequest(null, '/api/auth/admin/login', {
-        method: 'POST',
-        body: { identifier, password },
-        skipAuth: true
-      });
-      if (res.requires_2fa) {
-        setTwoFaChallenge(res);
-        setTwoFaOtp(res.demo_otp || '');
-      } else {
-        saveStoredSession('ADMIN', res);
-        setSession(res);
-      }
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }
+  const isSuperAdminPortal = portalMode === 'superadmin';
+  const sessionMatchesPortal = Boolean(
+    session?.user && (
+      isSuperAdminPortal
+        ? session.user.role_code === 'SUPER_ADMIN'
+        : session.user.role_code !== 'SUPER_ADMIN'
+    )
+  );
 
-  async function handleVerify2FA(e) {
-    e.preventDefault();
-    setError('');
-    try {
-      const res = await apiRequest(null, '/api/auth/admin/verify-2fa', {
-        method: 'POST',
-        body: { challenge_token: twoFaChallenge.challenge_token, otp_code: twoFaOtp },
-        skipAuth: true
-      });
-      saveStoredSession('ADMIN', res);
-      setSession(res);
-      setTwoFaChallenge(null);
-    } catch (err) {
-      setError(err.message);
+  useEffect(() => {
+    if (!sessionMatchesPortal) {
+      onSwitchPortal(isSuperAdminPortal ? '/superAdmin/login' : '/admin/login');
     }
-  }
+  }, [sessionMatchesPortal, isSuperAdminPortal, onSwitchPortal]);
 
   async function handleLogout() {
     try {
@@ -67,74 +35,11 @@ export default function AdminPortal({ onSwitchPortal }) {
     }
     clearStoredSession('ADMIN');
     setSession(null);
+    onSwitchPortal(isSuperAdminPortal ? '/superAdmin/login' : '/admin/login');
   }
 
-  if (!session) {
-    return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, background: 'var(--hub-bg)' }}>
-        <div className="card" style={{ maxWidth: 440, width: '100%', padding: 28 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, gap: 8 }}>
-            <span className="badge badge-blue">Admin Web Dashboard</span>
-            <button type="button" className="btn btn-sm" onClick={() => onSwitchPortal('/')}>Home</button>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '0 0 4px' }}>
-            <img src="/images/evijay-logo.jpg" alt="eVijay Ads" className="brand-logo-img" style={{ width: 38, height: 38 }} />
-            <h2 style={{ margin: 0, color: 'var(--text-strong)' }}>eVijay Ads Admin Login</h2>
-          </div>
-          <p style={{ margin: '0 0 18px', fontSize: 13, color: 'var(--text-muted)' }}>Super Admin, Operations, Finance & Support Staff access</p>
-
-          {error && <div className="alert-banner alert-error">{error}</div>}
-
-          {!twoFaChallenge ? (
-            <form autoComplete="off" onSubmit={handleLogin}>
-              <div className="field">
-                <label>Email or Mobile</label>
-                <input
-                  className="input"
-                  name="admin-portal-id"
-                  autoComplete="off"
-                  readOnly
-                  onFocus={(e) => e.currentTarget.removeAttribute('readonly')}
-                  required
-                  placeholder="Enter admin email or mobile"
-                  value={identifier}
-                  onChange={(e) => setIdentifier(e.target.value)}
-                />
-              </div>
-              <div className="field">
-                <label>Password</label>
-                <input
-                  className="input"
-                  name="admin-portal-pw"
-                  type="password"
-                  autoComplete="new-password"
-                  readOnly
-                  onFocus={(e) => e.currentTarget.removeAttribute('readonly')}
-                  required
-                  placeholder="Enter password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-              </div>
-              <button type="submit" className="btn btn-primary" style={{ width: '100%' }} disabled={loading}>
-                {loading ? 'Signing in...' : 'Sign In to Admin Portal'}
-              </button>
-            </form>
-          ) : (
-            <form onSubmit={handleVerify2FA}>
-              <div className="alert-banner alert-info">
-                2FA OTP required. {twoFaChallenge.demo_otp ? `Demo OTP: ${twoFaChallenge.demo_otp}` : ''}
-              </div>
-              <div className="field">
-                <label>6-Digit Verification Code</label>
-                <input className="input" required value={twoFaOtp} onChange={(e) => setTwoFaOtp(e.target.value)} />
-              </div>
-              <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>Verify 2FA & Enter</button>
-            </form>
-          )}
-        </div>
-      </div>
-    );
+  if (!sessionMatchesPortal) {
+    return null;
   }
 
   const user = session.user;
@@ -195,7 +100,13 @@ export default function AdminPortal({ onSwitchPortal }) {
             <img src="/images/evijay-logo.jpg" alt="eVijay Ads" className="brand-logo-img" />
             <div>
               <div className="sidebar-brand-title">eVijay Ads</div>
-              <div className="sidebar-brand-sub">Admin Operations</div>
+              <div className="sidebar-brand-sub">
+                {isSuperAdminPortal
+                  ? 'Super Admin Control'
+                  : user?.assigned_city
+                    ? `City Admin · ${user.assigned_city}`
+                    : 'City & Ops Admin'}
+              </div>
             </div>
           </div>
         <div className="sidebar-nav">
@@ -240,6 +151,9 @@ export default function AdminPortal({ onSwitchPortal }) {
             <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Every Ride, A Moving Advertisement.</span>
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            {user?.assigned_city && (
+              <span className="badge badge-purple">📍 City: {user.assigned_city}</span>
+            )}
             <span className="badge badge-blue">{user?.role_code}</span>
           </div>
         </header>

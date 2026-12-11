@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { apiRequest, fileToDataUrl, formatCurrency, formatDate } from '../../lib/api';
+import { apiRequest, fileToDataUrl, formatCurrency, formatDate, getStoredSession } from '../../lib/api';
 import { ApprovalBadge } from '../../components/Badges';
 
 export default function AdminCampaigns() {
+  const assignedCity = getStoredSession('ADMIN')?.user?.assigned_city || '';
   const [campaigns, setCampaigns] = useState([]);
   const [clients, setClients] = useState([]);
   const [selected, setSelected] = useState(null);
@@ -14,7 +15,7 @@ export default function AdminCampaigns() {
     client_id: '',
     name: '',
     objective: '',
-    city: 'Lucknow',
+    city: assignedCity || 'Lucknow',
     target_areas: '',
     start_date: '2026-12-01',
     end_date: '2026-12-31',
@@ -263,7 +264,7 @@ export default function AdminCampaigns() {
                   </select>
                 </div>
                 <div className="field"><label>Campaign Name *</label><input className="input" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
-                <div className="field"><label>City *</label><input className="input" required value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} /></div>
+                <div className="field"><label>City *</label><input className="input" required readOnly={Boolean(assignedCity)} value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} /></div>
                 <div className="field"><label>Target Areas</label><input className="input" value={form.target_areas} onChange={(e) => setForm({ ...form, target_areas: e.target.value })} placeholder="Gomti Nagar, Hazratganj..." /></div>
                 <div className="field"><label>Start Date *</label><input className="input" type="date" required value={form.start_date} onChange={(e) => setForm({ ...form, start_date: e.target.value })} /></div>
                 <div className="field"><label>End Date *</label><input className="input" type="date" required value={form.end_date} onChange={(e) => setForm({ ...form, end_date: e.target.value })} /></div>

@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import GoogleSignInButton from '../components/GoogleSignInButton';
 import PartnerInstallPopup from '../components/PartnerInstallPopup';
-import { apiRequest, compressImageToDataUrl, getStoredSession, saveStoredSession } from '../lib/api';
+import { apiRequest, compressImageToDataUrl, saveStoredSession } from '../lib/api';
 import { savePartnerLang } from '../portals/partner/partnerI18n';
 
 const ROLE_META_BY_LANG = {
   en: {
     superadmin: {
-      key: 'ADMIN',
+      key: 'SUPER_ADMIN',
       label: 'Super Admin',
       heading: 'Super Admin Sign In',
       formDesc: 'Authorized platform governance credentials required.',
@@ -17,26 +17,26 @@ const ROLE_META_BY_LANG = {
       imageAlt: 'eVijay Ads Super Admin command center',
       badge: 'Platform Super Admin',
       bullets: [
-        'Create & manage Operations, Finance & Support Admin staff',
-        'Global city pricing, GPS retention & security settings',
+        'Create & manage City Admins, Operations, Finance & Support staff',
+        'Global city pricing, GPS retention & security settings across all cities',
         'Complete audit trail, client billing & withdrawal approvals'
       ],
-      route: '/admin'
+      route: '/superAdmin'
     },
     admin: {
       key: 'ADMIN',
-      label: 'Admin',
-      heading: 'Admin Portal Sign In',
-      formDesc: 'Sign in with your Operations, Finance, or Support Staff credentials.',
-      title: 'Admin Operations Portal',
-      subtitle: 'Super Admin, Operations, Finance & Support Staff control center.',
+      label: 'City Admin',
+      heading: 'City Admin Sign In',
+      formDesc: 'Sign in to manage campaigns, partners, vehicles & pricing in your assigned city.',
+      title: 'City Admin Operations Portal',
+      subtitle: 'Dedicated city-level command center for City Admins & Operations teams.',
       image: '/images/hero-transit-ads.jpg',
-      imageAlt: 'eVijay Ads fleet operations command',
-      badge: 'Operations & Control',
+      imageAlt: 'eVijay Ads city fleet operations command',
+      badge: 'City Admin Panel',
       bullets: [
-        'City-wise E-Rickshaw & Taxi/Cab ad space pricing',
-        'Real-time Google Maps GPS fleet tracking & Socket.IO sync',
-        'Withdrawal approvals, client billing & full audit trail'
+        'City-scoped E-Rickshaw & Taxi/Cab ad space pricing',
+        'Real-time Google Maps GPS fleet tracking for your city',
+        'Partner approvals, ad assignments & local support tickets'
       ],
       route: '/admin'
     },
@@ -77,7 +77,7 @@ const ROLE_META_BY_LANG = {
   },
   hi: {
     superadmin: {
-      key: 'ADMIN',
+      key: 'SUPER_ADMIN',
       label: 'सुपर एडमिन',
       heading: 'सुपर एडमिन लॉगिन',
       formDesc: 'अधिकृत प्लेटफ़ॉर्म गवर्नेंस लॉगिन विवरण दर्ज करें।',
@@ -87,26 +87,26 @@ const ROLE_META_BY_LANG = {
       imageAlt: 'eVijay Ads सुपर एडमिन कंट्रोल सेंटर',
       badge: 'प्लेटफ़ॉर्म सुपर एडमिन',
       bullets: [
-        'ऑपरेशंस, फाइनेंस और सपोर्ट एडमिन स्टाफ बनाएं व प्रबंधित करें',
-        'शहर-वार मूल्य, GPS डेटा और सुरक्षा सेटिंग्स नियंत्रित करें',
+        'सिटी एडमिन, ऑपरेशंस, फाइनेंस और सपोर्ट स्टाफ बनाएं व प्रबंधित करें',
+        'सभी शहरों के मूल्य, GPS डेटा और सुरक्षा सेटिंग्स नियंत्रित करें',
         'पूर्ण ऑडिट ट्रेल, क्लाइंट बिलिंग और निकासी स्वीकृति'
       ],
-      route: '/admin'
+      route: '/superAdmin'
     },
     admin: {
       key: 'ADMIN',
-      label: 'एडमिन',
-      heading: 'एडमिन पोर्टल लॉगिन',
-      formDesc: 'अपने ऑपरेशंस, फाइनेंस या सपोर्ट स्टाफ विवरण से लॉगिन करें।',
-      title: 'एडमिन ऑपरेशंस पोर्टल',
-      subtitle: 'सुपर एडमिन, ऑपरेशंस, फाइनेंस और सपोर्ट स्टाफ कंट्रोल सेंटर।',
+      label: 'सिटी एडमिन',
+      heading: 'सिटी एडमिन पोर्टल लॉगिन',
+      formDesc: 'अपने निर्धारित शहर के अभियान, पार्टनर, वाहन और मूल्य प्रबंधन के लिए लॉगिन करें।',
+      title: 'सिटी एडमिन ऑपरेशंस पोर्टल',
+      subtitle: 'शहर-वार संचालन के लिए समर्पित सिटी एडमिन और ऑपरेशंस कंट्रोल सेंटर।',
       image: '/images/hero-transit-ads.jpg',
-      imageAlt: 'eVijay Ads फ्लीट ऑपरेशंस कमांड',
-      badge: 'ऑपरेशंस और नियंत्रण',
+      imageAlt: 'eVijay Ads सिटी फ्लीट ऑपरेशंस कमांड',
+      badge: 'सिटी एडमिन पैनल',
       bullets: [
-        'शहर के अनुसार ई-रिक्शा व टैक्सी/कैब विज्ञापन मूल्य प्रबंधन',
-        'Google Maps पर लाइव GPS ट्रैकिंग और रियल-टाइम अपडेट्स',
-        'निकासी स्वीकृति, क्लाइंट बिलिंग और पूरा ऑडिट रिकॉर्ड'
+        'आपके शहर के ई-रिक्शा व टैक्सी/कैब विज्ञापन मूल्य प्रबंधन',
+        'शहर की गाड़ियों की Google Maps पर लाइव GPS ट्रैकिंग',
+        'पार्टनर स्वीकृति, विज्ञापन असाइनमेंट और लोकल सपोर्ट टिकट'
       ],
       route: '/admin'
     },
@@ -161,15 +161,15 @@ const LOGIN_UI = {
     submitting: 'Submitting...',
     superAdminIdLbl: 'Super Admin Email or Mobile',
     superAdminIdPh: 'Enter super admin email or mobile',
-    adminIdLbl: 'Admin Email or Mobile',
-    adminIdPh: 'Enter admin email or mobile',
+    adminIdLbl: 'City Admin Email or Mobile',
+    adminIdPh: 'Enter city admin email or mobile',
     passwordLbl: 'Password',
     passwordPh: 'Enter password',
     superAdminSubmit: 'Sign In to Super Admin Portal →',
-    adminSubmit: 'Sign In to Admin Dashboard →',
+    adminSubmit: 'Sign In to City Admin Panel →',
     twoFaNotice: '2FA Verification required.',
     twoFaOtpLbl: '6-Digit Verification Code',
-    twoFaSubmit: 'Verify 2FA & Enter Admin Portal →',
+    twoFaSubmit: 'Verify 2FA & Enter Admin Panel →',
     clientIdLbl: 'Client Email or Mobile',
     clientIdPh: 'Enter client email or mobile',
     clientSubmit: 'Sign In to Client Portal →',
@@ -190,7 +190,13 @@ const LOGIN_UI = {
     regZoneLbl: 'Operating Zone',
     regUpiLbl: 'UPI ID (Encrypted)',
     regPassLbl: 'Create Password *',
-    regPassPh: 'Min 4 chars',
+    regPassPh: 'Min 5 characters',
+    regConfirmLbl: 'Confirm Password *',
+    regConfirmPh: 'Re-enter password',
+    passMinErr: 'Password must be at least 5 characters long.',
+    passMismatchErr: 'Password and Confirm Password do not match.',
+    showPass: 'Show password',
+    hidePass: 'Hide password',
     regPhotoLbl: 'Vehicle Photo',
     gpsConsent: 'I consent to eVijay Ads GPS route verification during active campaigns to validate daily earnings.',
     regSubmit: 'Submit Partner Registration →',
@@ -212,15 +218,15 @@ const LOGIN_UI = {
     submitting: 'सबमिट हो रहा है...',
     superAdminIdLbl: 'सुपर एडमिन ईमेल या मोबाइल',
     superAdminIdPh: 'सुपर एडमिन ईमेल या मोबाइल दर्ज करें',
-    adminIdLbl: 'एडमिन ईमेल या मोबाइल',
-    adminIdPh: 'एडमिन ईमेल या मोबाइल दर्ज करें',
+    adminIdLbl: 'सिटी एडमिन ईमेल या मोबाइल',
+    adminIdPh: 'सिटी एडमिन ईमेल या मोबाइल दर्ज करें',
     passwordLbl: 'पासवर्ड',
     passwordPh: 'पासवर्ड दर्ज करें',
     superAdminSubmit: 'सुपर एडमिन पोर्टल में लॉगिन करें →',
-    adminSubmit: 'एडमिन डैशबोर्ड में लॉगिन करें →',
+    adminSubmit: 'सिटी एडमिन पैनल में लॉगिन करें →',
     twoFaNotice: '2FA सत्यापन आवश्यक है।',
     twoFaOtpLbl: '6-अंकों का सत्यापन कोड',
-    twoFaSubmit: '2FA सत्यापित करें और एडमिन पोर्टल खोलें →',
+    twoFaSubmit: '2FA सत्यापित करें और एडमिन पैनल खोलें →',
     clientIdLbl: 'क्लाइंट ईमेल या मोबाइल',
     clientIdPh: 'क्लाइंट ईमेल या मोबाइल दर्ज करें',
     clientSubmit: 'क्लाइंट पोर्टल में लॉगिन करें →',
@@ -241,7 +247,13 @@ const LOGIN_UI = {
     regZoneLbl: 'संचालन क्षेत्र',
     regUpiLbl: 'UPI ID (सुरक्षित)',
     regPassLbl: 'पासवर्ड बनाएं *',
-    regPassPh: 'कम से कम 4 अक्षर',
+    regPassPh: 'कम से कम 5 अक्षर',
+    regConfirmLbl: 'पासवर्ड कन्फर्म करें *',
+    regConfirmPh: 'पासवर्ड दोबारा लिखें',
+    passMinErr: 'पासवर्ड कम से कम 5 अक्षरों का होना चाहिए।',
+    passMismatchErr: 'पासवर्ड और कन्फर्म पासवर्ड एक जैसे नहीं हैं।',
+    showPass: 'पासवर्ड दिखाएं',
+    hidePass: 'पासवर्ड छिपाएं',
     regPhotoLbl: 'वाहन की फोटो',
     gpsConsent: 'मैं दैनिक कमाई सत्यापन के लिए सक्रिय अभियानों के दौरान eVijay Ads GPS रूट सत्यापन की सहमति देता हूँ।',
     regSubmit: 'पार्टनर रजिस्ट्रेशन सबमिट करें →',
@@ -251,6 +263,58 @@ const LOGIN_UI = {
     googleSigningIn: 'Google से लॉगिन हो रहा है...'
   }
 };
+
+function PasswordField({ value, onChange, placeholder, showLabel, hideLabel, minLength = 5 }) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <div style={{ position: 'relative' }}>
+      <input
+        className="input"
+        type={visible ? 'text' : 'password'}
+        required
+        minLength={minLength}
+        autoComplete="new-password"
+        placeholder={placeholder}
+        value={value}
+        onChange={onChange}
+        style={{ paddingRight: 40 }}
+      />
+      <button
+        type="button"
+        onClick={() => setVisible((v) => !v)}
+        aria-label={visible ? hideLabel : showLabel}
+        title={visible ? hideLabel : showLabel}
+        style={{
+          position: 'absolute',
+          right: 8,
+          top: '50%',
+          transform: 'translateY(-50%)',
+          border: 'none',
+          background: 'transparent',
+          cursor: 'pointer',
+          color: 'var(--primary-mauve, #542B4B)',
+          display: 'inline-flex',
+          alignItems: 'center',
+          padding: 2
+        }}
+      >
+        {visible ? (
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+            <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+            <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" />
+            <line x1="1" y1="1" x2="23" y2="23" />
+          </svg>
+        ) : (
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+        )}
+      </button>
+    </div>
+  );
+}
 
 function readInitialRole(fixedRole) {
   if (fixedRole && ROLE_META_BY_LANG.en[fixedRole]) return fixedRole;
@@ -279,6 +343,7 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
   const [mobile, setMobile] = useState('');
   const [partnerPassword, setPartnerPassword] = useState('');
 
+  const [regConfirm, setRegConfirm] = useState('');
   const [regForm, setRegForm] = useState({
     full_name: '',
     mobile: '',
@@ -289,6 +354,7 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
     payout_method: 'UPI',
     upi_id: '',
     vehicle_photo: '',
+    vehicle_photo_2: '',
     gps_consent_given: true,
     password: ''
   });
@@ -302,7 +368,6 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
   const activeRole = fixedRole && ROLE_META_BY_LANG.en[fixedRole] ? fixedRole : role;
   const meta = (ROLE_META_BY_LANG[lang] || ROLE_META_BY_LANG.en)[activeRole];
   const ui = LOGIN_UI[lang] || LOGIN_UI.en;
-  const existingSession = getStoredSession(meta.key);
 
   function toggleLang() {
     setLang((prev) => {
@@ -320,15 +385,20 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
     try {
       const res = await apiRequest(null, '/api/auth/admin/login', {
         method: 'POST',
-        body: { identifier, password },
+        body: {
+          identifier,
+          password,
+          login_panel: activeRole === 'superadmin' ? 'SUPER_ADMIN' : 'CITY_ADMIN'
+        },
         skipAuth: true
       });
       if (res.requires_2fa) {
         setTwoFaChallenge(res);
         setTwoFaOtp(res.demo_otp || '');
       } else {
-        saveStoredSession('ADMIN', res);
-        onNavigate('/admin');
+        const isSuper = res.user?.role_code === 'SUPER_ADMIN';
+        saveStoredSession(isSuper ? 'SUPER_ADMIN' : 'ADMIN', res);
+        onNavigate(isSuper ? '/superAdmin' : '/admin');
       }
     } catch (err) {
       setError(err.message);
@@ -347,8 +417,9 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
         body: { challenge_token: twoFaChallenge.challenge_token, otp_code: twoFaOtp },
         skipAuth: true
       });
-      saveStoredSession('ADMIN', res);
-      onNavigate('/admin');
+      const isSuper = res.user?.role_code === 'SUPER_ADMIN';
+      saveStoredSession(isSuper ? 'SUPER_ADMIN' : 'ADMIN', res);
+      onNavigate(isSuper ? '/superAdmin' : '/admin');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -400,6 +471,14 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
     e.preventDefault();
     setError('');
     setMsg('');
+    if (String(regForm.password || '').length < 5) {
+      setError(ui.passMinErr);
+      return;
+    }
+    if (regForm.password !== regConfirm) {
+      setError(ui.passMismatchErr);
+      return;
+    }
     setLoading(true);
     try {
       const res = await apiRequest(null, '/api/auth/partner/register', {
@@ -409,6 +488,7 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
       });
       setMsg(ui.regSuccess(res.partner_code, res.vehicle_code));
       setMobile(regForm.mobile);
+      setRegConfirm('');
       setPartnerView('login');
     } catch (err) {
       setError(err.message);
@@ -506,17 +586,6 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
           </div>
 
           <div>
-            {existingSession && (
-              <div className="alert-banner alert-theme" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                <span>
-                  {ui.activeSession(meta.label, existingSession.user?.name || ui.signedIn)}
-                </span>
-                <button type="button" className="btn btn-sm btn-mauve" onClick={() => onNavigate(meta.route)}>
-                  {ui.openWorkspace(meta.label)}
-                </button>
-              </div>
-            )}
-
             {error && <div className="alert-banner alert-error">{error}</div>}
             {msg && <div className="alert-banner alert-theme">{msg}</div>}
 
@@ -572,7 +641,7 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
                           setTwoFaOtp(res.demo_otp || '');
                         } else {
                           saveStoredSession('ADMIN', res);
-                          onNavigate('/admin');
+                          onNavigate(res.user?.role_code === 'SUPER_ADMIN' ? '/superAdmin' : '/admin');
                         }
                       }}
                       onError={(errMsg) => setError(errMsg)}
@@ -766,38 +835,61 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
                         <input className="input" required placeholder="UP32ER7788" value={regForm.registration_number} onChange={(e) => setRegForm({ ...regForm, registration_number: e.target.value })} />
                       </div>
                     </div>
-                    <div className="grid-2" style={{ gap: 10 }}>
-                      <div className="field">
-                        <label>{ui.regCityLbl}</label>
-                        <input className="input" required value={regForm.city} onChange={(e) => setRegForm({ ...regForm, city: e.target.value })} />
-                      </div>
-                      <div className="field">
-                        <label>{ui.regZoneLbl}</label>
-                        <input className="input" value={regForm.operating_zone} onChange={(e) => setRegForm({ ...regForm, operating_zone: e.target.value })} />
-                      </div>
+                    <div className="field">
+                      <label>{ui.regCityLbl}</label>
+                      <input className="input" required value={regForm.city} onChange={(e) => setRegForm({ ...regForm, city: e.target.value })} />
                     </div>
                     <div className="grid-2" style={{ gap: 10 }}>
-                      <div className="field">
-                        <label>{ui.regUpiLbl}</label>
-                        <input className="input" placeholder="driver@upi" value={regForm.upi_id} onChange={(e) => setRegForm({ ...regForm, upi_id: e.target.value })} />
-                      </div>
                       <div className="field">
                         <label>{ui.regPassLbl}</label>
-                        <input className="input" type="password" required placeholder={ui.regPassPh} value={regForm.password} onChange={(e) => setRegForm({ ...regForm, password: e.target.value })} />
+                        <PasswordField
+                          placeholder={ui.regPassPh}
+                          value={regForm.password}
+                          onChange={(e) => setRegForm({ ...regForm, password: e.target.value })}
+                          showLabel={ui.showPass}
+                          hideLabel={ui.hidePass}
+                        />
+                      </div>
+                      <div className="field">
+                        <label>{ui.regConfirmLbl}</label>
+                        <PasswordField
+                          placeholder={ui.regConfirmPh}
+                          value={regConfirm}
+                          onChange={(e) => setRegConfirm(e.target.value)}
+                          showLabel={ui.showPass}
+                          hideLabel={ui.hidePass}
+                        />
                       </div>
                     </div>
-                    <div className="field">
-                      <label>{ui.regPhotoLbl}</label>
-                      <input
-                        className="input"
-                        type="file"
-                        accept="image/*"
-                        onChange={async (e) => {
-                          if (e.target.files?.[0]) {
-                            setRegForm({ ...regForm, vehicle_photo: await compressImageToDataUrl(e.target.files[0], { maxSize: 900, quality: 0.82 }) });
-                          }
-                        }}
-                      />
+                    <div className="grid-2" style={{ gap: 10 }}>
+                      <div className="field">
+                        <label>{ui.regPhotoLbl} 1 *</label>
+                        <input
+                          className="input"
+                          type="file"
+                          accept="image/*"
+                          required
+                          onChange={async (e) => {
+                            if (e.target.files?.[0]) {
+                              setRegForm({ ...regForm, vehicle_photo: await compressImageToDataUrl(e.target.files[0], { maxSize: 900, quality: 0.82 }) });
+                            }
+                          }}
+                        />
+                      </div>
+                      <div className="field">
+                        <label>{ui.regPhotoLbl} 2 *</label>
+                        <input
+                          className="input"
+                          type="file"
+                          accept="image/*"
+                          required
+                          onChange={async (e) => {
+                            if (e.target.files?.[0]) {
+                              setRegForm({ ...regForm, vehicle_photo_2: await compressImageToDataUrl(e.target.files[0], { maxSize: 900, quality: 0.82 }) });
+                            }
+                          }}
+                        />
+                      </div>
                     </div>
                     <div style={{ background: 'var(--light-pink)', border: '1px solid var(--secondary-peach)', padding: 10, borderRadius: 9, fontSize: 11.5, marginBottom: 12 }}>
                       <label style={{ display: 'flex', gap: 6, alignItems: 'flex-start', cursor: 'pointer' }}>

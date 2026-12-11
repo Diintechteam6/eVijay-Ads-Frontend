@@ -642,7 +642,7 @@ export function AdminSettingsAudit() {
   const [staff, setStaff] = useState([]);
   const [settings, setSettings] = useState({});
   const [logs, setLogs] = useState([]);
-  const [staffForm, setStaffForm] = useState({ name: '', email: '', password: '', role_code: 'OPERATIONS_ADMIN', two_factor_enabled: false });
+  const [staffForm, setStaffForm] = useState({ name: '', email: '', password: '', role_code: 'CITY_ADMIN', assigned_city: 'Lucknow', two_factor_enabled: false });
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
 
@@ -691,7 +691,7 @@ export function AdminSettingsAudit() {
     try {
       await apiRequest('ADMIN', '/api/admin/staff', { method: 'POST', body: staffForm });
       setMsg('Admin staff user created');
-      setStaffForm({ name: '', email: '', password: '', role_code: 'OPERATIONS_ADMIN', two_factor_enabled: false });
+      setStaffForm({ name: '', email: '', password: '', role_code: 'CITY_ADMIN', assigned_city: 'Lucknow', two_factor_enabled: false });
       load();
     } catch (err) { setError(err.message); }
   }
@@ -721,7 +721,12 @@ export function AdminSettingsAudit() {
                 {staff.map((u) => (
                   <tr key={u.id}>
                     <td>{u.name}<div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{u.email}</div></td>
-                    <td><span className="badge badge-blue">{u.role_code}</span></td>
+                    <td>
+                      <span className="badge badge-blue">{u.role_code}</span>
+                      {u.assigned_city && (
+                        <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>📍 {u.assigned_city}</div>
+                      )}
+                    </td>
                     <td>
                       <button type="button" className="btn btn-sm" onClick={() => toggle2FA(u)}>
                         {u.two_factor_enabled ? '2FA On' : '2FA Off'}
@@ -741,12 +746,36 @@ export function AdminSettingsAudit() {
               <div className="field"><label>Password</label><input className="input" required value={staffForm.password} onChange={(e) => setStaffForm({ ...staffForm, password: e.target.value })} /></div>
               <div className="field"><label>Role</label>
                 <select className="select" value={staffForm.role_code} onChange={(e) => setStaffForm({ ...staffForm, role_code: e.target.value })}>
+                  <option value="CITY_ADMIN">City Admin (City-Scoped)</option>
                   <option value="OPERATIONS_ADMIN">Operations Admin</option>
                   <option value="FINANCE_ADMIN">Finance Admin</option>
                   <option value="SUPPORT_STAFF">Support Staff</option>
                   <option value="SUPER_ADMIN">Super Admin</option>
                 </select>
               </div>
+              {staffForm.role_code !== 'SUPER_ADMIN' && (
+                <div className="field">
+                  <label>Assigned City {staffForm.role_code === 'CITY_ADMIN' ? '*' : '(Optional)'}</label>
+                  <input
+                    className="input"
+                    list="evijay-admin-cities"
+                    required={staffForm.role_code === 'CITY_ADMIN'}
+                    placeholder="e.g. Lucknow, Kanpur, Delhi"
+                    value={staffForm.assigned_city}
+                    onChange={(e) => setStaffForm({ ...staffForm, assigned_city: e.target.value })}
+                  />
+                  <datalist id="evijay-admin-cities">
+                    <option value="Lucknow" />
+                    <option value="Kanpur" />
+                    <option value="Delhi" />
+                    <option value="Gurugram" />
+                    <option value="Muzaffarpur" />
+                    <option value="Samastipur" />
+                    <option value="Noida" />
+                    <option value="Jaipur" />
+                  </datalist>
+                </div>
+              )}
             </div>
             <button type="submit" className="btn btn-primary btn-sm">Create Staff User</button>
           </form>
