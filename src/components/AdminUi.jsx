@@ -288,6 +288,7 @@ export function AdminConfirmPage({
       <div className="card">
         {notice && (
           <div
+            data-static-banner="1"
             className={`alert-banner ${
               noticeTone === 'danger'
                 ? 'alert-error'

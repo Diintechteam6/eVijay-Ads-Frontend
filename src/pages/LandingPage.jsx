@@ -11,6 +11,9 @@ export default function LandingPage() {
   const [howMode, setHowMode] = useState('advertiser'); // 'advertiser' | 'partner'
   const [openFaq, setOpenFaq] = useState(0);
   const [planSavedMsg, setPlanSavedMsg] = useState('');
+  const [typedIdx, setTypedIdx] = useState(0);
+  const [typedChars, setTypedChars] = useState(0);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Interactive ROI Calculator State
   const [calcVehicle, setCalcVehicle] = useState('E_RICKSHAW');
@@ -18,6 +21,27 @@ export default function LandingPage() {
   const [calcDays, setCalcDays] = useState(30);
 
   const t = LANDING_CONTENT[lang];
+  const typedPhrases = t.hero.typedPhrases || [t.hero.titleHighlight];
+  const currentPhrase = typedPhrases[typedIdx % typedPhrases.length] || t.hero.titleHighlight;
+  const typedDisplay = currentPhrase.slice(0, typedChars);
+
+  useEffect(() => {
+    const fullLen = currentPhrase.length;
+    const delay = isDeleting ? 42 : (typedChars === fullLen ? 1700 : 75);
+    const timer = setTimeout(() => {
+      if (!isDeleting && typedChars < fullLen) {
+        setTypedChars((c) => c + 1);
+      } else if (!isDeleting && typedChars === fullLen) {
+        setIsDeleting(true);
+      } else if (isDeleting && typedChars > 0) {
+        setTypedChars((c) => c - 1);
+      } else {
+        setIsDeleting(false);
+        setTypedIdx((i) => (i + 1) % typedPhrases.length);
+      }
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [currentPhrase, typedChars, isDeleting, typedPhrases.length]);
   const cities = t.citiesSection.items;
   const selectedCity = cities[selectedCityIdx] || cities[0];
   const formats = t.formatsSection.items;
@@ -200,6 +224,50 @@ export default function LandingPage() {
       {/* Hero Section */}
       <section className="lp-hero">
         <div className="lp-container">
+          {/* Animated Top E-Rickshaw Fleet Parade */}
+          <div className="lp-transit-track" aria-hidden="true">
+            <div className="lp-transit-road" />
+            <div className="lp-transit-rickshaw">
+              <svg className="lp-rickshaw-body" width="54" height="34" viewBox="0 0 110 66" fill="none">
+                <path d="M16 12 H74 L88 32 V48 H16 Z" fill="#542B4B" rx="7" />
+                <rect x="22" y="16" width="22" height="14" rx="3" fill="#FCE8E2" />
+                <rect x="48" y="16" width="20" height="14" rx="3" fill="#FCE8E2" />
+                <rect x="22" y="33" width="52" height="12" rx="3" fill="#E87963" />
+                <text x="48" y="41" textAnchor="middle" fill="#FFFFFF" fontSize="6.5" fontWeight="800">eVijay Ads</text>
+                <circle cx="88" cy="36" r="3.5" fill="#FACC15" />
+                <g className="lp-wheel" style={{ transformOrigin: '28px 52px' }}>
+                  <circle cx="28" cy="52" r="8" fill="#1E293B" stroke="#E2E8F0" strokeWidth="2.2" />
+                  <line x1="28" y1="45" x2="28" y2="59" stroke="#94A3B8" strokeWidth="1.5" />
+                  <line x1="21" y1="52" x2="35" y2="52" stroke="#94A3B8" strokeWidth="1.5" />
+                </g>
+                <g className="lp-wheel" style={{ transformOrigin: '76px 52px' }}>
+                  <circle cx="76" cy="52" r="8" fill="#1E293B" stroke="#E2E8F0" strokeWidth="2.2" />
+                  <line x1="76" y1="45" x2="76" y2="59" stroke="#94A3B8" strokeWidth="1.5" />
+                  <line x1="69" y1="52" x2="83" y2="52" stroke="#94A3B8" strokeWidth="1.5" />
+                </g>
+              </svg>
+              <span className="lp-transit-tag">{selectedCity.name} • LIVE GPS</span>
+            </div>
+            <div className="lp-transit-rickshaw lp-transit-rickshaw-2">
+              <svg className="lp-rickshaw-body" width="46" height="29" viewBox="0 0 110 66" fill="none">
+                <path d="M16 12 H74 L88 32 V48 H16 Z" fill="#E87963" rx="7" />
+                <rect x="22" y="16" width="22" height="14" rx="3" fill="#FFF8F5" />
+                <rect x="48" y="16" width="20" height="14" rx="3" fill="#FFF8F5" />
+                <rect x="22" y="33" width="52" height="12" rx="3" fill="#542B4B" />
+                <text x="48" y="41" textAnchor="middle" fill="#FFFFFF" fontSize="6" fontWeight="800">STEPNEY AD</text>
+                <g className="lp-wheel" style={{ transformOrigin: '28px 52px' }}>
+                  <circle cx="28" cy="52" r="8" fill="#1E293B" stroke="#E2E8F0" strokeWidth="2.2" />
+                  <line x1="28" y1="45" x2="28" y2="59" stroke="#94A3B8" strokeWidth="1.5" />
+                </g>
+                <g className="lp-wheel" style={{ transformOrigin: '76px 52px' }}>
+                  <circle cx="76" cy="52" r="8" fill="#1E293B" stroke="#E2E8F0" strokeWidth="2.2" />
+                  <line x1="76" y1="45" x2="76" y2="59" stroke="#94A3B8" strokeWidth="1.5" />
+                </g>
+              </svg>
+              <span className="lp-transit-tag">4,500+ Views/Day</span>
+            </div>
+          </div>
+
           <div className="lp-hero-grid">
             <div className="lp-hero-copy">
               <div className="lp-pill">
@@ -207,7 +275,11 @@ export default function LandingPage() {
                 <span>{t.hero.pill}</span>
               </div>
               <h1 className="lp-hero-title">
-                {t.hero.titleStart} <span className="lp-hero-highlight">{t.hero.titleHighlight}</span>
+                {t.hero.titleStart}{' '}
+                <span className="lp-hero-highlight">
+                  {typedDisplay || '\u00A0'}
+                  <span className="lp-type-cursor" aria-hidden="true">|</span>
+                </span>
               </h1>
               <p className="lp-hero-subtitle">
                 {t.hero.subtitle}

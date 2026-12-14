@@ -56,11 +56,11 @@ const PLANS = [
 ];
 
 const AD_LOCATIONS = [
-  { id: 'rear', label: 'Rear', summaryLabel: 'Rear', rateLabel: '₹100/Day', dailyRate: 100 },
-  { id: 'side', label: 'Side', summaryLabel: 'Side (Both)', rateLabel: '₹50/Side', dailyRate: 100 },
-  { id: 'top', label: 'Top', summaryLabel: 'Top Roof', rateLabel: '₹75/Day', dailyRate: 75 },
-  { id: 'inside', label: 'Inside', summaryLabel: 'Inside Cabin', rateLabel: '₹50/Day', dailyRate: 50 },
-  { id: 'display', label: 'Display', summaryLabel: 'Digital Display', rateLabel: '₹200/Day', dailyRate: 200 }
+  { id: 'rear', label: 'Rear', summaryLabel: 'Rear', rateLabel: '100 Cr/Day', dailyRate: 100 },
+  { id: 'side', label: 'Side', summaryLabel: 'Side (Both)', rateLabel: '50 Cr/Side', dailyRate: 100 },
+  { id: 'top', label: 'Top', summaryLabel: 'Top Roof', rateLabel: '75 Cr/Day', dailyRate: 75 },
+  { id: 'inside', label: 'Inside', summaryLabel: 'Inside Cabin', rateLabel: '50 Cr/Day', dailyRate: 50 },
+  { id: 'display', label: 'Display', summaryLabel: 'Digital Display', rateLabel: '200 Cr/Day', dailyRate: 200 }
 ];
 
 function RickshawPlacementPreview({ type = 'rear', size = 64 }) {
@@ -130,7 +130,9 @@ function RickshawPlacementPreview({ type = 'rear', size = 64 }) {
 
 export default function ClientBookCampaign({
   lang = 'en',
-  onBooked
+  onBooked,
+  creditBalance = 0,
+  onGoToAddMoney
 }) {
   const [mode, setMode] = useState('plan'); // plan | custom
   const [city, setCity] = useState('Muzaffarnagar');
@@ -151,6 +153,9 @@ export default function ClientBookCampaign({
     subtotal: l.dailyRate * vehiclesCount * daysCount
   }));
   const customTotal = customLineItems.reduce((sum, item) => sum + item.subtotal, 0);
+  const requiredCredits = mode === 'plan' ? activePlan.price : customTotal;
+  const availableCredits = Number(creditBalance || 0);
+  const hasEnoughCredits = availableCredits >= requiredCredits;
 
   function toggleLocation(locId) {
     setSelectedLocs((prev) => {
@@ -167,6 +172,14 @@ export default function ClientBookCampaign({
   }
 
   async function handleBookSubmit() {
+    if (!hasEnoughCredits) {
+      setErrMsg(
+        isHi
+          ? `कैंपेन बुक करने के लिए पर्याप्त क्रेडिट्स नहीं हैं (उपलब्ध: ${availableCredits.toLocaleString('en-IN')}, आवश्यक: ${requiredCredits.toLocaleString('en-IN')})। कृपया पहले पैसे जोड़ें।`
+          : `Insufficient Ad Credits (Available: ${availableCredits.toLocaleString('en-IN')}, Required: ${requiredCredits.toLocaleString('en-IN')}). Please add money first.`
+      );
+      return;
+    }
     setSubmitting(true);
     setFeedback('');
     setErrMsg('');
@@ -174,22 +187,35 @@ export default function ClientBookCampaign({
       const titleTag = campaignTitle.trim() ? `${campaignTitle.trim()} · ` : '';
       let subject = '';
       let description = '';
+      let vehiclesNeeded = activePlan.vehicles;
+      let durationDays = activePlan.days;
+      let adLocations = [activePlan.locationsLabel];
+      let totalCost = activePlan.price;
 
       if (mode === 'plan') {
-        subject = `[Book Campaign · ${city}] ${titleTag}${activePlan.name} Plan (${activePlan.vehicles} E-Rickshaws × ${activePlan.days} Days)`;
-        description = `Mode: Plan Mode | Plan: ${activePlan.name} | City: ${city} | Vehicles: ${activePlan.vehicles} | Duration: ${activePlan.days} Days | Locations: ${activePlan.locationsLabel} | Estimated Cost: ${formatCurrency(activePlan.price)}`;
+        subject = `[Paid Campaign · ${city}] ${titleTag}${activePlan.name} Plan (${activePlan.vehicles} E-Rickshaws × ${activePlan.days} Days)`;
+        description = `Mode: Plan Mode | Plan: ${activePlan.name} | City: ${city} | Vehicles: ${activePlan.vehicles} | Duration: ${activePlan.days} Days | Locations: ${activePlan.locationsLabel} | Paid Credits: ${activePlan.price}`;
       } else {
         const locSummary = customLineItems
           .map((item) => `${item.summaryLabel}: ${formatCurrency(item.dailyRate)} × ${vehiclesCount} × ${daysCount} = ${formatCurrency(item.subtotal)}`)
           .join('; ');
-        subject = `[Book Campaign · ${city}] ${titleTag}Custom Plan (${vehiclesCount} E-Rickshaws × ${daysCount} Days)`;
-        description = `Mode: Custom Mode | City: ${city} | Vehicles: ${vehiclesCount} | Duration: ${daysCount} Days | Breakdown: ${locSummary} | Total Cost: ${formatCurrency(customTotal)}`;
+        vehiclesNeeded = vehiclesCount;
+        durationDays = daysCount;
+        adLocations = customLineItems.map((item) => item.summaryLabel);
+        totalCost = customTotal;
+        subject = `[Paid Campaign · ${city}] ${titleTag}Custom Plan (${vehiclesCount} E-Rickshaws × ${daysCount} Days)`;
+        description = `Mode: Custom Mode | City: ${city} | Vehicles: ${vehiclesCount} | Duration: ${daysCount} Days | Breakdown: ${locSummary} | Paid Credits: ${customTotal}`;
       }
 
-      const res = await apiRequest('CLIENT', '/api/client/requests', {
+      const res = await apiRequest('CLIENT', '/api/client/book-campaign', {
         method: 'POST',
         body: {
-          category: 'ASSIGNMENT_REQUEST',
+          city,
+          campaign_title: campaignTitle.trim() || `${mode === 'plan' ? activePlan.name : 'Custom'} Plan (${vehiclesNeeded} E-Rickshaws)`,
+          vehicles_needed: vehiclesNeeded,
+          duration_days: durationDays,
+          ad_locations: adLocations,
+          total_cost: totalCost,
           subject,
           description
         }
@@ -197,8 +223,8 @@ export default function ClientBookCampaign({
 
       setFeedback(
         isHi
-          ? `कैंपेन बुकिंग अनुरोध (${res.ticket?.ticket_code || 'OK'}) सबमिट हो गया है! हमारी टीम जल्द ही वाहन असाइन करेगी।`
-          : `Campaign booking request (${res.ticket?.ticket_code || 'Submitted'}) sent! Our operations team will assign vehicles shortly.`
+          ? `कैंपेन पेमेंट सफल (${totalCost} Credits) और अनुरोध (${res.broadcast?.broadcast_code || 'OK'}) Super Admin को भेज दिया गया है!`
+          : `Payment successful (${totalCost} Credits) & campaign request (${res.broadcast?.broadcast_code || 'Submitted'}) sent to Super Admin!`
       );
       setCampaignTitle('');
       onBooked?.();
@@ -222,18 +248,84 @@ export default function ClientBookCampaign({
           </div>
         </div>
 
-        <div className="cb-city-wrap">
-          <span className="cb-city-pin" aria-hidden="true">📍</span>
-          <select
-            className="cb-city-select"
-            value={city}
-            onChange={(e) => setCity(e.target.value)}
-            aria-label="Select City"
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <div
+            onClick={() => onGoToAddMoney?.()}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') onGoToAddMoney?.();
+            }}
+            title={isHi ? 'क्रेडिट्स जोड़ने के लिए क्लिक करें' : 'Click to manage or add credits'}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              padding: '6px 14px 6px 8px',
+              borderRadius: 999,
+              background: hasEnoughCredits
+                ? 'linear-gradient(135deg, #542B4B 0%, #6B3A5D 100%)'
+                : 'linear-gradient(135deg, #B42318 0%, #E86F52 100%)',
+              border: '1px solid rgba(255, 255, 255, 0.22)',
+              boxShadow: '0 4px 12px rgba(84, 43, 75, 0.2)',
+              fontSize: 12.5,
+              fontWeight: 700,
+              color: '#FFFFFF',
+              cursor: 'pointer',
+              whiteSpace: 'nowrap'
+            }}
           >
-            {BOOKING_CITIES.map((c) => (
-              <option key={c} value={c}>{c}</option>
-            ))}
-          </select>
+            <span
+              style={{
+                width: 24,
+                height: 24,
+                borderRadius: '50%',
+                background: hasEnoughCredits ? '#E86F52' : '#FFFFFF',
+                color: hasEnoughCredits ? '#FFFFFF' : '#B42318',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: 12,
+                fontWeight: 900,
+                flexShrink: 0
+              }}
+            >
+              ★
+            </span>
+            <span>
+              <span style={{ opacity: 0.85, fontWeight: 500, marginRight: 4 }}>
+                {isHi ? 'क्रेडिट्स:' : 'Credits:'}
+              </span>
+              {availableCredits.toLocaleString('en-IN')}
+            </span>
+            <span
+              style={{
+                background: 'rgba(255, 255, 255, 0.18)',
+                border: '1px solid rgba(255, 255, 255, 0.3)',
+                borderRadius: 999,
+                padding: '2px 8px',
+                fontSize: 11,
+                fontWeight: 800,
+                marginLeft: 2
+              }}
+            >
+              + {isHi ? 'जोड़ें' : 'Add'}
+            </span>
+          </div>
+
+          <div className="cb-city-wrap">
+            <span className="cb-city-pin" aria-hidden="true">📍</span>
+            <select
+              className="cb-city-select"
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+              aria-label="Select City"
+            >
+              {BOOKING_CITIES.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
 
@@ -294,7 +386,7 @@ export default function ClientBookCampaign({
                           <span>{plan.icon}</span>
                           <span>{plan.name}</span>
                         </div>
-                        <div className="cb-plan-price">{formatCurrency(plan.price)}</div>
+                        <div className="cb-plan-price">★ {plan.price.toLocaleString('en-IN')} <span style={{ fontSize: 12, fontWeight: 700 }}>{isHi ? 'क्रेडिट्स' : 'Credits'}</span></div>
                       </div>
                     </div>
 
@@ -413,7 +505,7 @@ export default function ClientBookCampaign({
                   <div><span>🎯</span> <strong>{activePlan.locationsLabel}</strong></div>
                 </div>
                 <div className="cb-total-box cb-total-center">
-                  <strong>{formatCurrency(activePlan.price)}</strong>
+                  <strong>★ {activePlan.price.toLocaleString('en-IN')} {isHi ? 'क्रेडिट्स' : 'Credits'}</strong>
                 </div>
               </>
             ) : (
@@ -426,17 +518,17 @@ export default function ClientBookCampaign({
                         <div>
                           <div className="cb-breakdown-title">{item.summaryLabel}</div>
                           <div className="cb-breakdown-sub">
-                            {formatCurrency(item.dailyRate)} × {vehiclesCount} × {daysCount}
+                            {item.dailyRate} Cr × {vehiclesCount} × {daysCount}
                           </div>
                         </div>
                       </div>
-                      <div className="cb-breakdown-amt">{formatCurrency(item.subtotal)}</div>
+                      <div className="cb-breakdown-amt">{item.subtotal.toLocaleString('en-IN')} Cr</div>
                     </div>
                   ))}
                 </div>
                 <div className="cb-total-box">
-                  <span>{isHi ? 'कुल लागत' : 'Total Cost'}</span>
-                  <strong>{formatCurrency(customTotal)}</strong>
+                  <span>{isHi ? 'कुल क्रेडिट्स' : 'Total Credits'}</span>
+                  <strong>★ {customTotal.toLocaleString('en-IN')} {isHi ? 'क्रेडिट्स' : 'Credits'}</strong>
                 </div>
               </>
             )}
@@ -450,22 +542,68 @@ export default function ClientBookCampaign({
               onChange={(e) => setCampaignTitle(e.target.value)}
             />
 
-            <button
-              type="button"
-              className="btn btn-primary cb-book-btn"
-              disabled={submitting}
-              onClick={handleBookSubmit}
-            >
-              <span>📅</span>
-              <span>
-                {submitting
-                  ? (isHi ? 'सबमिट हो रहा है...' : 'Submitting...')
-                  : (isHi ? 'कैंपेन बुक करें' : 'Book Campaign')}
+            <div style={{ padding: '7px 10px', borderRadius: 8, background: hasEnoughCredits ? '#F0FDF4' : '#FEF3F2', border: `1px solid ${hasEnoughCredits ? '#BBF7D0' : '#FECDCA'}`, fontSize: 11.5, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ color: hasEnoughCredits ? '#166534' : '#B42318', fontWeight: 600 }}>
+                {isHi ? 'उपलब्ध क्रेडिट्स' : 'Available Credits'}
               </span>
-              <span>›</span>
-            </button>
+              <strong style={{ color: hasEnoughCredits ? '#166534' : '#B42318' }}>
+                {availableCredits.toLocaleString('en-IN')} / {requiredCredits.toLocaleString('en-IN')}
+              </strong>
+            </div>
+
+            {!hasEnoughCredits ? (
+              <button
+                type="button"
+                className="btn btn-primary cb-book-btn"
+                onClick={() => onGoToAddMoney?.()}
+              >
+                <span>★</span>
+                <span>{isHi ? 'क्रेडिट्स जोड़ें (Add Credits)' : 'Add Credits'}</span>
+                <span>›</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-primary cb-book-btn"
+                disabled={submitting}
+                onClick={handleBookSubmit}
+              >
+                <span>📅</span>
+                <span>
+                  {submitting
+                    ? (isHi ? 'सबमिट हो रहा है...' : 'Booking...')
+                    : (isHi ? 'क्रेडिट्स से बुक करें' : 'Book with Credits')}
+                </span>
+                <span>›</span>
+              </button>
+            )}
           </div>
-        </aside>
+            </aside>
+      </div>
+
+      {/* Bottom Highlights Strip so 100vh feels balanced & informative */}
+      <div className="grid-3" style={{ marginTop: 4 }}>
+        <div className="card" style={{ padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span style={{ fontSize: 20 }}>💳</span>
+          <div>
+            <div style={{ fontWeight: 700, fontSize: 12.5 }}>{isHi ? '1. ₹ जोड़ें → Ad Credits पाएं' : '1. Add ₹ → Convert to Credits'}</div>
+            <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{isHi ? '₹1 = 1 Ad Credit। वॉलेट में पैसे जोड़कर क्रेडिट्स बनाएं।' : '₹1 = 1 Ad Credit. Top up wallet and convert anytime.'}</div>
+          </div>
+        </div>
+        <div className="card" style={{ padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span style={{ fontSize: 20 }}>🛺</span>
+          <div>
+            <div style={{ fontWeight: 700, fontSize: 12.5 }}>{isHi ? '2. क्रेडिट्स से तुरंत बुकिंग' : '2. Instant Credit Booking'}</div>
+            <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{isHi ? 'बुकिंग पर क्रेडिट्स कटते ही ई-रिक्शा पार्टनर्स को ऑफर जाता है।' : 'Credits debit on booking and notify verified E-Rickshaw drivers.'}</div>
+          </div>
+        </div>
+        <div className="card" style={{ padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span style={{ fontSize: 20 }}>📍</span>
+          <div>
+            <div style={{ fontWeight: 700, fontSize: 12.5 }}>{isHi ? '3. लाइव GPS और फोटो सबूत' : '3. Live GPS & Photo Proof'}</div>
+            <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{isHi ? 'मैप पर हर वाहन की लाइव लोकेशन और बैनर फोटो देखें।' : 'Track routes live on Google Maps with verified cover photos.'}</div>
+          </div>
+        </div>
       </div>
     </div>
   );

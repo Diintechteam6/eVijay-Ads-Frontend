@@ -40,6 +40,23 @@ const ROLE_META_BY_LANG = {
       ],
       route: '/admin'
     },
+    stateadmin: {
+      key: 'STATE_ADMIN',
+      label: 'State Admin',
+      heading: 'State Admin Sign In',
+      formDesc: 'Sign in to manage City Admins, Area Managers, clients, campaigns & fleet across your state.',
+      title: 'State Admin Command Portal',
+      subtitle: 'State-wide oversight of all City Admins, Area Managers, partners, and campaigns.',
+      image: '/images/hero-transit-ads.jpg',
+      imageAlt: 'eVijay Ads state admin operations',
+      badge: 'State Admin Panel',
+      bullets: [
+        'Manage City Admins & Area Managers across every city in your state',
+        'Monitor state-wide live GPS fleet, campaigns & revenue reports',
+        'Control city pricing, partner approvals & support escalations'
+      ],
+      route: '/stateAdmin'
+    },
     areamanager: {
       key: 'AREA_MANAGER',
       label: 'Area Manager',
@@ -127,6 +144,23 @@ const ROLE_META_BY_LANG = {
       ],
       route: '/admin'
     },
+    stateadmin: {
+      key: 'STATE_ADMIN',
+      label: 'स्टेट एडमिन',
+      heading: 'स्टेट एडमिन पोर्टल लॉगिन',
+      formDesc: 'अपने राज्य के सिटी एडमिन, एरिया मैनेजर, क्लाइंट्स और कैंपेन प्रबंधित करने के लिए लॉगिन करें।',
+      title: 'स्टेट एडमिन कमांड पोर्टल',
+      subtitle: 'आपके राज्य के सभी शहरों, एरिया मैनेजर्स, पार्टनर्स और अभियानों का केंद्रीकृत नियंत्रण।',
+      image: '/images/hero-transit-ads.jpg',
+      imageAlt: 'eVijay Ads स्टेट एडमिन कमांड',
+      badge: 'स्टेट एडमिन पैनल',
+      bullets: [
+        'अपने राज्य के सिटी एडमिन और एरिया मैनेजर्स का प्रबंधन',
+        'पूरे राज्य की लाइव GPS फ्लीट, कैंपेन और राजस्व रिपोर्ट',
+        'सिटी प्राइसिंग, पार्टनर अप्रूवल और सपोर्ट नियंत्रण'
+      ],
+      route: '/stateAdmin'
+    },
     areamanager: {
       key: 'AREA_MANAGER',
       label: 'एरिया मैनेजर',
@@ -197,11 +231,14 @@ const LOGIN_UI = {
     superAdminIdPh: 'Enter super admin email or mobile',
     adminIdLbl: 'City Admin Email or Mobile',
     adminIdPh: 'Enter city admin email or mobile',
+    stateAdminIdLbl: 'State Admin Email or Mobile',
+    stateAdminIdPh: 'Enter state admin email or mobile',
     areaManagerIdLbl: 'Area Manager Email or Mobile',
     areaManagerIdPh: 'Enter area manager email or mobile',
     passwordLbl: 'Password',
     passwordPh: 'Enter password',
     superAdminSubmit: 'Sign In to Super Admin Portal →',
+    stateAdminSubmit: 'Sign In to State Admin Portal →',
     adminSubmit: 'Sign In to City Admin Panel →',
     areaManagerSubmit: 'Sign In to Area Manager Panel →',
     twoFaNotice: '2FA Verification required.',
@@ -257,11 +294,14 @@ const LOGIN_UI = {
     superAdminIdPh: 'सुपर एडमिन ईमेल या मोबाइल दर्ज करें',
     adminIdLbl: 'सिटी एडमिन ईमेल या मोबाइल',
     adminIdPh: 'सिटी एडमिन ईमेल या मोबाइल दर्ज करें',
+    stateAdminIdLbl: 'स्टेट एडमिन ईमेल या मोबाइल',
+    stateAdminIdPh: 'स्टेट एडमिन ईमेल या मोबाइल दर्ज करें',
     areaManagerIdLbl: 'एरिया मैनेजर ईमेल या मोबाइल',
     areaManagerIdPh: 'एरिया मैनेजर ईमेल या मोबाइल दर्ज करें',
     passwordLbl: 'पासवर्ड',
     passwordPh: 'पासवर्ड दर्ज करें',
     superAdminSubmit: 'सुपर एडमिन पोर्टल में लॉगिन करें →',
+    stateAdminSubmit: 'स्टेट एडमिन पोर्टल में लॉगिन करें →',
     adminSubmit: 'सिटी एडमिन पैनल में लॉगिन करें →',
     areaManagerSubmit: 'एरिया मैनेजर पैनल में लॉगिन करें →',
     twoFaNotice: '2FA सत्यापन आवश्यक है।',
@@ -361,7 +401,7 @@ function readInitialRole(fixedRole) {
   if (typeof window === 'undefined') return 'client';
   const params = new URLSearchParams(window.location.search);
   const r = String(params.get('role') || '').toLowerCase();
-  if (r === 'superadmin' || r === 'admin' || r === 'areamanager' || r === 'client' || r === 'partner') return r;
+  if (r === 'superadmin' || r === 'stateadmin' || r === 'admin' || r === 'areamanager' || r === 'client' || r === 'partner') return r;
   return 'client';
 }
 
@@ -428,7 +468,7 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
         body: {
           identifier,
           password,
-          login_panel: activeRole === 'superadmin' ? 'SUPER_ADMIN' : (activeRole === 'areamanager' ? 'AREA_MANAGER' : 'CITY_ADMIN')
+          login_panel: activeRole === 'superadmin' ? 'SUPER_ADMIN' : (activeRole === 'stateadmin' ? 'STATE_ADMIN' : (activeRole === 'areamanager' ? 'AREA_MANAGER' : 'CITY_ADMIN'))
         },
         skipAuth: true
       });
@@ -437,9 +477,10 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
         setTwoFaOtp(res.demo_otp || '');
       } else {
         const isSuper = res.user?.role_code === 'SUPER_ADMIN';
+        const isState = res.user?.role_code === 'STATE_ADMIN';
         const isArea = res.user?.role_code === 'AREA_MANAGER';
-        saveStoredSession(isSuper ? 'SUPER_ADMIN' : (isArea ? 'AREA_MANAGER' : 'ADMIN'), res);
-        onNavigate(isSuper ? '/superAdmin' : (isArea ? '/areaManager' : '/admin'));
+        saveStoredSession(isSuper ? 'SUPER_ADMIN' : (isState ? 'STATE_ADMIN' : (isArea ? 'AREA_MANAGER' : 'ADMIN')), res);
+        onNavigate(isSuper ? '/superAdmin' : (isState ? '/stateAdmin' : (isArea ? '/areaManager' : '/admin')));
       }
     } catch (err) {
       setError(err.message);
@@ -459,9 +500,10 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
         skipAuth: true
       });
       const isSuper = res.user?.role_code === 'SUPER_ADMIN';
+      const isState = res.user?.role_code === 'STATE_ADMIN';
       const isArea = res.user?.role_code === 'AREA_MANAGER';
-      saveStoredSession(isSuper ? 'SUPER_ADMIN' : (isArea ? 'AREA_MANAGER' : 'ADMIN'), res);
-      onNavigate(isSuper ? '/superAdmin' : (isArea ? '/areaManager' : '/admin'));
+      saveStoredSession(isSuper ? 'SUPER_ADMIN' : (isState ? 'STATE_ADMIN' : (isArea ? 'AREA_MANAGER' : 'ADMIN')), res);
+      onNavigate(isSuper ? '/superAdmin' : (isState ? '/stateAdmin' : (isArea ? '/areaManager' : '/admin')));
     } catch (err) {
       setError(err.message);
     } finally {
@@ -587,40 +629,56 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
 
       <div className="login-split-wrap">
         {/* Left Role Showcase Panel */}
-        <div className="login-showcase-panel">
+        <div className="login-showcase-panel" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div>
-            <span className="badge" style={{ background: 'rgba(245, 162, 143, 0.2)', color: '#F5A28F', border: '1px solid rgba(245, 162, 143, 0.45)', marginBottom: 14 }}>
+            <span className="badge" style={{ background: 'rgba(245, 162, 143, 0.2)', color: '#F5A28F', border: '1px solid rgba(245, 162, 143, 0.45)', marginBottom: 6, fontSize: 10.5 }}>
               {meta.badge}
             </span>
-            <h1 style={{ margin: '0 0 8px', fontSize: 'clamp(24px, 3vw, 32px)', fontWeight: 800, color: '#FFFFFF', lineHeight: 1.2 }}>
+            <h1 style={{ margin: 0, fontSize: 'clamp(19px, 2vw, 24px)', fontWeight: 800, color: '#FFFFFF', lineHeight: 1.2 }}>
               {meta.title}
             </h1>
-            <p style={{ margin: '0 0 18px', fontSize: 14, color: '#E0D3DD', lineHeight: 1.6 }}>
-              {meta.subtitle}
-            </p>
-
-            <img
-              src={meta.image}
-              alt={meta.imageAlt}
-              style={{
-                width: '100%',
-                aspectRatio: '16 / 9',
-                objectFit: 'cover',
-                borderRadius: 16,
-                border: '1px solid rgba(245, 162, 143, 0.35)',
-                marginBottom: 18,
-                display: 'block'
-              }}
-            />
-
-            <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, color: '#FCE8E2', lineHeight: 1.85 }}>
-              {meta.bullets.map((b) => (
-                <li key={b}>{b}</li>
-              ))}
-            </ul>
           </div>
 
-          <div style={{ paddingTop: 14, borderTop: '1px solid rgba(224, 211, 221, 0.2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, fontSize: 12, color: '#E0D3DD' }}>
+          <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateRows: 'minmax(0, 1.25fr) minmax(0, 1fr)', gap: 12 }}>
+            <div style={{ position: 'relative', borderRadius: 16, overflow: 'hidden', border: '1px solid rgba(245, 162, 143, 0.3)', minHeight: 0 }}>
+              <img
+                src={meta.image}
+                alt={meta.imageAlt}
+                style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+              />
+              <div style={{
+                position: 'absolute',
+                inset: 0,
+                background: 'linear-gradient(180deg, transparent 55%, rgba(35, 14, 30, 0.72) 100%)',
+                display: 'flex',
+                alignItems: 'flex-end',
+                padding: '10px 12px'
+              }}>
+                <span style={{ fontSize: 11, fontWeight: 700, color: '#FCE8E2', background: 'rgba(84, 43, 75, 0.72)', backdropFilter: 'blur(6px)', padding: '3px 9px', borderRadius: 999, border: '1px solid rgba(245, 162, 143, 0.35)' }}>
+                  {meta.label} · Live Fleet
+                </span>
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, minHeight: 0 }}>
+              <div style={{ position: 'relative', borderRadius: 16, overflow: 'hidden', border: '1px solid rgba(245, 162, 143, 0.3)', minHeight: 0 }}>
+                <img
+                  src={meta.image === '/images/erickshaw-stepney-ad.jpg' ? '/images/cab-fleet-branding.jpg' : '/images/erickshaw-stepney-ad.jpg'}
+                  alt="eVijay Ads Stepney Branding"
+                  style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                />
+              </div>
+              <div style={{ position: 'relative', borderRadius: 16, overflow: 'hidden', border: '1px solid rgba(245, 162, 143, 0.3)', minHeight: 0 }}>
+                <img
+                  src={meta.image === '/images/cab-fleet-branding.jpg' ? '/images/partner-driver-happy.jpg' : '/images/cab-fleet-branding.jpg'}
+                  alt="eVijay Ads City Network"
+                  style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div style={{ paddingTop: 10, borderTop: '1px solid rgba(224, 211, 221, 0.2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, fontSize: 11.5, color: '#E0D3DD' }}>
             <span>{ui.tagline}</span>
             <span style={{ color: '#F5A28F', fontWeight: 700 }}>{ui.securityTag}</span>
           </div>
@@ -628,15 +686,15 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
 
         {/* Right Interactive Auth Panel */}
         <div className="login-form-panel">
-          <div style={{ textAlign: 'center', paddingBottom: 14, borderBottom: '1px solid var(--border-subtle, #e2e8f0)' }}>
+          <div style={{ textAlign: 'center', paddingBottom: 10, borderBottom: '1px solid var(--border-subtle, #e2e8f0)' }}>
             <div style={{
-              width: 64,
-              height: 64,
+              width: 52,
+              height: 52,
               borderRadius: '50%',
-              margin: '0 auto 10px',
-              padding: 3,
+              margin: '0 auto 8px',
+              padding: 2.5,
               background: 'linear-gradient(135deg, #542B4B 0%, #E86F52 100%)',
-              boxShadow: '0 8px 20px rgba(84, 43, 75, 0.22)'
+              boxShadow: '0 6px 16px rgba(84, 43, 75, 0.2)'
             }}>
               <img
                 src="/evijay-logo.png"
@@ -644,9 +702,9 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
                 style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover', display: 'block', background: '#3D1D35' }}
               />
             </div>
-            <span className="badge badge-blue" style={{ fontSize: 11, marginBottom: 6 }}>{meta.badge}</span>
-            <h2 style={{ margin: '4px 0 4px', fontSize: 22, fontWeight: 800, color: 'var(--text-strong)' }}>{meta.heading}</h2>
-            <p style={{ margin: '0 auto', fontSize: 13, color: 'var(--text-muted)', maxWidth: 360 }}>{meta.formDesc}</p>
+            <span className="badge badge-blue" style={{ fontSize: 10.5, marginBottom: 4 }}>{meta.badge}</span>
+            <h2 style={{ margin: '2px 0 3px', fontSize: 20, fontWeight: 800, color: 'var(--text-strong)' }}>{meta.heading}</h2>
+            <p style={{ margin: '0 auto', fontSize: 12, color: 'var(--text-muted)', maxWidth: 360 }}>{meta.formDesc}</p>
           </div>
 
           <div>
@@ -654,12 +712,12 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
             {msg && <div className="alert-banner alert-theme">{msg}</div>}
 
             {/* SUPER ADMIN / CITY ADMIN / AREA MANAGER LOGIN */}
-            {(activeRole === 'superadmin' || activeRole === 'admin' || activeRole === 'areamanager') && (
+            {(activeRole === 'superadmin' || activeRole === 'stateadmin' || activeRole === 'admin' || activeRole === 'areamanager') && (
               !twoFaChallenge ? (
                 <>
                   <form key={activeRole} autoComplete="off" onSubmit={handleAdminLogin}>
                     <div className="field">
-                      <label>{activeRole === 'superadmin' ? ui.superAdminIdLbl : (activeRole === 'areamanager' ? ui.areaManagerIdLbl : ui.adminIdLbl)}</label>
+                      <label>{activeRole === 'superadmin' ? ui.superAdminIdLbl : (activeRole === 'stateadmin' ? ui.stateAdminIdLbl : (activeRole === 'areamanager' ? ui.areaManagerIdLbl : ui.adminIdLbl))}</label>
                       <input
                         className="input"
                         name={`admin-id-${activeRole}`}
@@ -667,7 +725,7 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
                         readOnly
                         onFocus={(e) => e.currentTarget.removeAttribute('readonly')}
                         required
-                        placeholder={activeRole === 'superadmin' ? ui.superAdminIdPh : (activeRole === 'areamanager' ? ui.areaManagerIdPh : ui.adminIdPh)}
+                        placeholder={activeRole === 'superadmin' ? ui.superAdminIdPh : (activeRole === 'stateadmin' ? ui.stateAdminIdPh : (activeRole === 'areamanager' ? ui.areaManagerIdPh : ui.adminIdPh))}
                         value={identifier}
                         onChange={(e) => setIdentifier(e.target.value)}
                       />
@@ -688,12 +746,13 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
                       />
                     </div>
                     <button type="submit" className="btn btn-mauve" style={{ width: '100%', padding: 12, fontSize: 14 }} disabled={loading}>
-                      {loading ? ui.signingIn : (activeRole === 'superadmin' ? ui.superAdminSubmit : (activeRole === 'areamanager' ? ui.areaManagerSubmit : ui.adminSubmit))}
+                      {loading ? ui.signingIn : (activeRole === 'superadmin' ? ui.superAdminSubmit : (activeRole === 'stateadmin' ? ui.stateAdminSubmit : (activeRole === 'areamanager' ? ui.areaManagerSubmit : ui.adminSubmit)))}
                     </button>
                   </form>
-                  {activeRole === 'admin' && (
+                  {(activeRole === 'admin' || activeRole === 'stateadmin' || activeRole === 'areamanager') && (
                     <GoogleSignInButton
                       portal="ADMIN"
+                      extraBody={{ login_panel: activeRole === 'stateadmin' ? 'STATE_ADMIN' : (activeRole === 'areamanager' ? 'AREA_MANAGER' : 'CITY_ADMIN') }}
                       dividerText={ui.orDivider}
                       buttonLabel={ui.googleLoginBtn}
                       loadingLabel={ui.googleSigningIn}
@@ -704,8 +763,10 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
                           setTwoFaChallenge(res);
                           setTwoFaOtp(res.demo_otp || '');
                         } else {
-                          saveStoredSession('ADMIN', res);
-                          onNavigate(res.user?.role_code === 'SUPER_ADMIN' ? '/superAdmin' : '/admin');
+                          const isState = res.user?.role_code === 'STATE_ADMIN';
+                          const isArea = res.user?.role_code === 'AREA_MANAGER';
+                          saveStoredSession(isState ? 'STATE_ADMIN' : (isArea ? 'AREA_MANAGER' : 'ADMIN'), res);
+                          onNavigate(res.user?.role_code === 'SUPER_ADMIN' ? '/superAdmin' : (isState ? '/stateAdmin' : (isArea ? '/areaManager' : '/admin')));
                         }
                       }}
                       onError={(errMsg) => setError(errMsg)}

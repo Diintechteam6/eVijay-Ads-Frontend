@@ -53,6 +53,9 @@ export default function AdminClients() {
   const [creditModalClient, setCreditModalClient] = useState(null);
   const [creditForm, setCreditForm] = useState({ credits: '1000', note: '' });
   const [search, setSearch] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('');
+  const [cityFilter, setCityFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
 
@@ -62,9 +65,11 @@ export default function AdminClients() {
     contact_person: '',
     mobile: '',
     email: '',
+    city: '',
     billing_address: '',
     gstin: '',
     business_category: 'Cosmetics & Gifting',
+    custom_business_category: '',
     allow_campaign_creation: false,
     allow_assignment_requests: true,
     allow_support_requests: true,
@@ -139,9 +144,12 @@ export default function AdminClients() {
         contact_person: form.contact_person,
         mobile: form.mobile,
         email: form.email,
+        city: form.city || undefined,
         billing_address: form.billing_address,
         gstin: form.gstin,
-        business_category: form.business_category || 'All Others',
+        business_category: form.business_category === 'All Others'
+          ? (form.custom_business_category.trim() || 'All Others')
+          : (form.business_category || 'All Others'),
         allow_campaign_creation: form.allow_campaign_creation,
         allow_assignment_requests: form.allow_assignment_requests,
         allow_support_requests: form.allow_support_requests,
@@ -158,8 +166,8 @@ export default function AdminClients() {
       setMsg(`Created client ${res.client.client_code}${res.initial_user?.invite_token ? ` (Invite token: ${res.initial_user.invite_token})` : ''}`);
       setShowCreate(false);
       setForm({
-        company_name: '', brand_name: '', contact_person: '', mobile: '', email: '',
-        billing_address: '', gstin: '', business_category: 'Cosmetics & Gifting',
+        company_name: '', brand_name: '', contact_person: '', mobile: '', email: '', city: '',
+        billing_address: '', gstin: '', business_category: 'Cosmetics & Gifting', custom_business_category: '',
         allow_campaign_creation: false, allow_assignment_requests: true, allow_support_requests: true,
         logo: '', owner_name: '', owner_email: '', owner_password: ''
       });
@@ -452,7 +460,14 @@ export default function AdminClients() {
     );
   }
 
-  const { visible: visibleClients, total: totalClients } = getVisibleLatest(clients, showAll);
+  const clientCities = Array.from(new Set(clients.map((c) => c.city).filter(Boolean))).sort();
+  const filteredClients = clients.filter((c) => {
+    if (categoryFilter && (c.business_category || 'All Others') !== categoryFilter) return false;
+    if (cityFilter && String(c.city || '').toLowerCase() !== cityFilter.toLowerCase()) return false;
+    if (statusFilter && c.status !== statusFilter) return false;
+    return true;
+  });
+  const { visible: visibleClients, total: totalClients } = getVisibleLatest(filteredClients, showAll);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -460,14 +475,31 @@ export default function AdminClients() {
       {msg && <div className="alert-banner alert-success">{msg}</div>}
 
       <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flex: 1 }}>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flex: 1, flexWrap: 'wrap' }}>
           <input
             className="input"
-            style={{ maxWidth: 320 }}
+            style={{ maxWidth: 260 }}
             placeholder="Search clients by company, code, contact..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
+          <select className="select" style={{ maxWidth: 200 }} value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
+            <option value="">All Client Categories ({BUSINESS_CATEGORIES.length})</option>
+            {BUSINESS_CATEGORIES.map((cat) => (
+              <option key={cat} value={cat}>{cat}</option>
+            ))}
+          </select>
+          <select className="select" style={{ maxWidth: 170 }} value={cityFilter} onChange={(e) => setCityFilter(e.target.value)}>
+            <option value="">All Cities ({clientCities.length})</option>
+            {clientCities.map((ct) => (
+              <option key={ct} value={ct}>{ct}</option>
+            ))}
+          </select>
+          <select className="select" style={{ maxWidth: 150 }} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <option value="">All Status</option>
+            <option value="ACTIVE">ACTIVE</option>
+            <option value="SUSPENDED">SUSPENDED</option>
+          </select>
         </div>
         <button type="button" className="btn btn-primary" onClick={() => setShowCreate(true)}>+ Add New Client</button>
       </div>
@@ -483,6 +515,7 @@ export default function AdminClients() {
                 <th>Client ID</th>
                 <th>Company</th>
                 <th>Contact</th>
+                <th>City</th>
                 <th>Status</th>
                 <th>Category</th>
                 <th>Actions</th>
@@ -502,6 +535,13 @@ export default function AdminClients() {
                     </div>
                   </td>
                   <td>{c.contact_person}</td>
+                  <td>
+                    {c.city ? (
+                      <span className="badge badge-purple">📍 {c.city}</span>
+                    ) : (
+                      <span style={{ color: 'var(--text-muted)' }}>—</span>
+                    )}
+                  </td>
                   <td><ApprovalBadge status={c.status} /></td>
                   <td><span className="badge badge-blue">{c.business_category || 'All Others'}</span></td>
                   <td>
@@ -596,7 +636,10 @@ export default function AdminClients() {
                 <div className="field"><label>Contact Person *</label><input className="input" required value={form.contact_person} onChange={(e) => setForm({ ...form, contact_person: e.target.value })} /></div>
                 <div className="field"><label>Mobile *</label><input className="input" required value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} /></div>
                 <div className="field"><label>Email *</label><input className="input" type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
-                <div className="field"><label>GSTIN (Optional)</label><input className="input" value={form.gstin} onChange={(e) => setForm({ ...form, gstin: e.target.value })} /></div>
+                <div className="field"><label>City *</label><input className="input" required list="evijay-client-cities" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} placeholder="e.g. Muzaffarpur, Lucknow, Delhi" /></div>
+                <datalist id="evijay-client-cities">
+                  {['Muzaffarpur', 'Lucknow', 'Delhi', 'Varanasi', 'Kanpur', 'Gurugram', 'Noida', 'Muzaffarnagar', 'Jaipur', 'Patna'].map((ct) => <option key={ct} value={ct} />)}
+                </datalist>
               </div>
               <div className="field"><label>Billing Address</label><input className="input" value={form.billing_address} onChange={(e) => setForm({ ...form, billing_address: e.target.value })} /></div>
               <div className="grid-2">
@@ -615,10 +658,18 @@ export default function AdminClients() {
                   }} />
                 </div>
               </div>
-              <div style={{ display: 'flex', gap: 16, marginBottom: 14, fontSize: 12 }}>
-                <label><input type="checkbox" checked={form.allow_campaign_creation} onChange={(e) => setForm({ ...form, allow_campaign_creation: e.target.checked })} /> Allow self-campaign creation</label>
-                <label><input type="checkbox" checked={form.allow_support_requests} onChange={(e) => setForm({ ...form, allow_support_requests: e.target.checked })} /> Allow support requests</label>
-              </div>
+              {form.business_category === 'All Others' && (
+                <div className="field">
+                  <label>Specify Other Category *</label>
+                  <input
+                    className="input"
+                    required
+                    placeholder="Enter custom business category..."
+                    value={form.custom_business_category}
+                    onChange={(e) => setForm({ ...form, custom_business_category: e.target.value })}
+                  />
+                </div>
+              )}
               <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: '12px 0' }} />
               <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>Initial Client Portal Owner Login</div>
               <div className="grid-3">

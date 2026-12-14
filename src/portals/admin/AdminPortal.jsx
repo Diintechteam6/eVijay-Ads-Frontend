@@ -7,24 +7,33 @@ import AdminPartnersVehicles from './AdminPartnersVehicles';
 import AdminPartnerDetail from './AdminPartnerDetail';
 import AdminAssignments from './AdminAssignments';
 import AdminPricing from './AdminPricing';
+import AdminStaffDirectory from './AdminStaffDirectory';
+import { CityAreasView, CityReportsView, CityServiceView, CitySettingsView } from './AdminCityWorkspace';
 import { AdminFinance, AdminSettingsAudit, AdminSupport } from './AdminFinanceSupport';
 
 export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', partnerDetailId = null }) {
   const [session, setSession] = useState(() => getStoredSession('ADMIN'));
-  const [activeTab, setActiveTab] = useState('overview');
-
   const isSuperAdminPortal = portalMode === 'superadmin';
+  const isStateAdminPortal = portalMode === 'stateadmin';
   const isAreaManagerPortal = portalMode === 'areamanager';
-  const basePortalPath = isSuperAdminPortal ? '/superAdmin' : (isAreaManagerPortal ? '/areaManager' : '/admin');
-  const loginPortalPath = isSuperAdminPortal ? '/superAdmin/login' : (isAreaManagerPortal ? '/areaManager/login' : '/admin/login');
+  const isCityAdminPortal = !isSuperAdminPortal && !isStateAdminPortal && !isAreaManagerPortal;
+  const [activeTab, setActiveTab] = useState(() => (isCityAdminPortal ? 'city-dashboard' : 'overview'));
+  const basePortalPath = isSuperAdminPortal
+    ? '/superAdmin'
+    : (isStateAdminPortal ? '/stateAdmin' : (isAreaManagerPortal ? '/areaManager' : '/admin'));
+  const loginPortalPath = isSuperAdminPortal
+    ? '/superAdmin/login'
+    : (isStateAdminPortal ? '/stateAdmin/login' : (isAreaManagerPortal ? '/areaManager/login' : '/admin/login'));
   const sessionMatchesPortal = Boolean(
     session?.access_token &&
     session?.user && (
       isSuperAdminPortal
         ? session.user.role_code === 'SUPER_ADMIN'
-        : isAreaManagerPortal
-          ? session.user.role_code === 'AREA_MANAGER'
-          : (session.user.role_code !== 'SUPER_ADMIN' && session.user.role_code !== 'AREA_MANAGER')
+        : isStateAdminPortal
+          ? session.user.role_code === 'STATE_ADMIN'
+          : isAreaManagerPortal
+            ? session.user.role_code === 'AREA_MANAGER'
+            : !['SUPER_ADMIN', 'STATE_ADMIN', 'AREA_MANAGER'].includes(session.user.role_code)
     )
   );
 
@@ -54,20 +63,73 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
   const isSuper = user?.role_code === 'SUPER_ADMIN';
   const can = (p) => isSuper || perms.has(p);
 
-  const navItems = [
-    { id: 'overview', section: 'Core Operations', label: 'Overview', show: can('admin:overview') },
-    { id: 'clients', section: 'Core Operations', label: 'Clients', show: can('clients:read') },
-    { id: 'campaigns', section: 'Core Operations', label: 'Campaigns', show: can('campaigns:read') },
-    { id: 'partners', section: '', label: 'Partner', show: can('partners:read') },
-    { id: 'vehicles', section: '', label: 'GPS Map', show: can('vehicles:read') },
-    { id: 'pricing', section: '', label: 'City Pricing', show: can('campaigns:read') },
-    { id: 'assignments', section: '', label: 'Ad Assignments', show: can('assignments:read') },
-    { id: 'support', section: 'Finance & Admin', label: 'Support', show: can('support:read') },
-    { id: 'finance', section: 'Finance & Admin', label: 'Earnings & Billing', show: can('finance:read') },
-    { id: 'settings', section: 'Finance & Admin', label: 'Staff, Settings & Audit', show: isSuper }
-  ].filter((n) => n.show);
+  const navItems = isCityAdminPortal
+    ? [
+        { id: 'city-dashboard', section: 'City Operations', label: 'City Dashboard', show: true },
+        { id: 'area-manager', section: 'City Operations', label: 'Area Manager', show: true },
+        { id: 'areas', section: 'City Operations', label: 'Areas', show: true },
+        { id: 'campaigns', section: 'City Operations', label: 'Campaigns', show: true },
+        { id: 'rides', section: 'City Operations', label: 'Rides', show: true },
+        { id: 'service', section: 'Management', label: 'Service', show: true },
+        { id: 'payment', section: 'Management', label: 'Payment', show: true },
+        { id: 'reports', section: 'Management', label: 'Reports', show: true },
+        { id: 'city-setting', section: 'Management', label: 'City Setting', show: true }
+      ]
+    : isStateAdminPortal
+      ? [
+          { id: 'overview', section: 'State Operations', label: 'State Dashboard', show: true },
+          { id: 'city-admins', section: 'State Operations', label: 'City Admins', show: true },
+          { id: 'area-admins', section: 'State Operations', label: 'Area Managers', show: true },
+          { id: 'clients', section: 'State Operations', label: 'Clients', show: true },
+          { id: 'partners', section: 'State Operations', label: 'Partners', show: true },
+          { id: 'campaigns', section: 'State Operations', label: 'Campaigns', show: true },
+          { id: 'vehicles', section: '', label: 'GPS Map', show: true },
+          { id: 'pricing', section: '', label: 'City Pricing', show: true },
+          { id: 'assignments', section: '', label: 'Ad Assignments', show: true },
+          { id: 'support', section: 'Finance & Support', label: 'Support', show: true },
+          { id: 'finance', section: 'Finance & Support', label: 'Earnings & Billing', show: true }
+        ]
+      : [
+          { id: 'overview', section: 'Core Operations', label: 'Overview', show: can('admin:overview') },
+          { id: 'state-admins', section: 'Core Operations', label: 'State Admins', show: isSuper },
+          { id: 'city-admins', section: 'Core Operations', label: 'City Admins', show: isSuper },
+          { id: 'area-admins', section: 'Core Operations', label: 'Area Admins', show: isSuper },
+          { id: 'clients', section: 'Core Operations', label: 'Clients', show: can('clients:read') },
+          { id: 'partners', section: 'Core Operations', label: 'Partner', show: can('partners:read') },
+          { id: 'campaigns', section: 'Core Operations', label: 'Campaigns', show: can('campaigns:read') },
+          { id: 'vehicles', section: '', label: 'GPS Map', show: can('vehicles:read') },
+          { id: 'pricing', section: '', label: 'City Pricing', show: can('campaigns:read') },
+          { id: 'assignments', section: '', label: 'Ad Assignments', show: can('assignments:read') },
+          { id: 'support', section: 'Finance & Admin', label: 'Support', show: can('support:read') },
+          { id: 'finance', section: 'Finance & Admin', label: 'Earnings & Billing', show: can('finance:read') },
+          { id: 'settings', section: 'Finance & Admin', label: 'Staff, Settings & Audit', show: isSuper }
+        ].filter((n) => n.show);
 
   const navIcons = {
+    'city-dashboard': (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="9" rx="1" /><rect x="14" y="3" width="7" height="5" rx="1" /><rect x="14" y="12" width="7" height="9" rx="1" /><rect x="3" y="16" width="7" height="5" rx="1" /></svg>
+    ),
+    'area-manager': (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>
+    ),
+    areas: (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6" /><line x1="8" y1="2" x2="8" y2="18" /><line x1="16" y1="6" x2="16" y2="22" /></svg>
+    ),
+    rides: (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></svg>
+    ),
+    service: (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" /></svg>
+    ),
+    payment: (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="5" width="20" height="14" rx="2" /><line x1="2" y1="10" x2="22" y2="10" /></svg>
+    ),
+    reports: (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="20" x2="18" y2="10" /><line x1="12" y1="20" x2="12" y2="4" /><line x1="6" y1="20" x2="6" y2="14" /></svg>
+    ),
+    'city-setting': (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>
+    ),
     overview: (
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="9" rx="1" /><rect x="14" y="3" width="7" height="5" rx="1" /><rect x="14" y="12" width="7" height="9" rx="1" /><rect x="3" y="16" width="7" height="5" rx="1" /></svg>
     ),
@@ -79,6 +141,15 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
     ),
     partners: (
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><polyline points="16 11 18 13 22 9" /></svg>
+    ),
+    'state-admins': (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 21h18" /><path d="M5 21V7l7-4 7 4v14" /><path d="M9 21v-4h6v4" /></svg>
+    ),
+    'city-admins': (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><circle cx="12" cy="10" r="2.5" /></svg>
+    ),
+    'area-admins': (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" /><path d="M9.5 10l1.7 1.7 3.3-3.4" /></svg>
     ),
     vehicles: (
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></svg>
@@ -110,11 +181,13 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
               <div className="sidebar-brand-sub">
                 {isSuperAdminPortal
                   ? 'Super Admin Control'
-                  : isAreaManagerPortal
-                    ? `Area Manager${user?.assigned_city ? ` · ${user.assigned_city}` : ''}`
-                    : user?.assigned_city
-                      ? `City Admin · ${user.assigned_city}`
-                      : 'City & Ops Admin'}
+                  : isStateAdminPortal
+                    ? `State Admin${user?.assigned_state ? ` · ${user.assigned_state}` : ''}`
+                    : isAreaManagerPortal
+                      ? `Area Manager${user?.assigned_zone ? ` · ${user.assigned_zone}` : (user?.assigned_city ? ` · ${user.assigned_city}` : '')}`
+                      : user?.assigned_city
+                        ? `City Admin · ${user.assigned_city}`
+                        : 'City & Ops Admin'}
               </div>
             </div>
           </div>
@@ -172,8 +245,14 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
             <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Every Ride, A Moving Advertisement.</span>
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            {user?.assigned_state && (
+              <span className="badge badge-purple">🏛️ State: {user.assigned_state}</span>
+            )}
             {user?.assigned_city && (
-              <span className="badge badge-purple">📍 City: {user.assigned_city}{user?.assigned_zone ? ` (${user.assigned_zone})` : ''}</span>
+              <span className="badge badge-purple">📍 City: {user.assigned_city}</span>
+            )}
+            {user?.assigned_zone && (
+              <span className="badge badge-green">📌 Area: {user.assigned_zone}</span>
             )}
             <span className="badge badge-blue">{user?.role_code}</span>
           </div>
@@ -189,8 +268,27 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
             />
           ) : (
             <>
-              {activeTab === 'overview' && <AdminOverview onNavigate={setActiveTab} />}
+              {(activeTab === 'overview' || activeTab === 'city-dashboard') && <AdminOverview onNavigate={setActiveTab} />}
+              {activeTab === 'area-manager' && <AdminStaffDirectory key="city-area-managers" roleFilter="AREA_MANAGER" scopedCity={user?.assigned_city || ''} />}
+              {activeTab === 'areas' && <CityAreasView city={user?.assigned_city || ''} onNavigate={setActiveTab} />}
+              {activeTab === 'rides' && (
+                <AdminPartnersVehicles
+                  mode="vehicles"
+                  onOpenPartner={(id) => onSwitchPortal(`${basePortalPath}/partners/${id}`)}
+                />
+              )}
+              {activeTab === 'service' && <CityServiceView />}
+              {activeTab === 'payment' && <AdminFinance />}
+              {activeTab === 'reports' && <CityReportsView city={user?.assigned_city || ''} />}
+              {activeTab === 'city-setting' && <CitySettingsView user={user} />}
               {activeTab === 'clients' && <AdminClients />}
+              {activeTab === 'state-admins' && isSuper && <AdminStaffDirectory key="state-admins" roleFilter="STATE_ADMIN" />}
+              {activeTab === 'city-admins' && (isSuper || isStateAdminPortal) && (
+                <AdminStaffDirectory key="city-admins" roleFilter="CITY_ADMIN" scopedState={isStateAdminPortal ? (user?.assigned_state || '') : ''} />
+              )}
+              {activeTab === 'area-admins' && (isSuper || isStateAdminPortal) && (
+                <AdminStaffDirectory key="area-admins" roleFilter="AREA_MANAGER" scopedState={isStateAdminPortal ? (user?.assigned_state || '') : ''} />
+              )}
               {activeTab === 'campaigns' && <AdminCampaigns />}
               {activeTab === 'partners' && (
                 <AdminPartnersVehicles

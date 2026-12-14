@@ -212,6 +212,8 @@ export default function PartnerPortal({ onSwitchPortal }) {
   const [earningsData, setEarningsData] = useState(null);
   const [profileData, setProfileData] = useState(null);
   const [ticketsData, setTicketsData] = useState({ tickets: [], ad_requests: [], support_tickets: [] });
+  const [broadcasts, setBroadcasts] = useState([]);
+  const [acceptingBroadcastId, setAcceptingBroadcastId] = useState('');
 
   // Help / Services / Wallet / Marketplace state
   const [ticketForm, setTicketForm] = useState({ category: 'DAMAGED_COVER', subject: '', description: '' });
@@ -277,18 +279,20 @@ export default function PartnerPortal({ onSwitchPortal }) {
     if (!session) return;
     try {
       setError('');
-      const [a, e, p, t, m] = await Promise.all([
+      const [a, e, p, t, m, br] = await Promise.all([
         apiRequest('PARTNER', '/api/partner/ads'),
         apiRequest('PARTNER', '/api/partner/earnings'),
         apiRequest('PARTNER', '/api/partner/profile'),
         apiRequest('PARTNER', '/api/partner/tickets'),
-        apiRequest('PARTNER', '/api/partner/marketplace').catch(() => ({ listings: [] }))
+        apiRequest('PARTNER', '/api/partner/marketplace').catch(() => ({ listings: [] })),
+        apiRequest('PARTNER', '/api/partner/broadcasts').catch(() => ({ broadcasts: [] }))
       ]);
       setAdsData(a);
       setEarningsData(e);
       setProfileData(p);
       setTicketsData(t);
       setBackendListings(m?.listings || []);
+      setBroadcasts(br?.broadcasts || []);
     } catch (err) {
       setError(err.message);
     }
@@ -302,14 +306,16 @@ export default function PartnerPortal({ onSwitchPortal }) {
       apiRequest('PARTNER', '/api/partner/earnings'),
       apiRequest('PARTNER', '/api/partner/profile'),
       apiRequest('PARTNER', '/api/partner/tickets'),
-      apiRequest('PARTNER', '/api/partner/marketplace').catch(() => ({ listings: [] }))
-    ]).then(([a, e, p, t, m]) => {
+      apiRequest('PARTNER', '/api/partner/marketplace').catch(() => ({ listings: [] })),
+      apiRequest('PARTNER', '/api/partner/broadcasts').catch(() => ({ broadcasts: [] }))
+    ]).then(([a, e, p, t, m, br]) => {
       if (!active) return;
       setAdsData(a);
       setEarningsData(e);
       setProfileData(p);
       setTicketsData(t);
       setBackendListings(m?.listings || []);
+      setBroadcasts(br?.broadcasts || []);
       setError('');
     }).catch((err) => {
       if (active) setError(err.message);
@@ -368,6 +374,28 @@ export default function PartnerPortal({ onSwitchPortal }) {
     );
     return () => { cancelled = true; };
   }, [session, lang]);
+
+  async function handleAcceptBroadcast(b) {
+    setError('');
+    setMsg('');
+    setAcceptingBroadcastId(b.id);
+    try {
+      const res = await apiRequest('PARTNER', `/api/partner/broadcasts/${b.id}/accept`, {
+        method: 'POST',
+        body: {}
+      });
+      setMsg(
+        lang === 'hi'
+          ? `बधाई हो! आपने ${b.campaign_title} स्वीकार कर लिया (${res.accepted_count}/${res.vehicles_needed})। Super Admin जल्द ही बैनर लगवाने का समय और स्थान भेजेंगे।`
+          : `Accepted ${b.campaign_title} (${res.accepted_count}/${res.vehicles_needed})! Super Admin will send your banner installation date & location soon.`
+      );
+      loadPartnerData();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setAcceptingBroadcastId('');
+    }
+  }
 
   async function handlePartnerLogin(e) {
     e.preventDefault();
@@ -1318,6 +1346,63 @@ export default function PartnerPortal({ onSwitchPortal }) {
               </div>
 
               {/* 2x2 Quick Action Tiles (4 columns on tablet) */}
+              {broadcasts.length > 0 && (
+                <div className="card" style={{ padding: 14, border: '1px solid #F5A28F', background: '#FFF9F7' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                    <strong style={{ fontSize: 'var(--fs-md)', color: '#542B4B' }}>
+                      {lang === 'hi' ? '📢 नए विज्ञापन ऑफर (पहले आएं, पहले पाएं)' : '📢 New Ad Offers (First Come, First Serve)'}
+                    </strong>
+                    <span className="badge badge-purple">{broadcasts.length}</span>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {broadcasts.map((b) => (
+                      <div key={b.id} style={{ padding: 10, borderRadius: 10, background: '#FFFFFF', border: '1px solid #EBDCE8' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                          <div>
+                            <div style={{ fontWeight: 700, fontSize: 'var(--fs-sm)', color: '#1e293b' }}>{b.campaign_title}</div>
+                            <div style={{ fontSize: 'var(--fs-xs)', color: '#64748b', marginTop: 2 }}>
+                              📍 {b.city} · {b.duration_days} {lang === 'hi' ? 'दिन' : 'Days'} · ₹{b.partner_daily_rate}/{lang === 'hi' ? 'दिन' : 'day'}
+                            </div>
+                          </div>
+                          <span className={`badge ${b.already_accepted ? 'badge-green' : b.slots_remaining > 0 ? 'badge-blue' : 'badge-slate'}`}>
+                            {b.already_accepted
+                              ? (lang === 'hi' ? 'स्वीकृत ✓' : 'Accepted ✓')
+                              : `${b.slots_remaining}/${b.vehicles_needed} ${lang === 'hi' ? 'खाली' : 'left'}`}
+                          </span>
+                        </div>
+                        {b.already_accepted && b.my_acceptance?.install_date_time ? (
+                          <div style={{ marginTop: 8, padding: 9, borderRadius: 8, background: '#F0FDF4', border: '1px solid #BBF7D0', fontSize: 'var(--fs-xs)', color: '#166534' }}>
+                            <div><strong>📅 {lang === 'hi' ? 'कब आना है:' : 'When:'}</strong> {b.my_acceptance.install_date_time}</div>
+                            <div style={{ marginTop: 2 }}><strong>📍 {lang === 'hi' ? 'कहाँ आना है:' : 'Where:'}</strong> {b.my_acceptance.install_location}</div>
+                            {b.my_acceptance.install_notes && <div style={{ marginTop: 2 }}>📝 {b.my_acceptance.install_notes}</div>}
+                          </div>
+                        ) : b.already_accepted ? (
+                          <div style={{ marginTop: 6, fontSize: 'var(--fs-xs)', color: '#542B4B', fontWeight: 600 }}>
+                            {lang === 'hi' ? '⏳ Super Admin द्वारा बैनर लगाने का समय व स्थान जल्द भेजा जाएगा।' : '⏳ Waiting for Super Admin to send banner installation date & location.'}
+                          </div>
+                        ) : b.status === 'BROADCASTED' && b.slots_remaining > 0 ? (
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-primary"
+                            style={{ marginTop: 8, width: '100%' }}
+                            disabled={acceptingBroadcastId === b.id}
+                            onClick={() => handleAcceptBroadcast(b)}
+                          >
+                            {acceptingBroadcastId === b.id
+                              ? (lang === 'hi' ? 'प्रोसेस हो रहा है...' : 'Accepting...')
+                              : (lang === 'hi' ? '✅ विज्ञापन ऑफर स्वीकार करें' : '✅ Accept Ad Offer')}
+                          </button>
+                        ) : (
+                          <div style={{ marginTop: 6, fontSize: 'var(--fs-xs)', color: '#64748b' }}>
+                            {lang === 'hi' ? 'सभी ई-रिक्शा स्लॉट भर चुके हैं।' : 'All E-Rickshaw slots are filled.'}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="partner-action-grid">
                 <button type="button" className="partner-action-tile" style={{ background: '#fee2e2' }} onClick={() => goTo('help')}>
                   <div style={{ width: 44, height: 44, borderRadius: '50%', background: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#dc2626', boxShadow: '0 2px 6px rgba(0,0,0,0.08)' }}>

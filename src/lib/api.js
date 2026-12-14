@@ -2,6 +2,7 @@ import { APP_ENV } from './env';
 
 const STORAGE_KEYS = {
   SUPER_ADMIN: 'evijay_superadmin_session',
+  STATE_ADMIN: 'evijay_stateadmin_session',
   ADMIN: 'evijay_admin_session',
   AREA_MANAGER: 'evijay_areamanager_session',
   CLIENT: 'evijay_client_session',
@@ -12,6 +13,7 @@ function resolveStorageKey(portal) {
   if (portal === 'ADMIN' && typeof window !== 'undefined') {
     const p = window.location.pathname.toLowerCase();
     if (p.startsWith('/superadmin')) return STORAGE_KEYS.SUPER_ADMIN;
+    if (p.startsWith('/stateadmin')) return STORAGE_KEYS.STATE_ADMIN;
     if (p.startsWith('/areamanager')) return STORAGE_KEYS.AREA_MANAGER;
   }
   return STORAGE_KEYS[portal];

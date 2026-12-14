@@ -1,10 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
-import { apiRequest, formatDateTime, formatRelativeTime, getStoredSession, uploadImageFile } from '../../lib/api';
+import { apiRequest, apiUrl, formatDateTime, formatRelativeTime, getStoredSession, uploadImageFile } from '../../lib/api';
 import { createPortalSocket } from '../../lib/socket';
 import { ApprovalBadge, AssignmentStatusBadge, GpsFreshnessBadge } from '../../components/Badges';
 import { ActionMenu, AdminConfirmPage, AdminLatestFooter, AdminLoader, AdminSubPageHeader } from '../../components/AdminUi';
 import { getVisibleLatest } from '../../lib/adminHelpers';
+import { getAreasForCity, getCitiesForState, getStateForCity, INDIA_STATES } from '../../lib/indiaLocations';
 import RouteMap from '../../components/RouteMap';
+
+function createHandoffId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return String(Date.now());
+}
 
 export default function AdminPartnersVehicles({ mode = 'partners', onOpenPartner }) {
   const assignedCity = getStoredSession('ADMIN')?.user?.assigned_city || '';
@@ -25,17 +33,21 @@ export default function AdminPartnersVehicles({ mode = 'partners', onOpenPartner
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
 
+  const defaultPartnerCity = assignedCity || 'Lucknow';
+  const defaultPartnerState = getStateForCity(defaultPartnerCity);
+
   const [newPartner, setNewPartner] = useState({
     full_name: '',
     mobile: '',
-    city: assignedCity || 'Lucknow',
-    operating_zone: 'Gomti Nagar',
+    state: defaultPartnerState,
+    city: defaultPartnerCity,
+    operating_zone: getAreasForCity(defaultPartnerCity)[0] || 'Gomti Nagar',
+    custom_zone: '',
     vehicle_category: 'E_RICKSHAW',
     registration_number: '',
-    payout_method: 'UPI',
-    upi_id: '',
     driver_photo: '',
     vehicle_photo: '',
+    vehicle_photo_2: '',
     auto_approve: true
   });
 
@@ -201,34 +213,72 @@ export default function AdminPartnersVehicles({ mode = 'partners', onOpenPartner
     }
   }
 
+  function handleVehiclePhotoSelect(field, file) {
+    if (!file) return;
+    setNewPartner((prev) => ({ ...prev, [field]: file }));
+  }
+
   async function handleCreatePartner(e) {
     e.preventDefault();
     setError('');
+    if (!newPartner.vehicle_photo || !newPartner.vehicle_photo_2) {
+      setError('Please upload both Vehicle Photo 1 (Front) and Vehicle Photo 2 (Back).');
+      return;
+    }
+    if (!String(newPartner.registration_number || '').trim()) {
+      setError('Vehicle Registration No is required.');
+      return;
+    }
     try {
-      const [driverPhotoUrl, vehiclePhotoUrl] = await Promise.all([
+      const [driverPhotoUrl, vehiclePhotoUrl, vehiclePhoto2Url] = await Promise.all([
         newPartner.driver_photo
           ? uploadImageFile('ADMIN', newPartner.driver_photo, { category: 'partners', prefix: newPartner.mobile || 'driver', maxSize: 720 })
           : Promise.resolve(''),
-        newPartner.vehicle_photo
-          ? uploadImageFile('ADMIN', newPartner.vehicle_photo, { category: 'vehicles', prefix: newPartner.registration_number || 'vehicle', maxSize: 1080 })
-          : Promise.resolve('')
+        uploadImageFile('ADMIN', newPartner.vehicle_photo, { category: 'vehicles', prefix: newPartner.registration_number || 'vehicle-1', maxSize: 1080 }),
+        uploadImageFile('ADMIN', newPartner.vehicle_photo_2, { category: 'vehicles', prefix: `${newPartner.registration_number || 'vehicle'}-2`, maxSize: 1080 })
       ]);
       const res = await apiRequest('ADMIN', '/api/admin/partners', {
         method: 'POST',
         body: {
           ...newPartner,
+          operating_zone: newPartner.operating_zone === '__OTHER__' ? newPartner.custom_zone : newPartner.operating_zone,
           driver_photo: driverPhotoUrl || undefined,
-          vehicle_photo: vehiclePhotoUrl || undefined
+          vehicle_photo: vehiclePhotoUrl || undefined,
+          vehicle_photo_2: vehiclePhoto2Url || undefined,
+          vehicle_photos: [vehiclePhotoUrl, vehiclePhoto2Url].filter(Boolean)
         }
       });
       setMsg(`Onboarded ${res.partner.partner_code} & vehicle ${res.vehicle.vehicle_code}`);
       setShowAddPartner(false);
       setNewPartner({
         full_name: '', mobile: '', city: assignedCity || 'Lucknow', operating_zone: 'Gomti Nagar',
-        vehicle_category: 'E_RICKSHAW', registration_number: '', payout_method: 'UPI', upi_id: '', driver_photo: '', vehicle_photo: '', auto_approve: true
+        vehicle_category: 'E_RICKSHAW', registration_number: '', driver_photo: '', vehicle_photo: '', vehicle_photo_2: '', auto_approve: true
       });
       loadData();
     } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function handleLoginAsPartner(partner) {
+    setError('');
+    setMsg('');
+    const popup = window.open('about:blank', '_blank');
+    try {
+      const res = await apiRequest('ADMIN', `/api/admin/partners/${partner.id}/impersonate`, {
+        method: 'POST',
+        body: {}
+      });
+      const handoffId = createHandoffId();
+      localStorage.setItem(`evijay_partner_handoff_${handoffId}`, JSON.stringify(res));
+      const targetUrl = `/partner?handoff=${encodeURIComponent(handoffId)}`;
+      if (popup) {
+        popup.location.replace(targetUrl);
+      } else {
+        window.open(targetUrl, '_blank');
+      }
+    } catch (err) {
+      if (popup) popup.close();
       setError(err.message);
     }
   }
@@ -589,6 +639,7 @@ export default function AdminPartnersVehicles({ mode = 'partners', onOpenPartner
                 <option value="">All Categories</option>
                 <option value="E_RICKSHAW">E-Rickshaw</option>
                 <option value="TAXI_CAB">Taxi / Cab</option>
+                <option value="BIKE">Bike</option>
               </select>
             </>
           )}
@@ -617,7 +668,7 @@ export default function AdminPartnersVehicles({ mode = 'partners', onOpenPartner
           {selectedMapVehicle && (
             <div style={{ marginTop: 10, padding: 10, borderRadius: 8, background: 'var(--surface-muted)', border: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, fontSize: 12 }}>
               <div>
-                <strong>{selectedMapVehicle.registration_number}</strong> ({selectedMapVehicle.vehicle_code} · {selectedMapVehicle.vehicle_category === 'TAXI_CAB' ? 'Taxi / Cab' : 'E-Rickshaw'}) ·
+                <strong>{selectedMapVehicle.registration_number}</strong> ({selectedMapVehicle.vehicle_code} · {selectedMapVehicle.vehicle_category === 'TAXI_CAB' ? 'Taxi / Cab' : (selectedMapVehicle.vehicle_category === 'BIKE' ? 'Bike' : 'E-Rickshaw')}) ·
                 Driver: <strong>{selectedMapVehicle.partner_name}</strong> ({selectedMapVehicle.partner_mobile}) ·{' '}
                 {selectedMapVehicle.operating_zone}, {selectedMapVehicle.city} ·{' '}
                 Today: <strong style={{ color: 'var(--primary-mauve)' }}>{Number(selectedMapVehicle.today_distance_km || 0).toFixed(2)} km</strong> ·{' '}
@@ -645,26 +696,42 @@ export default function AdminPartnersVehicles({ mode = 'partners', onOpenPartner
                   <th>Driver / Owner</th>
                   <th>City</th>
                   <th>Vehicle Number</th>
-                  <th>GPS Consent</th>
                   <th>Approval</th>
                   <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {visiblePartners.map((p) => (
+                {visiblePartners.map((p) => {
+                  const initials = String(p.full_name || 'PT').split(' ').slice(0, 2).map((part) => part[0]).join('').toUpperCase();
+                  return (
                   <tr key={p.id}>
                     <td><strong>{p.partner_code}</strong></td>
                     <td>
-                      <div style={{ fontWeight: 700 }}>{p.full_name}</div>
-                      <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{p.mobile}</div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        {p.driver_photo_url ? (
+                          <img
+                            src={apiUrl(p.driver_photo_url)}
+                            alt={p.full_name}
+                            style={{ width: 34, height: 34, borderRadius: '50%', objectFit: 'cover', border: '1px solid var(--border)', flexShrink: 0 }}
+                          />
+                        ) : (
+                          <div style={{ width: 34, height: 34, borderRadius: '50%', background: 'linear-gradient(135deg, #542B4B 0%, #E86F52 100%)', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 11.5, flexShrink: 0 }}>
+                            {initials}
+                          </div>
+                        )}
+                        <div>
+                          <div style={{ fontWeight: 700 }}>{p.full_name}</div>
+                          <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{p.mobile}</div>
+                        </div>
+                      </div>
                     </td>
                     <td>{p.city}</td>
                     <td><strong>{p.primary_registration || '—'}</strong></td>
-                    <td>{p.gps_consent_given ? <span className="badge badge-green">Consented</span> : <span className="badge badge-amber">No Consent</span>}</td>
                     <td><ApprovalBadge status={p.approval_status} /></td>
                     <td>
                       <ActionMenu
                         items={[
+                          { key: 'login-as', icon: '🔑', tone: 'coral', label: 'Partner Login', onClick: () => handleLoginAsPartner(p) },
                           { key: 'view', icon: '👁️', tone: 'purple', label: 'View Details', onClick: () => openPartnerPage(p) },
                           p.approval_status === 'PENDING' && { key: 'approve', icon: '✅', tone: 'success', label: 'Approve', onClick: () => { setActionPage({ type: 'partner-approval', partner: p, nextStatus: 'APPROVED' }); window.scrollTo({ top: 0, behavior: 'smooth' }); } },
                           p.approval_status === 'PENDING' && { key: 'reject', icon: '✖️', tone: 'warning', label: 'Reject', onClick: () => { setActionPage({ type: 'partner-approval', partner: p, nextStatus: 'REJECTED' }); window.scrollTo({ top: 0, behavior: 'smooth' }); } },
@@ -675,7 +742,8 @@ export default function AdminPartnersVehicles({ mode = 'partners', onOpenPartner
                       />
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -702,8 +770,8 @@ export default function AdminPartnersVehicles({ mode = 'partners', onOpenPartner
                   <tr key={v.id}>
                     <td>
                       <strong>{v.vehicle_code}</strong> ·{' '}
-                      <span className={`badge ${v.vehicle_category === 'TAXI_CAB' ? 'badge-blue' : 'badge-green'}`}>
-                        {v.vehicle_category === 'TAXI_CAB' ? 'Taxi / Cab' : 'E-Rickshaw'}
+                      <span className={`badge ${v.vehicle_category === 'TAXI_CAB' ? 'badge-blue' : (v.vehicle_category === 'BIKE' ? 'badge-purple' : 'badge-green')}`}>
+                        {v.vehicle_category === 'TAXI_CAB' ? 'Taxi / Cab' : (v.vehicle_category === 'BIKE' ? 'Bike' : 'E-Rickshaw')}
                       </span>
                       <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{v.registration_number}</div>
                     </td>
@@ -764,24 +832,96 @@ export default function AdminPartnersVehicles({ mode = 'partners', onOpenPartner
                   <select className="select" value={newPartner.vehicle_category} onChange={(e) => setNewPartner({ ...newPartner, vehicle_category: e.target.value })}>
                     <option value="E_RICKSHAW">E-Rickshaw</option>
                     <option value="TAXI_CAB">Taxi / Cab</option>
+                <option value="BIKE">Bike</option>
                   </select>
                 </div>
-                <div className="field"><label>Vehicle Registration No *</label><input className="input" required value={newPartner.registration_number} onChange={(e) => setNewPartner({ ...newPartner, registration_number: e.target.value })} placeholder="UP32ER9999" /></div>
-                <div className="field"><label>City *</label><input className="input" required readOnly={Boolean(assignedCity)} value={newPartner.city} onChange={(e) => setNewPartner({ ...newPartner, city: e.target.value })} /></div>
-                <div className="field"><label>Operating Zone</label><input className="input" value={newPartner.operating_zone} onChange={(e) => setNewPartner({ ...newPartner, operating_zone: e.target.value })} /></div>
-                <div className="field"><label>UPI ID (Encrypted at rest)</label><input className="input" value={newPartner.upi_id} onChange={(e) => setNewPartner({ ...newPartner, upi_id: e.target.value })} placeholder="name@upi" /></div>
+                <div className="field">
+                  <label>State *</label>
+                  <select
+                    className="select"
+                    required
+                    disabled={Boolean(assignedCity)}
+                    value={newPartner.state}
+                    onChange={(e) => {
+                      const nextState = e.target.value;
+                      const nextCities = getCitiesForState(nextState);
+                      const nextCity = nextCities[0] || '';
+                      const nextAreas = getAreasForCity(nextCity);
+                      setNewPartner({
+                        ...newPartner,
+                        state: nextState,
+                        city: nextCity,
+                        operating_zone: nextAreas[0] || ''
+                      });
+                    }}
+                  >
+                    <option value="">Select state...</option>
+                    {INDIA_STATES.map((st) => <option key={st} value={st}>{st}</option>)}
+                  </select>
+                </div>
+                <div className="field">
+                  <label>City *</label>
+                  <select
+                    className="select"
+                    required
+                    disabled={Boolean(assignedCity)}
+                    value={assignedCity || newPartner.city}
+                    onChange={(e) => {
+                      const nextCity = e.target.value;
+                      const nextAreas = getAreasForCity(nextCity);
+                      setNewPartner({
+                        ...newPartner,
+                        city: nextCity,
+                        operating_zone: nextAreas[0] || ''
+                      });
+                    }}
+                  >
+                    <option value="">Select city...</option>
+                    {(assignedCity ? [assignedCity] : getCitiesForState(newPartner.state)).map((ct) => (
+                      <option key={ct} value={ct}>{ct}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field">
+                  <label>Operating Zone</label>
+                  <select
+                    className="select"
+                    value={newPartner.operating_zone}
+                    onChange={(e) => setNewPartner({ ...newPartner, operating_zone: e.target.value })}
+                  >
+                    <option value="">Select operating zone...</option>
+                    {getAreasForCity(assignedCity || newPartner.city).map((z) => (
+                      <option key={z} value={z}>{z}</option>
+                    ))}
+                    <option value="__OTHER__">Other (Custom Area)</option>
+                  </select>
+                  {newPartner.operating_zone === '__OTHER__' && (
+                    <input
+                      className="input"
+                      style={{ marginTop: 6 }}
+                      placeholder="Enter custom operating zone..."
+                      value={newPartner.custom_zone}
+                      onChange={(e) => setNewPartner({ ...newPartner, custom_zone: e.target.value })}
+                    />
+                  )}
+                </div>
                 <div className="field"><label>Driver Photo</label><input className="input" type="file" accept="image/*" onChange={(e) => {
                   if (e.target.files?.[0]) setNewPartner({ ...newPartner, driver_photo: e.target.files[0] });
                 }} /></div>
-                <div className="field"><label>Vehicle Photo</label><input className="input" type="file" accept="image/*" onChange={(e) => {
-                  if (e.target.files?.[0]) setNewPartner({ ...newPartner, vehicle_photo: e.target.files[0] });
-                }} /></div>
+                <div className="field"><label>Vehicle Photo 1 (Front) *</label><input className="input" type="file" accept="image/*" required onChange={(e) => handleVehiclePhotoSelect('vehicle_photo', e.target.files?.[0])} /></div>
+                <div className="field"><label>Vehicle Photo 2 (Back) *</label><input className="input" type="file" accept="image/*" required onChange={(e) => handleVehiclePhotoSelect('vehicle_photo_2', e.target.files?.[0])} /></div>
+                <div className="field">
+                  <label>Vehicle Registration No *</label>
+                  <input
+                    className="input"
+                    required
+                    value={newPartner.registration_number}
+                    onChange={(e) => setNewPartner({ ...newPartner, registration_number: e.target.value.toUpperCase() })}
+                    placeholder="UP32ER9999"
+                  />
+                </div>
               </div>
-              <label style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center', marginBottom: 14 }}>
-                <input type="checkbox" checked={newPartner.auto_approve} onChange={(e) => setNewPartner({ ...newPartner, auto_approve: e.target.checked })} />
-                Approve partner & vehicle immediately
-              </label>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 12 }}>
                 <button type="button" className="btn" onClick={() => setShowAddPartner(false)}>Cancel</button>
                 <button type="submit" className="btn btn-primary">Onboard Partner</button>
               </div>

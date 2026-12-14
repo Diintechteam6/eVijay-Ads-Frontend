@@ -49,6 +49,7 @@ function loadGoogleIdentityScript() {
 
 export default function GoogleSignInButton({
   portal,
+  extraBody = null,
   onSuccess,
   onError,
   dividerText = 'or',
@@ -64,6 +65,7 @@ export default function GoogleSignInButton({
   const onSuccessRef = useRef(onSuccess);
   const onErrorRef = useRef(onError);
   const portalRef = useRef(portal);
+  const extraBodyRef = useRef(extraBody);
 
   const [gsiReady, setGsiReady] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -71,6 +73,7 @@ export default function GoogleSignInButton({
   useEffect(() => { onSuccessRef.current = onSuccess; }, [onSuccess]);
   useEffect(() => { onErrorRef.current = onError; }, [onError]);
   useEffect(() => { portalRef.current = portal; }, [portal]);
+  useEffect(() => { extraBodyRef.current = extraBody; }, [extraBody]);
 
   useEffect(() => {
     if (!configured) {
@@ -96,7 +99,7 @@ export default function GoogleSignInButton({
             try {
               const res = await apiRequest(null, '/api/auth/google', {
                 method: 'POST',
-                body: { portal: portalRef.current, id_token: credential },
+                body: { portal: portalRef.current, id_token: credential, ...(extraBodyRef.current || {}) },
                 skipAuth: true
               });
               onSuccessRef.current?.(res);

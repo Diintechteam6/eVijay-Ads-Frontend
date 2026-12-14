@@ -33,6 +33,7 @@ export default function ClientPortal({ onSwitchPortal }) {
   const [profileFeedback, setProfileFeedback] = useState('');
   const [profileForm, setProfileForm] = useState({ name: '', mobile: '', brand_name: '', contact_person: '' });
   const avatarInputRef = useRef(null);
+  const addMoneyInputRef = useRef(null);
   const [homeData, setHomeData] = useState(null);
   const [campaignsData, setCampaignsData] = useState([]);
   const [billingData, setBillingData] = useState(null);
@@ -40,7 +41,7 @@ export default function ClientPortal({ onSwitchPortal }) {
   const [creditData, setCreditData] = useState({ wallet_amount: 0, credit_balance: 0, credit_per_day_rate: 100, conversion_rate: 1, transactions: [] });
   const [addAmt, setAddAmt] = useState('5000');
   const [addPayMethod, setAddPayMethod] = useState('UPI');
-  const [convertAmt, setConvertAmt] = useState('5000');
+  const [convertAmt, setConvertAmt] = useState('');
   const [creditBusy, setCreditBusy] = useState(false);
   const [selectedVehicle, setSelectedVehicle] = useState(null);
   const [mapCampaignFilter, setMapCampaignFilter] = useState('');
@@ -72,6 +73,7 @@ export default function ClientPortal({ onSwitchPortal }) {
       setBillingData(b);
       setTickets(r.tickets || []);
       setCreditData(cr);
+      if (Number(cr?.wallet_amount || 0) <= 0) setConvertAmt('');
     } catch (err) {
       setError(err.message);
     }
@@ -93,6 +95,7 @@ export default function ClientPortal({ onSwitchPortal }) {
       setBillingData(b);
       setTickets(r.tickets || []);
       setCreditData(cr);
+      if (Number(cr?.wallet_amount || 0) <= 0) setConvertAmt('');
       setError('');
     }).catch((err) => {
       if (active) setError(err.message);
@@ -228,13 +231,29 @@ export default function ClientPortal({ onSwitchPortal }) {
     e.preventDefault();
     setError('');
     setMsg('');
+    const walletBal = Number(creditData.wallet_amount || 0);
+    const amtToConvert = Number(convertAmt || 0);
+    if (walletBal <= 0) {
+      setError(lang === 'hi' ? 'आपके वॉलेट में बैलेंस नहीं है। कृपया पहले पैसे जोड़ें।' : 'Your wallet balance is ₹0. Please add money first.');
+      addMoneyInputRef.current?.focus();
+      return;
+    }
+    if (!Number.isFinite(amtToConvert) || amtToConvert <= 0 || amtToConvert > walletBal) {
+      setError(
+        lang === 'hi'
+          ? `कन्वर्ट करने की राशि उपलब्ध वॉलेट बैलेंस (${formatCurrency(walletBal)}) से अधिक नहीं हो सकती।`
+          : `Amount cannot exceed your available wallet balance (${formatCurrency(walletBal)}).`
+      );
+      return;
+    }
     setCreditBusy(true);
     try {
       const res = await apiRequest('CLIENT', '/api/client/credits/convert', {
         method: 'POST',
-        body: { amount: Number(convertAmt) }
+        body: { amount: amtToConvert }
       });
-      setMsg(`Converted ${formatCurrency(convertAmt)} into ${res.credits_added} Ad Credits!`);
+      setMsg(`Converted ${formatCurrency(amtToConvert)} into ${res.credits_added} Ad Credits!`);
+      setConvertAmt(Number(res.wallet_amount || 0) > 0 ? String(res.wallet_amount) : '');
       loadClientWorkspace();
     } catch (err) {
       setError(err.message);
@@ -594,7 +613,15 @@ export default function ClientPortal({ onSwitchPortal }) {
 
           {tab === 'book' && (
             <div key="client-book" className="client-tab-pane">
-              <ClientBookCampaign lang={lang} onBooked={loadClientWorkspace} />
+              <ClientBookCampaign
+                lang={lang}
+                onBooked={loadClientWorkspace}
+                creditBalance={Number(creditData.credit_balance || 0)}
+                onGoToAddMoney={() => {
+                  setTab('credit');
+                  setTimeout(() => addMoneyInputRef.current?.focus(), 60);
+                }}
+              />
             </div>
           )}
 
@@ -621,7 +648,7 @@ export default function ClientPortal({ onSwitchPortal }) {
 
               <div className="grid-2">
                 <div className="card">
-                  <h3 className="card-title" style={{ marginBottom: 10 }}>{lang === 'hi' ? '1. वॉलेट में राशि जोड़ें (₹)' : '1. Add Amount to Wallet (₹)'}</h3>
+                  <h3 className="card-title" style={{ marginBottom: 10 }}>{lang === 'hi' ? '1. वॉलेट में पैसे जोड़ें (₹)' : '1. Add Money to Wallet (₹)'}</h3>
                   <form onSubmit={handleAddWalletAmount}>
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
                       {[1000, 5000, 10000, 25000].map((preset) => (
@@ -638,7 +665,7 @@ export default function ClientPortal({ onSwitchPortal }) {
                     <div className="grid-2">
                       <div className="field">
                         <label>{lang === 'hi' ? 'राशि (₹) *' : 'Amount (₹) *'}</label>
-                        <input className="input" type="number" min="1" step="1" required value={addAmt} onChange={(e) => setAddAmt(e.target.value)} />
+                        <input ref={addMoneyInputRef} className="input" type="number" min="1" step="1" required value={addAmt} onChange={(e) => setAddAmt(e.target.value)} />
                       </div>
                       <div className="field">
                         <label>{lang === 'hi' ? 'भुगतान माध्यम' : 'Payment Method'}</label>
@@ -650,42 +677,85 @@ export default function ClientPortal({ onSwitchPortal }) {
                       </div>
                     </div>
                     <button type="submit" className="btn btn-mauve" style={{ width: '100%' }} disabled={creditBusy}>
-                      {creditBusy ? (lang === 'hi' ? 'प्रोसेस हो रहा है...' : 'Processing...') : (lang === 'hi' ? 'राशि जोड़ें →' : 'Add Amount →')}
+                      {creditBusy ? (lang === 'hi' ? 'प्रोसेस हो रहा है...' : 'Processing...') : (lang === 'hi' ? 'पैसे जोड़ें (Add Money) →' : 'Add Money →')}
                     </button>
                   </form>
                 </div>
 
-                <div className="card">
-                  <h3 className="card-title" style={{ marginBottom: 10 }}>{lang === 'hi' ? '2. राशि को क्रेडिट्स में बदलें' : '2. Convert Amount to Credits'}</h3>
-                  <form onSubmit={handleConvertAmountToCredits}>
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 12 }}>
-                      {lang === 'hi'
-                        ? 'अपनी वॉलेट राशि को तुरंत Ad Credits में बदलें (₹1 = 1 Credit)।'
-                        : 'Convert your wallet balance instantly into Ad Credits (₹1 = 1 Credit).'}
+                {(() => {
+                  const walletBal = Number(creditData.wallet_amount || 0);
+                  const convertNumeric = Math.max(0, Number(convertAmt || 0));
+                  const hasWalletBalance = walletBal > 0;
+                  const isExceedingWallet = convertNumeric > walletBal;
+                  const canConvert = hasWalletBalance && convertNumeric > 0 && !isExceedingWallet;
+                  const previewCredits = canConvert ? Math.round(convertNumeric) : 0;
+
+                  return (
+                    <div className="card">
+                      <h3 className="card-title" style={{ marginBottom: 10 }}>{lang === 'hi' ? '2. राशि को क्रेडिट्स में बदलें' : '2. Convert Amount to Credits'}</h3>
+                      <form onSubmit={handleConvertAmountToCredits}>
+                        <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 12 }}>
+                          {lang === 'hi'
+                            ? 'अपनी वॉलेट राशि को तुरंत Ad Credits में बदलें (₹1 = 1 Credit)।'
+                            : 'Convert your wallet balance instantly into Ad Credits (₹1 = 1 Credit).'}
+                        </div>
+                        <div className="field">
+                          <label>{lang === 'hi' ? 'कन्वर्ट करने की राशि (₹) *' : 'Amount to Convert (₹) *'}</label>
+                          <div style={{ display: 'flex', gap: 8 }}>
+                            <input
+                              className="input"
+                              type="number"
+                              min="1"
+                              max={hasWalletBalance ? walletBal : undefined}
+                              step="1"
+                              disabled={!hasWalletBalance}
+                              placeholder={hasWalletBalance ? (lang === 'hi' ? 'राशि दर्ज करें' : 'Enter amount') : (lang === 'hi' ? '₹0 (पहले पैसे जोड़ें)' : '₹0 (Add money first)')}
+                              value={hasWalletBalance ? convertAmt : ''}
+                              onChange={(e) => setConvertAmt(e.target.value)}
+                            />
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              style={{ whiteSpace: 'nowrap' }}
+                              disabled={!hasWalletBalance}
+                              onClick={() => setConvertAmt(String(walletBal))}
+                            >
+                              {lang === 'hi' ? 'पूरी राशि' : 'Full Balance'}
+                            </button>
+                          </div>
+                        </div>
+                        <div style={{ padding: '9px 12px', borderRadius: 10, background: 'var(--light-pink)', border: '1px solid var(--secondary-peach)', fontSize: 12.5, marginBottom: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <span>{lang === 'hi' ? 'प्राप्त क्रेडिट्स:' : 'You will receive:'}</span>
+                          <strong style={{ color: 'var(--primary-mauve)', fontSize: 14 }}>{previewCredits.toLocaleString('en-IN')} Credits</strong>
+                        </div>
+                        {(!hasWalletBalance || isExceedingWallet) ? (
+                          <>
+                            <div style={{ fontSize: 12, color: '#B42318', background: '#FEF3F2', border: '1px solid #FECDCA', borderRadius: 8, padding: '8px 10px', marginBottom: 10 }}>
+                              {!hasWalletBalance
+                                ? (lang === 'hi' ? 'आपके वॉलेट में बैलेंस नहीं है। क्रेडिट्स पाने के लिए पहले पैसे जोड़ें।' : 'No wallet balance available. Please add money first to get Ad Credits.')
+                                : (lang === 'hi' ? `दर्ज राशि वॉलेट बैलेंस (${formatCurrency(walletBal)}) से अधिक है।` : `Entered amount exceeds wallet balance (${formatCurrency(walletBal)}).`)}
+                            </div>
+                            <button
+                              type="button"
+                              className="btn btn-primary"
+                              style={{ width: '100%' }}
+                              onClick={() => {
+                                addMoneyInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                addMoneyInputRef.current?.focus();
+                              }}
+                            >
+                              {lang === 'hi' ? '+ पैसे जोड़ें (Add Money) →' : '+ Add Money →'}
+                            </button>
+                          </>
+                        ) : (
+                          <button type="submit" className="btn btn-primary" style={{ width: '100%' }} disabled={creditBusy || !canConvert}>
+                            {creditBusy ? (lang === 'hi' ? 'कन्वर्ट हो रहा है...' : 'Converting...') : (lang === 'hi' ? 'क्रेडिट्स में बदलें →' : 'Convert to Credits →')}
+                          </button>
+                        )}
+                      </form>
                     </div>
-                    <div className="field">
-                      <label>{lang === 'hi' ? 'कन्वर्ट करने की राशि (₹) *' : 'Amount to Convert (₹) *'}</label>
-                      <div style={{ display: 'flex', gap: 8 }}>
-                        <input className="input" type="number" min="1" step="1" required value={convertAmt} onChange={(e) => setConvertAmt(e.target.value)} />
-                        <button
-                          type="button"
-                          className="btn btn-sm"
-                          style={{ whiteSpace: 'nowrap' }}
-                          onClick={() => setConvertAmt(String(creditData.wallet_amount || 0))}
-                        >
-                          {lang === 'hi' ? 'पूरी राशि' : 'Full Balance'}
-                        </button>
-                      </div>
-                    </div>
-                    <div style={{ padding: '9px 12px', borderRadius: 10, background: 'var(--light-pink)', border: '1px solid var(--secondary-peach)', fontSize: 12.5, marginBottom: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span>{lang === 'hi' ? 'प्राप्त क्रेडिट्स:' : 'You will receive:'}</span>
-                      <strong style={{ color: 'var(--primary-mauve)', fontSize: 14 }}>{Math.max(0, Math.round(Number(convertAmt || 0))).toLocaleString('en-IN')} Credits</strong>
-                    </div>
-                    <button type="submit" className="btn btn-primary" style={{ width: '100%' }} disabled={creditBusy || Number(creditData.wallet_amount || 0) <= 0}>
-                      {creditBusy ? (lang === 'hi' ? 'कन्वर्ट हो रहा है...' : 'Converting...') : (lang === 'hi' ? 'क्रेडिट्स में बदलें →' : 'Convert to Credits →')}
-                    </button>
-                  </form>
-                </div>
+                  );
+                })()}
               </div>
 
               <div className="card">

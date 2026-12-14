@@ -47,11 +47,11 @@ export const LANDING_CONTENT = {
       }
     },
     hero: {
-      pill: 'GPS-Verified Transit Media • 10+ Indian Cities',
+      pill: 'GPS-Verified Transit Media • 10+ Cities',
       titleStart: 'Every Ride, A',
       titleHighlight: 'Moving Advertisement.',
-      subtitle:
-        'Launch hyperlocal E-Rickshaw Stepney Cover and Taxi/Cab Fleet campaigns backed by live Google Maps GPS tracking, photo-verified installation proof, and automated driver UPI payouts.',
+      typedPhrases: ['Moving Advertisement.', 'Hyperlocal Brand Reach.', 'GPS-Tracked Fleet.'],
+      subtitle: 'Hyperlocal E-Rickshaw & Cab ads with live GPS tracking.',
       ctaPrimary: 'Explore Ad Formats →',
       ctaSecondary: 'Estimate Budget',
       stats: [
@@ -71,7 +71,6 @@ export const LANDING_CONTENT = {
       items: [
         { name: 'Muzaffarpur', vehicles: '320+ Fleet', zones: 'Motijheel, Mithanpura, Zero Mile, Kalyani' },
         { name: 'Lucknow', vehicles: '420+ Fleet', zones: 'Gomti Nagar, Hazratganj, Charbagh, Alambagh' },
-        { name: 'Delhi NCR', vehicles: '680+ Fleet', zones: 'Connaught Place, Saket, Rohini, Dwarka' },
         { name: 'Gurugram', vehicles: '310+ Fleet', zones: 'Cyber Hub, MG Road, Sohna Road, Udyog Vihar' },
         { name: 'Noida', vehicles: '290+ Fleet', zones: 'Sector 18, Sector 62, Expressway, Greater Noida' },
         { name: 'Jaipur', vehicles: '240+ Fleet', zones: 'MI Road, Malviya Nagar, Vaishali Nagar, Raja Park' },
@@ -83,9 +82,8 @@ export const LANDING_CONTENT = {
     },
     formatsSection: {
       kicker: 'Transit Ad Formats',
-      title: 'High-Visibility Formats Built for Indian Streets',
-      subtitle:
-        'Select any format below to preview real fleet photography, daily impression benchmarks, and installation safeguards.',
+      title: 'Transit Formats Built for City Streets',
+      subtitle: 'Pick a format to view rates and daily reach.',
       rateLabel: 'Benchmark Pricing',
       reachLabel: 'Estimated Visibility',
       corridorsLabel: 'Key Corridors:',
@@ -95,94 +93,89 @@ export const LANDING_CONTENT = {
         {
           id: 'stepney',
           shortTitle: 'Stepney Cover',
-          badge: 'Most Popular • High Dwell Time',
+          badge: 'Most Popular',
           title: 'E-Rickshaw Stepney Cover',
-          subtitle:
-            'Circular 12-inch weatherproof rear spare-wheel cover engineered for eye-level commuter visibility in dense market corridors.',
+          subtitle: '12-inch weatherproof rear cover for eye-level visibility in busy markets.',
           image: '/images/erickshaw-stepney-ad.jpg',
           imageAlt: 'E-Rickshaw rear stepney wheel cover advertisement in deep mauve and coral',
           rateRange: '₹150 – ₹220 / vehicle / day',
           dailyReach: '4,500+ Daily Impressions',
-          coverage: 'Markets, Metro Feeders, Colleges & Residential Lanes',
+          coverage: 'Markets, Metro Feeders & Colleges',
           specs: [
-            'Heavy UV-protected vinyl flex with zip-lock rim tensioning',
-            'Photo-verified physical installation with timestamped proof',
-            'Strict 1-active-ad-per-vehicle guarantee (zero brand clutter)'
+            'UV-protected vinyl flex with zip-lock rim fit',
+            'Timestamped photo-verified installation',
+            '1 active brand per vehicle'
           ]
         },
         {
           id: 'cab',
           shortTitle: 'Taxi & Cab',
-          badge: 'Premium Corporate & Airport Reach',
+          badge: 'Corporate & Airport',
           title: 'Taxi & Cab Fleet Branding',
-          subtitle:
-            'Sleek side-door vinyl wraps and backlit roof-topper units cruising business districts, IT parks, malls, and airport expressways.',
+          subtitle: 'Side-door wraps and rooftop units across malls, IT parks, and airport routes.',
           image: '/images/cab-fleet-branding.jpg',
           imageAlt: 'Modern city taxi cab with side-door branding and glowing roof display',
           rateRange: '₹320 – ₹480 / cab / day',
           dailyReach: '7,200+ Daily Impressions',
-          coverage: 'Business Parks, Airports, Tech Hubs & Highways',
+          coverage: 'Business Parks, Airports & Highways',
           specs: [
-            'Full door wrap + optional illuminated roof-top ad unit',
-            'Live Google Maps route playback & speed telemetry',
-            'City-wise multi-space pricing & GST-compliant invoicing'
+            'Full door wrap + optional roof-top unit',
+            'Live Google Maps route playback',
+            'City-wise pricing & GST invoicing'
           ]
         },
         {
           id: 'network',
           shortTitle: 'Multi-Zone Fleet',
-          badge: 'Synchronized Multi-Vehicle Blitz',
+          badge: 'City-Wide Blitz',
           title: 'City-Wide Multi-Zone Fleet',
-          subtitle:
-            'Combine E-Rickshaws for hyperlocal neighborhood penetration with Taxi Cabs for arterial road dominance in one campaign.',
+          subtitle: 'Combine E-Rickshaws for lanes and Taxi Cabs for main roads in one campaign.',
           image: '/images/hero-transit-ads.jpg',
           imageAlt: 'eVijay Ads synchronized E-Rickshaw and city cab outdoor advertising fleet',
           rateRange: 'Custom City Packages',
           dailyReach: '50,000 – 500,000+ Daily Reach',
-          coverage: 'Lucknow, Delhi NCR, Gurugram, Noida, Jaipur & 5+ Cities',
+          coverage: 'Muzaffarpur, Varanasi, Lucknow, Delhi NCR & more',
           specs: [
-            'Live campaign analytics filtered by city & target zone',
-            'Downloadable CSV route reports & proof-of-play logs',
-            'Real-time status tracking with photo verification'
+            'Live city & zone analytics',
+            'Downloadable CSV route & proof logs',
+            'Real-time photo verification'
           ]
         },
         {
           id: 'partner',
           shortTitle: 'Partner Network',
-          badge: 'Zero Joining Fee • Daily Earnings',
-          title: 'Driver Partner Fleet Network',
-          subtitle:
-            'Vehicle owners and drivers earn guaranteed daily ad rent by carrying verified brand covers while driving their normal routes.',
+          badge: 'Zero Fee • Daily Pay',
+          title: 'Driver Partner Network',
+          subtitle: 'Drivers earn daily ad rent on their normal routes with verified brand covers.',
           image: '/images/partner-driver-happy.jpg',
           imageAlt: 'Smiling eVijay Ads driver partner with electric rickshaw',
           rateRange: '₹75 – ₹180 / day Driver Payout',
           dailyReach: 'Direct UPI & Bank Payouts',
-          coverage: 'Works Seamlessly on Any Android Smartphone',
+          coverage: 'Works on Any Android Smartphone',
           specs: [
-            'Transparent daily earnings tracking per active campaign',
-            'Direct Bank & UPI withdrawal support',
-            'Consent-gated GPS tracking with offline queue sync'
+            'Transparent daily earnings per campaign',
+            'Direct Bank & UPI withdrawal',
+            'Consent-gated GPS tracking'
           ]
         }
       ],
       videoShowcase: {
         badge: 'LIVE FLEET REEL',
-        title: 'Watch eVijay Fleet on Indian Streets',
-        subtitle: 'Real GPS-tracked E-Rickshaws & Cabs running high-recall brand campaigns across city markets.',
+        title: 'eVijay Fleet on Indian Streets',
+        subtitle: 'GPS-tracked E-Rickshaws & Cabs running live market campaigns.',
         highlights: [
           'Weatherproof UV stepney & rooftop units',
-          'Live GPS route & photo proof sync',
-          'Zero competitor clutter (1:1 slot lock)'
+          'Live GPS route & photo proof',
+          '1:1 exclusive brand slot'
         ],
         ctaBtn: 'Plan Your Fleet →'
       }
     },
     estimator: {
-      kicker: 'Interactive Campaign Planner',
-      title: 'Calculate Your Fleet Reach & Investment',
-      subtitlePrefix:
-        'Slide vehicle count and campaign duration to preview real-time impressions, distance covered across',
-      subtitleSuffix: 'and estimated budget.',
+      kicker: 'Campaign Planner',
+      title: 'Estimate Fleet Reach & Budget',
+      subtitlePrefix: 'Adjust vehicles & days to preview impressions across',
+      subtitleSuffix: 'and estimated cost.',
       eRickshawBtn: 'E-Rickshaw (₹180/d)',
       cabBtn: 'Taxi / Cab (₹350/d)',
       fleetSizeLabel: 'Fleet Size in',
@@ -202,10 +195,9 @@ export const LANDING_CONTENT = {
       vehicleNames: { E_RICKSHAW: 'E-Rickshaw', TAXI_CAB: 'Taxi/Cab' }
     },
     howSection: {
-      kicker: 'End-to-End Workflow',
-      title: 'Built for Brands, Drivers & Operations Teams',
-      subtitle:
-        'Toggle between the Brand Advertiser journey and the Driver Partner journey to see how eVijay Ads automates every step.',
+      kicker: 'Workflow',
+      title: 'How eVijay Ads Works',
+      subtitle: 'Switch between Brand and Driver steps.',
       advertiserTab: 'For Brands & Advertisers',
       partnerTab: 'For Driver Partners',
       stepPrefix: 'STEP',
@@ -213,52 +205,51 @@ export const LANDING_CONTENT = {
         {
           step: '01',
           title: 'Select City & Format',
-          desc: 'Pick target neighborhoods, vehicle types (E-Rickshaw or Taxi/Cab), and ad spaces with transparent city-wise pricing.'
+          desc: 'Pick target zones, vehicle types, and transparent city pricing.'
         },
         {
           step: '02',
           title: 'Print & Photo-Verify',
-          desc: 'Creatives are printed on weatherproof UV vinyl, fitted onto verified vehicles, and logged with timestamped photos.'
+          desc: 'UV vinyl ads are fitted and logged with timestamped photos.'
         },
         {
           step: '03',
           title: 'Track Live Google Maps',
-          desc: 'Watch your fleet move in real time with GPS updates, route history polylines, and active day counters.'
+          desc: 'Monitor fleet movement, route polylines, and active days live.'
         },
         {
           step: '04',
           title: 'Download Proof & GST Bills',
-          desc: 'Export vehicle-wise CSV telemetry logs and GST-compliant tax invoices for complete campaign transparency.'
+          desc: 'Export CSV route logs and GST invoices anytime.'
         }
       ],
       partnerSteps: [
         {
           step: '01',
           title: 'Quick Vehicle Signup',
-          desc: 'Register with mobile number, vehicle RC number, city zone, vehicle photo, and encrypted UPI/Bank details.'
+          desc: 'Join with mobile, RC number, vehicle photo, and UPI/Bank details.'
         },
         {
           step: '02',
           title: 'Instant Ad Request',
-          desc: 'Once approved by Operations, request an ad slot immediately with one tap whenever your vehicle is free.'
+          desc: 'Request an ad slot with one tap once approved.'
         },
         {
           step: '03',
           title: 'Drive Your Normal Route',
-          desc: 'Keep mobile GPS consent active while driving. Completed campaign days are tracked and credited automatically.'
+          desc: 'Keep GPS active while driving; completed days credit automatically.'
         },
         {
           step: '04',
           title: 'Instant UPI Withdrawals',
-          desc: 'Track available vs future earnings transparently and withdraw payouts directly to your UPI or Bank.'
+          desc: 'Track earnings and withdraw directly to your UPI or Bank.'
         }
       ]
     },
     storiesSection: {
-      kicker: 'Community & Impact',
-      title: 'Trusted by Growing Brands & Fleet Owners',
-      subtitle:
-        'Real campaigns running across Indian metros with verified routes, clean creatives, and reliable driver payouts.',
+      kicker: 'Success Stories',
+      title: 'Trusted by Brands & Fleet Owners',
+      subtitle: 'Verified city campaigns with clean creatives and timely payouts.',
       items: [
         {
           image: '/images/partner-driver-happy.jpg',
@@ -382,11 +373,11 @@ export const LANDING_CONTENT = {
       }
     },
     hero: {
-      pill: 'GPS-वेरिफाइड ट्रांजिट मीडिया • 10+ भारतीय शहर',
+      pill: 'GPS-वेरिफाइड ट्रांजिट मीडिया • 10+ शहर',
       titleStart: 'हर सवारी, एक',
       titleHighlight: 'चलता-फिरता विज्ञापन।',
-      subtitle:
-        'लाइव गूगल मैप्स GPS ट्रैकिंग, फोटो-वेरिफाइड इंस्टॉलेशन प्रमाण और ऑटोमेटेड ड्राइवर UPI पेआउट के साथ हाइपरलोकल ई-रिक्शा स्टेपनी कवर और टैक्सी/कैब फ्लीट विज्ञापन शुरू करें।',
+      typedPhrases: ['चलता-फिरता विज्ञापन।', 'लोकल ब्रांड प्रचार।', 'लाइव GPS फ्लीट।'],
+      subtitle: 'लाइव GPS ट्रैकिंग के साथ ई-रिक्शा और कैब विज्ञापन।',
       ctaPrimary: 'विज्ञापन फॉर्मेट देखें →',
       ctaSecondary: 'बजट कैलकुलेट करें',
       stats: [
@@ -418,9 +409,8 @@ export const LANDING_CONTENT = {
     },
     formatsSection: {
       kicker: 'ट्रांजिट विज्ञापन फॉर्मेट',
-      title: 'भारतीय सड़कों के लिए सबसे असरदार विज्ञापन माध्यम',
-      subtitle:
-        'असली फ्लीट फोटो, दैनिक व्यूज़ अनुमान और इंस्टॉलेशन सुरक्षा देखने के लिए नीचे कोई भी फॉर्मेट चुनें।',
+      title: 'शहरों के लिए असरदार विज्ञापन माध्यम',
+      subtitle: 'रेट और दैनिक पहुंच देखने के लिए फॉर्मेट चुनें।',
       rateLabel: 'अनुमानित दर',
       reachLabel: 'दैनिक दृश्यता',
       corridorsLabel: 'प्रमुख क्षेत्र:',
@@ -430,93 +420,89 @@ export const LANDING_CONTENT = {
         {
           id: 'stepney',
           shortTitle: 'स्टेपनी कवर',
-          badge: 'सबसे लोकप्रिय • ज़्यादा ध्यान आकर्षित',
+          badge: 'सबसे लोकप्रिय',
           title: 'ई-रिक्शा स्टेपनी कवर',
-          subtitle:
-            'भीड़भाड़ वाले बाज़ारों और मोहल्लों में आंखों के सामने दिखने वाला 12-इंच का वाटरप्रूफ गोलाकार स्टेपनी कवर विज्ञापन।',
+          subtitle: 'बाज़ारों और मोहल्लों में आंखों के सामने दिखने वाला 12-इंच वाटरप्रूफ कवर।',
           image: '/images/erickshaw-stepney-ad.jpg',
           imageAlt: 'डीप मॉव और कोरल रंग में ई-रिक्शा स्टेपनी व्हील कवर विज्ञापन',
           rateRange: '₹150 – ₹220 / वाहन / दिन',
           dailyReach: '4,500+ दैनिक व्यूज़',
-          coverage: 'बाज़ार, मेट्रो फीडर, कॉलेज और आवासीय कॉलोनियाँ',
+          coverage: 'बाज़ार, मेट्रो फीडर और कॉलेज',
           specs: [
-            'ज़िप-लॉक रिम फिटिंग के साथ मजबूत UV-प्रोटेक्टेड विनाइल फ्लेक्स',
-            'समय और तारीख के साथ फोटो-वेरिफाइड इंस्टॉलेशन सबूत',
-            'एक वाहन पर केवल 1 सक्रिय विज्ञापन की सख्त गारंटी'
+            'ज़िप-लॉक रिम फिटिंग वाला UV विनाइल फ्लेक्स',
+            'टाइमस्टैम्प फोटो के साथ इंस्टॉलेशन सबूत',
+            'एक वाहन पर केवल 1 सक्रिय विज्ञापन'
           ]
         },
         {
           id: 'cab',
           shortTitle: 'टैक्सी व कैब',
-          badge: 'प्रीमियम कॉर्पोरेट और एयरपोर्ट पहुंच',
-          title: 'टैक्सी और कैब फ्लीट ब्रांडिंग',
-          subtitle:
-            'बिज़नेस डिस्ट्रिक्ट, आईटी पार्क, मॉल और एयरपोर्ट हाईवे पर चलने वाली कैब्स पर साइड-डोर रैप और रोशन रूफ-टॉपर विज्ञापन।',
+          badge: 'कॉर्पोरेट व एयरपोर्ट',
+          title: 'टैक्सी और कैब ब्रांडिंग',
+          subtitle: 'आईटी पार्क, मॉल और हाईवे पर चलने वाली कैब्स पर साइड-डोर व रूफ विज्ञापन।',
           image: '/images/cab-fleet-branding.jpg',
           imageAlt: 'साइड-डोर ब्रांडिंग और रोशन रूफ डिस्प्ले वाली आधुनिक टैक्सी कैब',
           rateRange: '₹320 – ₹480 / कैब / दिन',
           dailyReach: '7,200+ दैनिक व्यूज़',
-          coverage: 'बिज़नेस पार्क, एयरपोर्ट, टेक हब और हाईवे',
+          coverage: 'बिज़नेस पार्क, एयरपोर्ट और हाईवे',
           specs: [
-            'फुल डोर रैप + रोशन रूफ-टॉप विज्ञापन यूनिट का विकल्प',
-            'लाइव गूगल मैप्स रूट प्लेबैक और स्पीड टेलीमेट्री',
-            'शहर-वार मल्टी-स्पेस प्राइसिंग और GST इनवॉइसिंग'
+            'फुल डोर रैप + रोशन रूफ-टॉप यूनिट',
+            'लाइव गूगल मैप्स रूट प्लेबैक',
+            'शहर-वार प्राइसिंग और GST बिल'
           ]
         },
         {
           id: 'network',
           shortTitle: 'मल्टी-ज़ोन फ्लीट',
-          badge: 'एक साथ पूरे शहर में प्रचार',
+          badge: 'सिटी-वाइड प्रचार',
           title: 'सिटी-वाइड मल्टी-ज़ोन फ्लीट',
-          subtitle:
-            'एक ही अभियान में गली-मोहल्लों के लिए ई-रिक्शा और मुख्य सड़कों के लिए टैक्सी कैब को मिलाकर अधिकतम प्रभाव पाएं।',
+          subtitle: 'गली-मोहल्लों के लिए ई-रिक्शा और मुख्य सड़कों के लिए कैब को एक साथ जोड़ें।',
           image: '/images/hero-transit-ads.jpg',
           imageAlt: 'ई-विजय एड्स का समन्वित ई-रिक्शा और सिटी कैब विज्ञापन नेटवर्क',
           rateRange: 'कस्टम सिटी पैकेज',
           dailyReach: '50,000 – 5,00,000+ दैनिक पहुंच',
-          coverage: 'लखनऊ, दिल्ली NCR, गुरुग्राम, नोएडा, जयपुर और 5+ शहर',
+          coverage: 'मुजफ्फरपुर, वाराणसी, लखनऊ, दिल्ली NCR व अन्य',
           specs: [
-            'शहर और ज़ोन के हिसाब से लाइव कैंपेन एनालिटिक्स',
-            'डाउनलोड करने योग्य CSV रूट रिपोर्ट और प्रूफ-ऑफ-प्ले लॉग',
-            'फोटो वेरिफिकेशन के साथ रीयल-टाइम स्टेटस ट्रैकिंग'
+            'शहर और ज़ोन के हिसाब से लाइव एनालिटिक्स',
+            'डाउनलोड करने योग्य CSV रूट रिपोर्ट',
+            'फोटो वेरिफिकेशन के साथ लाइव ट्रैकिंग'
           ]
         },
         {
           id: 'partner',
           shortTitle: 'पार्टनर नेटवर्क',
-          badge: 'शून्य जॉइनिंग फीस • रोज़ाना कमाई',
-          title: 'ड्राइवर पार्टनर फ्लीट नेटवर्क',
-          subtitle:
-            'वाहन मालिक और ड्राइवर अपने रोज़ाना के रूट पर गाड़ी चलाते हुए वेरिफाइड ब्रांड कवर लगाकर पक्की दैनिक कमाई करते हैं।',
+          badge: 'शून्य फीस • रोज़ाना कमाई',
+          title: 'ड्राइवर पार्टनर नेटवर्क',
+          subtitle: 'ड्राइवर अपने सामान्य रूट पर वेरिफाइड ब्रांड कवर लगाकर रोज़ाना कमाई करते हैं।',
           image: '/images/partner-driver-happy.jpg',
           imageAlt: 'इलेक्ट्रिक रिक्शा के साथ मुस्कुराते ई-विजय एड्स ड्राइवर पार्टनर',
           rateRange: '₹75 – ₹180 / दिन ड्राइवर कमाई',
           dailyReach: 'सीधा UPI और बैंक पेआउट',
-          coverage: 'किसी भी एंड्रॉयड स्मार्टफोन पर आसानी से चलता है',
+          coverage: 'किसी भी एंड्रॉयड फोन पर आसान उपयोग',
           specs: [
-            'हर सक्रिय विज्ञापन की रोज़ाना कमाई का पारदर्शी हिसाब',
-            'सीधे बैंक खाते और UPI में निकासी की सुविधा',
-            'ऑफलाइन सिंक के साथ सहमति-आधारित GPS ट्रैकिंग'
+            'हर कैंपेन की रोज़ाना कमाई का साफ हिसाब',
+            'सीधे बैंक और UPI में निकासी',
+            'सहमति-आधारित GPS ट्रैकिंग'
           ]
         }
       ],
       videoShowcase: {
         badge: 'लाइव फ्लीट वीडियो',
-        title: 'सड़कों पर चलता ई-विजय एड्स नेटवर्क देखें',
-        subtitle: 'प्रमुख बाज़ारों और रूट्स पर लाइव GPS-ट्रैक्ड ई-रिक्शा और कैब विज्ञापनों की असली झलक।',
+        title: 'सड़कों पर चलता ई-विजय नेटवर्क',
+        subtitle: 'बाज़ारों में लाइव GPS-ट्रैक्ड ई-रिक्शा और कैब विज्ञापन।',
         highlights: [
-          'वाटरप्रूफ UV स्टेपनी और रूफटॉप डिस्प्ले',
+          'वाटरप्रूफ UV स्टेपनी और रूफटॉप यूनिट',
           'लाइव GPS रूट और फोटो वेरिफिकेशन',
-          '1 वाहन पर 1 ब्रांड की पक्की गारंटी'
+          '1 वाहन पर 1 ब्रांड की गारंटी'
         ],
         ctaBtn: 'कैंपेन प्लान करें →'
       }
     },
     estimator: {
-      kicker: 'इंटरैक्टिव कैंपेन प्लानर',
-      title: 'अपनी फ्लीट पहुंच और बजट की गणना करें',
-      subtitlePrefix: 'रीयल-टाइम व्यूज़, तय की गई दूरी (',
-      subtitleSuffix: 'में) और अनुमानित लागत देखने के लिए वाहनों की संख्या और दिन चुनें।',
+      kicker: 'कैंपेन प्लानर',
+      title: 'फ्लीट पहुंच और बजट देखें',
+      subtitlePrefix: 'व्यूज़ और दूरी (',
+      subtitleSuffix: ') देखने के लिए वाहन और दिन चुनें।',
       eRickshawBtn: 'ई-रिक्शा (₹180/दिन)',
       cabBtn: 'टैक्सी / कैब (₹350/दिन)',
       fleetSizeLabel: 'वाहनों की संख्या:',
@@ -536,10 +522,9 @@ export const LANDING_CONTENT = {
       vehicleNames: { E_RICKSHAW: 'ई-रिक्शा', TAXI_CAB: 'टैक्सी/कैब' }
     },
     howSection: {
-      kicker: 'संपूर्ण कार्यप्रणाली',
-      title: 'ब्रांड्स, ड्राइवरों और ऑपरेशंस टीम के लिए निर्मित',
-      subtitle:
-        'ई-विजय एड्स हर चरण को कैसे आसान बनाता है, यह देखने के लिए ब्रांड या ड्राइवर विकल्प चुनें।',
+      kicker: 'कार्यप्रणाली',
+      title: 'ई-विजय एड्स कैसे काम करता है',
+      subtitle: 'ब्रांड या ड्राइवर चरण देखने के लिए चुनें।',
       advertiserTab: 'ब्रांड और विज्ञापनदाताओं के लिए',
       partnerTab: 'ड्राइवर पार्टनर्स के लिए',
       stepPrefix: 'चरण',
@@ -547,52 +532,51 @@ export const LANDING_CONTENT = {
         {
           step: '01',
           title: 'शहर और फॉर्मेट चुनें',
-          desc: 'पारदर्शी शहर-वार कीमतों के साथ अपने पसंदीदा क्षेत्र, वाहन (ई-रिक्शा या कैब) और विज्ञापन स्थान चुनें।'
+          desc: 'पसंदीदा क्षेत्र, वाहन और शहर-वार कीमतें चुनें।'
         },
         {
           step: '02',
           title: 'प्रिंट और फोटो वेरिफिकेशन',
-          desc: 'विज्ञापन वाटरप्रूफ UV विनाइल पर प्रिंट होकर वाहनों पर लगते हैं और टाइमस्टैम्प वाली फोटो से सत्यापित होते हैं।'
+          desc: 'UV विनाइल विज्ञापन लगवाएं और टाइमस्टैम्प फोटो से सत्यापित करें।'
         },
         {
           step: '03',
           title: 'लाइव गूगल मैप्स ट्रैकिंग',
-          desc: 'रीयल-टाइम GPS अपडेट, रूट हिस्ट्री और सक्रिय दिनों के काउंटर के साथ अपनी फ्लीट को चलते हुए देखें।'
+          desc: 'GPS अपडेट और सक्रिय दिनों के साथ फ्लीट को लाइव देखें।'
         },
         {
           step: '04',
           title: 'रिपोर्ट और GST बिल पाएं',
-          desc: 'पूर्ण पारदर्शिता के लिए वाहन-वार CSV टेलीमेट्री लॉग और GST इनवॉइस कभी भी डाउनलोड करें।'
+          desc: 'CSV रूट लॉग और GST इनवॉइस कभी भी डाउनलोड करें।'
         }
       ],
       partnerSteps: [
         {
           step: '01',
           title: 'आसान वाहन रजिस्ट्रेशन',
-          desc: 'मोबाइल नंबर, वाहन RC नंबर, शहर, वाहन फोटो और सुरक्षित UPI/बैंक विवरण के साथ जुड़ें।'
+          desc: 'मोबाइल, RC नंबर, वाहन फोटो और UPI/बैंक विवरण से जुड़ें।'
         },
         {
           step: '02',
           title: 'तुरंत विज्ञापन अनुरोध',
-          desc: 'वेरिफिकेशन पूरा होने के बाद वाहन खाली होने पर एक टैप में नए विज्ञापन की रिक्वेस्ट भेजें।'
+          desc: 'मंजूरी के बाद एक टैप में विज्ञापन स्लॉट की रिक्वेस्ट भेजें।'
         },
         {
           step: '03',
           title: 'अपना सामान्य रूट चलाएं',
-          desc: 'गाड़ी चलाते समय मोबाइल GPS चालू रखें। आपके पूरे किए गए विज्ञापन दिन अपने आप जुड़ते रहते हैं।'
+          desc: 'गाड़ी चलाते समय GPS ऑन रखें; पूरे दिन अपने आप जुड़ेंगे।'
         },
         {
           step: '04',
           title: 'तुरंत UPI निकासी',
-          desc: 'उपलब्ध और आगामी कमाई का साफ हिसाब देखें और पैसे सीधे अपने UPI या बैंक खाते में निकालें।'
+          desc: 'कमाई का साफ हिसाब देखें और सीधे UPI या बैंक में निकालें।'
         }
       ]
     },
     storiesSection: {
       kicker: 'सफलता की कहानियाँ',
-      title: 'बढ़ते ब्रांड्स और वाहन मालिकों का भरोसा',
-      subtitle:
-        'सत्यापित रूट्स, शानदार क्रिएटिव्स और समय पर ड्राइवर पेआउट के साथ भारतीय शहरों में चलते असली अभियान।',
+      title: 'ब्रांड्स और वाहन मालिकों का भरोसा',
+      subtitle: 'सत्यापित रूट्स और समय पर ड्राइवर पेआउट के साथ लाइव अभियान।',
       items: [
         {
           image: '/images/partner-driver-happy.jpg',
