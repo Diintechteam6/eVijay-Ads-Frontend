@@ -3,17 +3,16 @@ import { APP_ENV } from './env';
 const STORAGE_KEYS = {
   SUPER_ADMIN: 'evijay_superadmin_session',
   ADMIN: 'evijay_admin_session',
+  AREA_MANAGER: 'evijay_areamanager_session',
   CLIENT: 'evijay_client_session',
   PARTNER: 'evijay_partner_session'
 };
 
 function resolveStorageKey(portal) {
-  if (
-    portal === 'ADMIN' &&
-    typeof window !== 'undefined' &&
-    window.location.pathname.toLowerCase().startsWith('/superadmin')
-  ) {
-    return STORAGE_KEYS.SUPER_ADMIN;
+  if (portal === 'ADMIN' && typeof window !== 'undefined') {
+    const p = window.location.pathname.toLowerCase();
+    if (p.startsWith('/superadmin')) return STORAGE_KEYS.SUPER_ADMIN;
+    if (p.startsWith('/areamanager')) return STORAGE_KEYS.AREA_MANAGER;
   }
   return STORAGE_KEYS[portal];
 }
@@ -30,8 +29,15 @@ export function apiUrl(path) {
 export function getStoredSession(portal) {
   try {
     const key = resolveStorageKey(portal);
-    const raw = key ? localStorage.getItem(key) : null;
-    return raw ? JSON.parse(raw) : null;
+    if (!key) return null;
+    const raw = sessionStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || !parsed.access_token || !parsed.user) {
+      sessionStorage.removeItem(key);
+      return null;
+    }
+    return parsed;
   } catch {
     return null;
   }
@@ -40,16 +46,32 @@ export function getStoredSession(portal) {
 export function saveStoredSession(portal, session) {
   const key = resolveStorageKey(portal);
   if (!key) return;
-  if (!session) {
+  try {
     localStorage.removeItem(key);
+  } catch {
+    // ignore
+  }
+  if (!session || !session.access_token) {
+    sessionStorage.removeItem(key);
     return;
   }
-  localStorage.setItem(key, JSON.stringify(session));
+  sessionStorage.setItem(key, JSON.stringify(session));
 }
 
 export function clearStoredSession(portal) {
   const key = resolveStorageKey(portal);
-  if (key) localStorage.removeItem(key);
+  if (!key) return;
+  sessionStorage.removeItem(key);
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // ignore
+  }
+}
+
+function notifyAuthExpired(portal) {
+  if (typeof window === 'undefined' || !portal) return;
+  window.dispatchEvent(new CustomEvent('evijay-auth-expired', { detail: { portal } }));
 }
 
 export async function apiRequest(portal, path, { method = 'GET', body = null, skipAuth = false } = {}) {
@@ -86,7 +108,13 @@ export async function apiRequest(portal, path, { method = 'GET', body = null, sk
       });
     } else {
       clearStoredSession(portal);
+      notifyAuthExpired(portal);
     }
+  }
+
+  if (res.status === 401 && !skipAuth && portal) {
+    clearStoredSession(portal);
+    notifyAuthExpired(portal);
   }
 
   const contentType = res.headers.get('content-type') || '';
@@ -321,7 +349,13 @@ export async function uploadImageFile(
       });
     } else {
       clearStoredSession(portal);
+      notifyAuthExpired(portal);
     }
+  }
+
+  if (res.status === 401 && !onboarding && portal) {
+    clearStoredSession(portal);
+    notifyAuthExpired(portal);
   }
 
   const data = await res.json().catch(() => ({}));

@@ -17,13 +17,15 @@ export function savePartnerLang(lang) {
   }
 }
 
-export const CITIES = ['Lucknow', 'Kanpur', 'Delhi', 'Gurugram', 'Muzaffarpur', 'Samastipur'];
+export const CITIES = ['Lucknow', 'Kanpur', 'Delhi', 'Gurugram', 'Varanasi', 'Muzaffarnagar', 'Muzaffarpur', 'Samastipur'];
 
 const CITY_MAP = {
   Lucknow: { hi: 'लखनऊ', en: 'Lucknow' },
   Kanpur: { hi: 'कानपुर', en: 'Kanpur' },
   Delhi: { hi: 'दिल्ली', en: 'Delhi' },
   Gurugram: { hi: 'गुरुग्राम', en: 'Gurugram' },
+  Varanasi: { hi: 'वाराणसी', en: 'Varanasi' },
+  Muzaffarnagar: { hi: 'मुज़फ़्फ़रनगर', en: 'Muzaffarnagar' },
   Muzaffarpur: { hi: 'मुज़फ़्फ़रपुर', en: 'Muzaffarpur' },
   Samastipur: { hi: 'समस्तीपुर', en: 'Samastipur' },
   'मुज़फ़्फ़रपुर': { hi: 'मुज़फ़्फ़रपुर', en: 'Muzaffarpur' },

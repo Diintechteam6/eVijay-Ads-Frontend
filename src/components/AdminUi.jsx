@@ -1,40 +1,198 @@
 import { useEffect, useRef, useState } from 'react';
 import { LATEST_LIMIT } from '../lib/adminHelpers';
 
-export function AdminLoader({ label = 'Fetching live data from server...', compact = false }) {
+function SkeletonKpiRow({ count = 4 }) {
+  return (
+    <div className="sk-kpi-grid">
+      {Array.from({ length: count }).map((_, idx) => (
+        <div key={idx} className="sk-kpi-card">
+          <div className="sk-kpi-head">
+            <div className="sk-line sk-shimmer" style={{ width: '58%' }} />
+            <div className="sk-icon-box sk-shimmer" />
+          </div>
+          <div className="sk-line-xl sk-shimmer" style={{ width: '46%' }} />
+          <div className="sk-line sk-shimmer" style={{ width: '72%', height: 10 }} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SkeletonTableBlock({ rows = 6 }) {
+  return (
+    <div className="sk-table-card">
+      <div className="sk-table-head">
+        <div className="sk-line sk-shimmer" style={{ width: '70%' }} />
+        <div className="sk-line sk-shimmer" style={{ width: '65%' }} />
+        <div className="sk-line sk-shimmer" style={{ width: '60%' }} />
+        <div className="sk-line sk-shimmer" style={{ width: '55%' }} />
+        <div className="sk-line sk-shimmer" style={{ width: '50%' }} />
+        <div className="sk-line sk-shimmer" style={{ width: '60%', justifySelf: 'end' }} />
+      </div>
+      {Array.from({ length: rows }).map((_, idx) => (
+        <div key={idx} className="sk-table-row">
+          <div className="sk-line sk-shimmer" style={{ width: '74%' }} />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div className="sk-line sk-shimmer" style={{ width: '78%' }} />
+            <div className="sk-line sk-shimmer" style={{ width: '52%', height: 9 }} />
+          </div>
+          <div className="sk-line sk-shimmer" style={{ width: '72%' }} />
+          <div className="sk-line sk-shimmer" style={{ width: '68%' }} />
+          <div className="sk-pill sk-shimmer" />
+          <div className="sk-icon-box sk-shimmer" style={{ justifySelf: 'end', borderRadius: 9 }} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function ClientHomeSkeleton() {
+  return (
+    <div className="sk-wrap" role="status" aria-live="polite" aria-label="Loading workspace">
+      <div className="sk-banner">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, flex: 1 }}>
+          <div className="sk-line-lg sk-shimmer" style={{ width: '42%', maxWidth: 260 }} />
+          <div className="sk-line sk-shimmer" style={{ width: '28%', maxWidth: 160 }} />
+        </div>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <div className="sk-btn sk-shimmer" style={{ width: 96 }} />
+          <div className="sk-btn sk-shimmer" style={{ width: 112 }} />
+        </div>
+      </div>
+
+      <SkeletonKpiRow count={4} />
+
+      <div className="sk-split-grid">
+        {[0, 1].map((cardIdx) => (
+          <div key={cardIdx} className="sk-card">
+            <div className="sk-kpi-head">
+              <div className="sk-line-lg sk-shimmer" style={{ width: '48%' }} />
+              <div className="sk-pill sk-shimmer" style={{ width: 64 }} />
+            </div>
+            {[0, 1, 2, 3].map((rowIdx) => (
+              <div key={rowIdx} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '10px 12px', borderRadius: 12, border: '1px solid var(--border)' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 1 }}>
+                  <div className="sk-line sk-shimmer" style={{ width: '62%' }} />
+                  <div className="sk-line sk-shimmer" style={{ width: '44%', height: 9 }} />
+                </div>
+                <div className="sk-pill sk-shimmer" style={{ width: 70 }} />
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function AdminLoader({ label = 'Fetching live data from server...', compact = false, variant = 'table' }) {
   if (compact) {
     return (
-      <div className="admin-loader-inline" role="status" aria-live="polite">
+      <div className="admin-loader-inline" role="status" aria-live="polite" aria-label={label}>
         <div className="admin-loader-shimmer-track">
           <div className="admin-loader-shimmer-bar" />
-        </div>
-        <div className="admin-loader-inline-pill">
-          <span className="admin-mini-spinner" />
-          <span>{label}</span>
         </div>
       </div>
     );
   }
 
+  if (variant === 'overview') {
+    return (
+      <div className="sk-wrap" role="status" aria-live="polite" aria-label={label}>
+        <SkeletonKpiRow count={4} />
+        <div className="sk-card">
+          <div className="sk-kpi-head">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 1 }}>
+              <div className="sk-line-lg sk-shimmer" style={{ width: '38%', maxWidth: 240 }} />
+              <div className="sk-line sk-shimmer" style={{ width: '52%', maxWidth: 340 }} />
+            </div>
+            <div className="sk-btn sk-shimmer" style={{ width: 110 }} />
+          </div>
+          <div className="sk-map-box sk-shimmer" />
+        </div>
+        <div className="sk-split-grid">
+          <div className="sk-card">
+            <div className="sk-line-lg sk-shimmer" style={{ width: '46%' }} />
+            <div className="sk-line sk-shimmer" style={{ width: '88%' }} />
+            <div className="sk-line sk-shimmer" style={{ width: '74%' }} />
+          </div>
+          <div className="sk-card">
+            <div className="sk-line-lg sk-shimmer" style={{ width: '42%' }} />
+            <div className="sk-line sk-shimmer" style={{ width: '82%' }} />
+            <div className="sk-line sk-shimmer" style={{ width: '68%' }} />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (variant === 'map') {
+    return (
+      <div className="sk-wrap" role="status" aria-live="polite" aria-label={label}>
+        <div className="sk-card">
+          <div className="sk-kpi-head">
+            <div className="sk-line-lg sk-shimmer" style={{ width: '42%', maxWidth: 260 }} />
+            <div className="sk-btn sk-shimmer" style={{ width: 110 }} />
+          </div>
+          <div className="sk-map-box sk-shimmer" style={{ height: 340 }} />
+        </div>
+        <SkeletonTableBlock rows={5} />
+      </div>
+    );
+  }
+
+  if (variant === 'detail') {
+    return (
+      <div className="sk-wrap" role="status" aria-live="polite" aria-label={label}>
+        <div className="sk-card">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+            <div className="sk-avatar sk-shimmer" style={{ width: 64, height: 64, borderRadius: 16 }} />
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, flex: 1 }}>
+              <div className="sk-line-lg sk-shimmer" style={{ width: '44%', maxWidth: 260 }} />
+              <div className="sk-line sk-shimmer" style={{ width: '32%', maxWidth: 190 }} />
+            </div>
+            <div className="sk-pill sk-shimmer" />
+          </div>
+        </div>
+        <div className="sk-split-grid">
+          <div className="sk-card">
+            <div className="sk-line-lg sk-shimmer" style={{ width: '48%' }} />
+            <div className="sk-line sk-shimmer" style={{ width: '84%' }} />
+            <div className="sk-line sk-shimmer" style={{ width: '70%' }} />
+            <div className="sk-line sk-shimmer" style={{ width: '62%' }} />
+          </div>
+          <div className="sk-card">
+            <div className="sk-line-lg sk-shimmer" style={{ width: '44%' }} />
+            <div className="sk-line sk-shimmer" style={{ width: '78%' }} />
+            <div className="sk-line sk-shimmer" style={{ width: '66%' }} />
+            <div className="sk-line sk-shimmer" style={{ width: '58%' }} />
+          </div>
+        </div>
+        <SkeletonTableBlock rows={4} />
+      </div>
+    );
+  }
+
+  if (variant === 'finance' || variant === 'settings') {
+    return (
+      <div className="sk-wrap" role="status" aria-live="polite" aria-label={label}>
+        <SkeletonKpiRow count={variant === 'finance' ? 4 : 3} />
+        <div className="sk-toolbar">
+          <div style={{ display: 'flex', gap: 8 }}>
+            <div className="sk-btn sk-shimmer" style={{ width: 118 }} />
+            <div className="sk-btn sk-shimmer" style={{ width: 118 }} />
+            <div className="sk-btn sk-shimmer" style={{ width: 118 }} />
+          </div>
+          <div className="sk-btn sk-shimmer" style={{ width: 136 }} />
+        </div>
+        <SkeletonTableBlock rows={5} />
+      </div>
+    );
+  }
+
   return (
-    <div className="admin-loader-stage" role="status" aria-live="polite">
-      <div className="admin-orbit-wrap">
-        <div className="admin-orbit-outer" />
-        <div className="admin-orbit-inner" />
-        <div className="admin-orbit-core">eV</div>
-      </div>
-      <div className="admin-wave-bars" aria-hidden="true">
-        <span />
-        <span />
-        <span />
-        <span />
-        <span />
-      </div>
-      <div className="admin-loader-title">Loading Workspace</div>
-      <div className="admin-loader-sub">{label}</div>
-      <div className="admin-loader-shimmer-track" style={{ maxWidth: 220, marginTop: 10 }}>
-        <div className="admin-loader-shimmer-bar" />
-      </div>
+    <div className="sk-wrap" role="status" aria-live="polite" aria-label={label}>
+      <SkeletonTableBlock rows={6} />
     </div>
   );
 }

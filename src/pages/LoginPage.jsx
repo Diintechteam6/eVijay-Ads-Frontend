@@ -40,6 +40,23 @@ const ROLE_META_BY_LANG = {
       ],
       route: '/admin'
     },
+    areamanager: {
+      key: 'AREA_MANAGER',
+      label: 'Area Manager',
+      heading: 'Area Manager Sign In',
+      formDesc: 'Sign in to manage fleet onboarding, ad installations, GPS routes & support in your area.',
+      title: 'Area Manager Operations Portal',
+      subtitle: 'Field & zone command center for Area Managers across Muzaffarpur and partner cities.',
+      image: '/images/hero-transit-ads.jpg',
+      imageAlt: 'eVijay Ads area manager field operations',
+      badge: 'Area Manager Panel',
+      bullets: [
+        'Zone-level E-Rickshaw & Taxi partner onboarding & verification',
+        'Live Google Maps GPS route tracking & physical cover checks',
+        'Daily ad assignments, installation photos & local support tickets'
+      ],
+      route: '/areaManager'
+    },
     client: {
       key: 'CLIENT',
       label: 'Client',
@@ -110,6 +127,23 @@ const ROLE_META_BY_LANG = {
       ],
       route: '/admin'
     },
+    areamanager: {
+      key: 'AREA_MANAGER',
+      label: 'एरिया मैनेजर',
+      heading: 'एरिया मैनेजर पोर्टल लॉगिन',
+      formDesc: 'अपने क्षेत्र के वाहन, पार्टनर ऑनबोर्डिंग, GPS रूट और विज्ञापन संचालन के लिए लॉगिन करें।',
+      title: 'एरिया मैनेजर ऑपरेशंस पोर्टल',
+      subtitle: 'मुज़फ़्फ़रपुर और अन्य शहरों के एरिया मैनेजर के लिए समर्पित फील्ड कंट्रोल सेंटर।',
+      image: '/images/hero-transit-ads.jpg',
+      imageAlt: 'eVijay Ads एरिया मैनेजर कमांड',
+      badge: 'एरिया मैनेजर पैनल',
+      bullets: [
+        'एरिया-स्तर पर ई-रिक्शा और पार्टनर वेरिफिकेशन',
+        'Google Maps पर लाइव GPS ट्रैकिंग और कवर फोटो जांच',
+        'दैनिक विज्ञापन असाइनमेंट और लोकल सपोर्ट टिकट प्रबंधन'
+      ],
+      route: '/areaManager'
+    },
     client: {
       key: 'CLIENT',
       label: 'क्लाइंट',
@@ -163,10 +197,13 @@ const LOGIN_UI = {
     superAdminIdPh: 'Enter super admin email or mobile',
     adminIdLbl: 'City Admin Email or Mobile',
     adminIdPh: 'Enter city admin email or mobile',
+    areaManagerIdLbl: 'Area Manager Email or Mobile',
+    areaManagerIdPh: 'Enter area manager email or mobile',
     passwordLbl: 'Password',
     passwordPh: 'Enter password',
     superAdminSubmit: 'Sign In to Super Admin Portal →',
     adminSubmit: 'Sign In to City Admin Panel →',
+    areaManagerSubmit: 'Sign In to Area Manager Panel →',
     twoFaNotice: '2FA Verification required.',
     twoFaOtpLbl: '6-Digit Verification Code',
     twoFaSubmit: 'Verify 2FA & Enter Admin Panel →',
@@ -220,10 +257,13 @@ const LOGIN_UI = {
     superAdminIdPh: 'सुपर एडमिन ईमेल या मोबाइल दर्ज करें',
     adminIdLbl: 'सिटी एडमिन ईमेल या मोबाइल',
     adminIdPh: 'सिटी एडमिन ईमेल या मोबाइल दर्ज करें',
+    areaManagerIdLbl: 'एरिया मैनेजर ईमेल या मोबाइल',
+    areaManagerIdPh: 'एरिया मैनेजर ईमेल या मोबाइल दर्ज करें',
     passwordLbl: 'पासवर्ड',
     passwordPh: 'पासवर्ड दर्ज करें',
     superAdminSubmit: 'सुपर एडमिन पोर्टल में लॉगिन करें →',
     adminSubmit: 'सिटी एडमिन पैनल में लॉगिन करें →',
+    areaManagerSubmit: 'एरिया मैनेजर पैनल में लॉगिन करें →',
     twoFaNotice: '2FA सत्यापन आवश्यक है।',
     twoFaOtpLbl: '6-अंकों का सत्यापन कोड',
     twoFaSubmit: '2FA सत्यापित करें और एडमिन पैनल खोलें →',
@@ -321,7 +361,7 @@ function readInitialRole(fixedRole) {
   if (typeof window === 'undefined') return 'client';
   const params = new URLSearchParams(window.location.search);
   const r = String(params.get('role') || '').toLowerCase();
-  if (r === 'superadmin' || r === 'admin' || r === 'client' || r === 'partner') return r;
+  if (r === 'superadmin' || r === 'admin' || r === 'areamanager' || r === 'client' || r === 'partner') return r;
   return 'client';
 }
 
@@ -388,7 +428,7 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
         body: {
           identifier,
           password,
-          login_panel: activeRole === 'superadmin' ? 'SUPER_ADMIN' : 'CITY_ADMIN'
+          login_panel: activeRole === 'superadmin' ? 'SUPER_ADMIN' : (activeRole === 'areamanager' ? 'AREA_MANAGER' : 'CITY_ADMIN')
         },
         skipAuth: true
       });
@@ -397,8 +437,9 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
         setTwoFaOtp(res.demo_otp || '');
       } else {
         const isSuper = res.user?.role_code === 'SUPER_ADMIN';
-        saveStoredSession(isSuper ? 'SUPER_ADMIN' : 'ADMIN', res);
-        onNavigate(isSuper ? '/superAdmin' : '/admin');
+        const isArea = res.user?.role_code === 'AREA_MANAGER';
+        saveStoredSession(isSuper ? 'SUPER_ADMIN' : (isArea ? 'AREA_MANAGER' : 'ADMIN'), res);
+        onNavigate(isSuper ? '/superAdmin' : (isArea ? '/areaManager' : '/admin'));
       }
     } catch (err) {
       setError(err.message);
@@ -418,8 +459,9 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
         skipAuth: true
       });
       const isSuper = res.user?.role_code === 'SUPER_ADMIN';
-      saveStoredSession(isSuper ? 'SUPER_ADMIN' : 'ADMIN', res);
-      onNavigate(isSuper ? '/superAdmin' : '/admin');
+      const isArea = res.user?.role_code === 'AREA_MANAGER';
+      saveStoredSession(isSuper ? 'SUPER_ADMIN' : (isArea ? 'AREA_MANAGER' : 'ADMIN'), res);
+      onNavigate(isSuper ? '/superAdmin' : (isArea ? '/areaManager' : '/admin'));
     } catch (err) {
       setError(err.message);
     } finally {
@@ -611,13 +653,13 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
             {error && <div className="alert-banner alert-error">{error}</div>}
             {msg && <div className="alert-banner alert-theme">{msg}</div>}
 
-            {/* SUPER ADMIN / ADMIN LOGIN */}
-            {(activeRole === 'superadmin' || activeRole === 'admin') && (
+            {/* SUPER ADMIN / CITY ADMIN / AREA MANAGER LOGIN */}
+            {(activeRole === 'superadmin' || activeRole === 'admin' || activeRole === 'areamanager') && (
               !twoFaChallenge ? (
                 <>
                   <form key={activeRole} autoComplete="off" onSubmit={handleAdminLogin}>
                     <div className="field">
-                      <label>{activeRole === 'superadmin' ? ui.superAdminIdLbl : ui.adminIdLbl}</label>
+                      <label>{activeRole === 'superadmin' ? ui.superAdminIdLbl : (activeRole === 'areamanager' ? ui.areaManagerIdLbl : ui.adminIdLbl)}</label>
                       <input
                         className="input"
                         name={`admin-id-${activeRole}`}
@@ -625,7 +667,7 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
                         readOnly
                         onFocus={(e) => e.currentTarget.removeAttribute('readonly')}
                         required
-                        placeholder={activeRole === 'superadmin' ? ui.superAdminIdPh : ui.adminIdPh}
+                        placeholder={activeRole === 'superadmin' ? ui.superAdminIdPh : (activeRole === 'areamanager' ? ui.areaManagerIdPh : ui.adminIdPh)}
                         value={identifier}
                         onChange={(e) => setIdentifier(e.target.value)}
                       />
@@ -646,7 +688,7 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
                       />
                     </div>
                     <button type="submit" className="btn btn-mauve" style={{ width: '100%', padding: 12, fontSize: 14 }} disabled={loading}>
-                      {loading ? ui.signingIn : (activeRole === 'superadmin' ? ui.superAdminSubmit : ui.adminSubmit)}
+                      {loading ? ui.signingIn : (activeRole === 'superadmin' ? ui.superAdminSubmit : (activeRole === 'areamanager' ? ui.areaManagerSubmit : ui.adminSubmit))}
                     </button>
                   </form>
                   {activeRole === 'admin' && (

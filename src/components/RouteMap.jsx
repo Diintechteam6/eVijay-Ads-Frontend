@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { formatDateTime, formatRelativeTime } from '../lib/api';
 
 const CITY_CENTERS = {
+  muzaffarpur: { lat: 26.1209, lng: 85.3647 },
   lucknow: { lat: 26.8467, lng: 80.9462 },
   gurugram: { lat: 28.4595, lng: 77.0266 },
   delhi: { lat: 28.6139, lng: 77.2090 },
@@ -9,6 +10,7 @@ const CITY_CENTERS = {
   kanpur: { lat: 26.4499, lng: 80.3319 },
   jaipur: { lat: 26.9124, lng: 75.7873 },
   varanasi: { lat: 25.3176, lng: 82.9739 },
+  muzaffarnagar: { lat: 29.4727, lng: 77.7085 },
   agra: { lat: 27.1767, lng: 78.0081 },
   ghaziabad: { lat: 28.6692, lng: 77.4538 },
   prayagraj: { lat: 25.4358, lng: 81.8463 }

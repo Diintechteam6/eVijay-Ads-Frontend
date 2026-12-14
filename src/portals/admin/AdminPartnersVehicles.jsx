@@ -324,7 +324,7 @@ export default function AdminPartnersVehicles({ mode = 'partners', onOpenPartner
           badge={<ApprovalBadge status={p.approval_status} />}
         />
         {actionPage.detailLoading || !selectedPartner ? (
-          <AdminLoader label={`Loading ${p.full_name} profile & payouts...`} />
+          <AdminLoader variant="detail" label={`Loading ${p.full_name} profile & payouts...`} />
         ) : (
           <div className="card">
             <div className="grid-2" style={{ marginBottom: 14, fontSize: 13 }}>
@@ -476,7 +476,7 @@ export default function AdminPartnersVehicles({ mode = 'partners', onOpenPartner
           )}
         />
         {actionPage.detailLoading || !selectedVehicleGps ? (
-          <AdminLoader label={`Loading GPS route history for ${v.vehicle_code}...`} />
+          <AdminLoader variant="map" label={`Loading GPS route history for ${v.vehicle_code}...`} />
         ) : (
           <>
             <div className="grid-3">
@@ -634,7 +634,7 @@ export default function AdminPartnersVehicles({ mode = 'partners', onOpenPartner
       )}
 
       {loading && (mode === 'partners' ? partners.length === 0 : vehicles.length === 0) ? (
-        <AdminLoader label={mode === 'vehicles' ? 'Fetching live fleet & GPS records...' : 'Fetching partner onboarding records...'} />
+        <AdminLoader variant={mode === 'vehicles' ? 'map' : 'table'} label={mode === 'vehicles' ? 'Fetching live fleet & GPS records...' : 'Fetching partner onboarding records...'} />
       ) : mode === 'partners' ? (
         <>
           <div className="table-wrap">

@@ -200,7 +200,7 @@ export function AdminSupport() {
               <th>Code</th>
               <th>Type & Category</th>
               <th>Subject & Notes</th>
-              <th>Partner / Client</th>
+              <th>Partner</th>
               <th>Updated</th>
               <th>Action</th>
             </tr>
@@ -726,7 +726,7 @@ export function AdminFinance() {
           <button type="button" className={`btn ${tab === 'client' ? 'btn-primary' : ''}`} onClick={() => setTab('client')}>Client Invoices & Receipts</button>
         </div>
         {tab !== 'client' ? (
-          <button type="button" className="btn btn-success" onClick={handleSyncAccruals}>Run Daily Earnings Accrual</button>
+          <button type="button" className="btn btn-mauve" onClick={handleSyncAccruals}>Run Daily Earnings Accrual</button>
         ) : (
           <button type="button" className="btn btn-primary" onClick={() => setShowInvoiceModal(true)}>+ Create Client Invoice</button>
         )}
@@ -737,7 +737,7 @@ export function AdminFinance() {
       )}
 
       {loading && withdrawals.length === 0 && earningsData.partner_summaries.length === 0 && invoicesData.invoices.length === 0 ? (
-        <AdminLoader label="Fetching driver withdrawals, earnings & billing..." />
+        <AdminLoader variant="finance" label="Fetching driver withdrawals, earnings & billing..." />
       ) : tab === 'withdrawals' ? (
         <div className="table-wrap">
           <table className="data-table">
@@ -1059,7 +1059,7 @@ export function AdminSettingsAudit() {
   }
 
   if (loading && staff.length === 0 && logs.length === 0) {
-    return <AdminLoader label="Fetching staff permissions, settings & audit logs..." />;
+    return <AdminLoader variant="settings" label="Fetching staff permissions, settings & audit logs..." />;
   }
 
   if (actionPage?.type === 'toggle-2fa') {
@@ -1182,6 +1182,7 @@ export function AdminSettingsAudit() {
               <div className="field"><label>Role</label>
                 <select className="select" value={staffForm.role_code} onChange={(e) => setStaffForm({ ...staffForm, role_code: e.target.value })}>
                   <option value="CITY_ADMIN">City Admin (City-Scoped)</option>
+                  <option value="AREA_MANAGER">Area Manager (City & Area-Scoped)</option>
                   <option value="OPERATIONS_ADMIN">Operations Admin</option>
                   <option value="FINANCE_ADMIN">Finance Admin</option>
                   <option value="SUPPORT_STAFF">Support Staff</option>
@@ -1200,10 +1201,13 @@ export function AdminSettingsAudit() {
                     onChange={(e) => setStaffForm({ ...staffForm, assigned_city: e.target.value })}
                   />
                   <datalist id="evijay-admin-cities">
+                    <option value="Muzaffarpur" />
                     <option value="Lucknow" />
                     <option value="Kanpur" />
                     <option value="Delhi" />
                     <option value="Gurugram" />
+                    <option value="Varanasi" />
+                    <option value="Muzaffarnagar" />
                     <option value="Muzaffarpur" />
                     <option value="Samastipur" />
                     <option value="Noida" />

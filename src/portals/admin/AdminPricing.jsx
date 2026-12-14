@@ -3,7 +3,7 @@ import { apiRequest, formatCurrency, getStoredSession } from '../../lib/api';
 import { ActionMenu, AdminConfirmPage, AdminLatestFooter, AdminLoader, AdminSubPageHeader } from '../../components/AdminUi';
 import { getVisibleLatest } from '../../lib/adminHelpers';
 
-const PRESET_CITIES = ['Lucknow', 'Kanpur', 'Delhi', 'Gurugram', 'Noida', 'Jaipur', 'Varanasi', 'Agra'];
+const PRESET_CITIES = ['Muzaffarpur', 'Lucknow', 'Kanpur', 'Delhi', 'Gurugram', 'Noida', 'Jaipur', 'Varanasi', 'Muzaffarnagar', 'Agra'];
 
 export default function AdminPricing() {
   const assignedCity = getStoredSession('ADMIN')?.user?.assigned_city || '';
@@ -435,15 +435,13 @@ export default function AdminPricing() {
               <th>Vehicle Category</th>
               <th>Advertisement Space</th>
               <th>Advertiser / Day</th>
-              <th>Driver / Day</th>
-              <th>Discounts (1M / 3M / 6M)</th>
               <th>Status</th>
               <th>Actions</th>
             </tr>
           </thead>
           <tbody>
             {visiblePricing.length === 0 ? (
-              <tr><td colSpan={9} className="empty-state">No city pricing rules found for this filter.</td></tr>
+              <tr><td colSpan={7} className="empty-state">No city pricing rules found for this filter.</td></tr>
             ) : (
               visiblePricing.map((row) => (
                 <tr key={row.id}>
@@ -456,10 +454,6 @@ export default function AdminPricing() {
                   </td>
                   <td><strong>{row.ad_space}</strong></td>
                   <td style={{ fontWeight: 700, color: 'var(--text-strong)' }}>{formatCurrency(row.advertiser_price_per_day)}</td>
-                  <td style={{ fontWeight: 700, color: 'var(--success)' }}>{formatCurrency(row.driver_payment_per_day)}</td>
-                  <td style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                    {row.monthly_discount_pct || 0}% · {row.quarterly_discount_pct || 0}% · {row.half_yearly_discount_pct || 0}%
-                  </td>
                   <td>
                     <span className={`badge ${row.status === 'ACTIVE' ? 'badge-green' : 'badge-gray'}`}>{row.status}</span>
                   </td>

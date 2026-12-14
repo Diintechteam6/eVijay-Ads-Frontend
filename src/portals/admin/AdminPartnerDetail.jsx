@@ -9,6 +9,7 @@ import {
 } from '../../lib/api';
 import { ApprovalBadge, AssignmentStatusBadge, GpsFreshnessBadge } from '../../components/Badges';
 import ActionDropdown from '../../components/ActionDropdown';
+import { AdminLoader } from '../../components/AdminUi';
 import RouteMap from '../../components/RouteMap';
 
 /**
@@ -176,11 +177,7 @@ export default function AdminPartnerDetail({ partnerId, onBack }) {
   }
 
   if (loading && !data) {
-    return (
-      <div className="card" style={{ padding: 28, textAlign: 'center', color: 'var(--text-muted)' }}>
-        Loading partner details...
-      </div>
-    );
+    return <AdminLoader variant="detail" label="Loading partner profile, vehicles & support history..." />;
   }
 
   if (!data?.partner) {

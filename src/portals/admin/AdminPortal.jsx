@@ -14,20 +14,25 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
   const [activeTab, setActiveTab] = useState('overview');
 
   const isSuperAdminPortal = portalMode === 'superadmin';
-  const basePortalPath = isSuperAdminPortal ? '/superAdmin' : '/admin';
+  const isAreaManagerPortal = portalMode === 'areamanager';
+  const basePortalPath = isSuperAdminPortal ? '/superAdmin' : (isAreaManagerPortal ? '/areaManager' : '/admin');
+  const loginPortalPath = isSuperAdminPortal ? '/superAdmin/login' : (isAreaManagerPortal ? '/areaManager/login' : '/admin/login');
   const sessionMatchesPortal = Boolean(
+    session?.access_token &&
     session?.user && (
       isSuperAdminPortal
         ? session.user.role_code === 'SUPER_ADMIN'
-        : session.user.role_code !== 'SUPER_ADMIN'
+        : isAreaManagerPortal
+          ? session.user.role_code === 'AREA_MANAGER'
+          : (session.user.role_code !== 'SUPER_ADMIN' && session.user.role_code !== 'AREA_MANAGER')
     )
   );
 
   useEffect(() => {
     if (!sessionMatchesPortal) {
-      onSwitchPortal(isSuperAdminPortal ? '/superAdmin/login' : '/admin/login');
+      onSwitchPortal(loginPortalPath);
     }
-  }, [sessionMatchesPortal, isSuperAdminPortal, onSwitchPortal]);
+  }, [sessionMatchesPortal, loginPortalPath, onSwitchPortal]);
 
   async function handleLogout() {
     try {
@@ -37,7 +42,7 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
     }
     clearStoredSession('ADMIN');
     setSession(null);
-    onSwitchPortal(isSuperAdminPortal ? '/superAdmin/login' : '/admin/login');
+    onSwitchPortal(loginPortalPath);
   }
 
   if (!sessionMatchesPortal) {
@@ -105,9 +110,11 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
               <div className="sidebar-brand-sub">
                 {isSuperAdminPortal
                   ? 'Super Admin Control'
-                  : user?.assigned_city
-                    ? `City Admin · ${user.assigned_city}`
-                    : 'City & Ops Admin'}
+                  : isAreaManagerPortal
+                    ? `Area Manager${user?.assigned_city ? ` · ${user.assigned_city}` : ''}`
+                    : user?.assigned_city
+                      ? `City Admin · ${user.assigned_city}`
+                      : 'City & Ops Admin'}
               </div>
             </div>
           </div>
@@ -166,7 +173,7 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             {user?.assigned_city && (
-              <span className="badge badge-purple">📍 City: {user.assigned_city}</span>
+              <span className="badge badge-purple">📍 City: {user.assigned_city}{user?.assigned_zone ? ` (${user.assigned_zone})` : ''}</span>
             )}
             <span className="badge badge-blue">{user?.role_code}</span>
           </div>

@@ -77,12 +77,12 @@ export default function AdminOverview({ onNavigate }) {
   }, []);
 
   if (error && !overview) return <div className="alert-banner alert-error">{error}</div>;
-  if (loading && !overview) return <AdminLoader label="Fetching live fleet telemetry, GPS health & alerts..." />;
+  if (loading && !overview) return <AdminLoader variant="overview" label="Fetching live fleet telemetry, GPS health & alerts..." />;
   if (!overview) return null;
 
   const { clients, partners, vehicles: vs, campaigns, financials, alerts } = overview;
 
-  const cityPreset = ['Lucknow', 'Gurugram', 'Delhi', 'Noida', 'Kanpur', 'Jaipur', 'Varanasi', 'Agra', 'Ghaziabad', 'Prayagraj'];
+  const cityPreset = ['Muzaffarpur', 'Lucknow', 'Gurugram', 'Delhi', 'Noida', 'Kanpur', 'Jaipur', 'Varanasi', 'Muzaffarnagar', 'Agra', 'Ghaziabad', 'Prayagraj'];
   const cityMap = new Map();
   for (const name of cityPreset) cityMap.set(name.toLowerCase(), { label: name, count: 0 });
   for (const v of vehicles) {

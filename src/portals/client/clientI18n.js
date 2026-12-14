@@ -27,15 +27,22 @@ export const CLIENT_I18N = {
       saveSuccess: 'Profile updated successfully!'
     },
     tabs: {
-      home: 'Overview',
-      homeFull: 'Home Overview',
+      home: 'Dashboard',
+      homeFull: 'Dashboard',
+      book: 'Book Ad',
+      bookFull: 'Book Campaign',
+      credit: 'Credit',
+      creditFull: 'Credit',
+      reports: 'Reports',
+      reportsFull: 'Reports',
       map: 'Live Map',
-      campaigns: 'Vehicles',
-      campaignsFull: 'Vehicles',
+      campaigns: 'Campaigns',
+      campaignsFull: 'Campaigns',
       billing: 'Invoices',
       billingFull: 'Invoices',
       requests: 'Support',
-      requestsFull: 'Support'
+      requestsFull: 'Support',
+      profileFull: 'Profile'
     },
     sections: {
       workspace: 'Workspace',
@@ -145,15 +152,22 @@ export const CLIENT_I18N = {
       saveSuccess: 'प्रोफ़ाइल सफलतापूर्वक अपडेट हो गई!'
     },
     tabs: {
-      home: 'ओवरव्यू',
-      homeFull: 'होम ओवरव्यू',
+      home: 'डैशबोर्ड',
+      homeFull: 'डैशबोर्ड',
+      book: 'बुक एड',
+      bookFull: 'कैंपेन बुक करें',
+      credit: 'क्रेडिट',
+      creditFull: 'क्रेडिट',
+      reports: 'रिपोर्ट्स',
+      reportsFull: 'रिपोर्ट्स',
       map: 'लाइव मैप',
-      campaigns: 'वाहन',
-      campaignsFull: 'वाहन',
+      campaigns: 'कैंपेन',
+      campaignsFull: 'कैंपेन',
       billing: 'इनवॉइस',
       billingFull: 'इनवॉइस',
       requests: 'सहायता',
-      requestsFull: 'सहायता'
+      requestsFull: 'सहायता',
+      profileFull: 'प्रोफ़ाइल'
     },
     sections: {
       workspace: 'कार्यक्षेत्र',

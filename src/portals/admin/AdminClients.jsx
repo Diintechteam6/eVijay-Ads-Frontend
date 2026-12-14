@@ -4,12 +4,54 @@ import { ApprovalBadge } from '../../components/Badges';
 import { ActionMenu, AdminConfirmPage, AdminLatestFooter, AdminLoader, AdminSubPageHeader } from '../../components/AdminUi';
 import { getVisibleLatest } from '../../lib/adminHelpers';
 
+function createHandoffId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return String(Date.now());
+}
+
+const BUSINESS_CATEGORIES = [
+  'Cosmetics & Gifting',
+  'Jewellery',
+  'EV Vehicles',
+  'Saree & Suits',
+  'Electronics Super Market',
+  'Real Estate',
+  'Wedding Halls',
+  'Cafe / Restaurant',
+  'Schools / Institutes',
+  'Pharmacy/ Chemistry',
+  'Dental Clinic',
+  'Grocery',
+  'Tiles & Marbles',
+  'Car Care / Detailing',
+  'Advesting/Display Boards',
+  'Driving Schools',
+  'Mithai / Sweet Shops',
+  'Gym',
+  'Furniture',
+  'Salon / Parlour',
+  'Hotels & Hospitality',
+  'Transport & Travels',
+  'Banking & Finance',
+  'Ply Mills & Wood Work',
+  'Printing Press',
+  'Govt. Schemes',
+  'Product Company',
+  'NGO / Foundation',
+  'Hospitals & Clinics',
+  'All Others'
+];
+
 export default function AdminClients() {
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showAll, setShowAll] = useState(false);
   const [actionPage, setActionPage] = useState(null); // null | { type: 'manage' | 'status' | 'delete', client, data?, nextStatus?, detailLoading? }
   const [showCreate, setShowCreate] = useState(false);
+  const [creditModalClient, setCreditModalClient] = useState(null);
+  const [creditForm, setCreditForm] = useState({ credits: '1000', note: '' });
   const [search, setSearch] = useState('');
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
@@ -22,7 +64,7 @@ export default function AdminClients() {
     email: '',
     billing_address: '',
     gstin: '',
-    gps_detail_level: 'PRECISE',
+    business_category: 'Cosmetics & Gifting',
     allow_campaign_creation: false,
     allow_assignment_requests: true,
     allow_support_requests: true,
@@ -99,7 +141,7 @@ export default function AdminClients() {
         email: form.email,
         billing_address: form.billing_address,
         gstin: form.gstin,
-        gps_detail_level: form.gps_detail_level,
+        business_category: form.business_category || 'All Others',
         allow_campaign_creation: form.allow_campaign_creation,
         allow_assignment_requests: form.allow_assignment_requests,
         allow_support_requests: form.allow_support_requests,
@@ -117,10 +159,29 @@ export default function AdminClients() {
       setShowCreate(false);
       setForm({
         company_name: '', brand_name: '', contact_person: '', mobile: '', email: '',
-        billing_address: '', gstin: '', gps_detail_level: 'PRECISE',
+        billing_address: '', gstin: '', business_category: 'Cosmetics & Gifting',
         allow_campaign_creation: false, allow_assignment_requests: true, allow_support_requests: true,
         logo: '', owner_name: '', owner_email: '', owner_password: ''
       });
+      loadClients();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function handleAdminAddCredits(e) {
+    e.preventDefault();
+    if (!creditModalClient) return;
+    setError('');
+    setMsg('');
+    try {
+      const res = await apiRequest('ADMIN', `/api/admin/clients/${creditModalClient.id}/credits`, {
+        method: 'POST',
+        body: { credits: Number(creditForm.credits), note: creditForm.note }
+      });
+      setMsg(`Added ${creditForm.credits} Credits to ${creditModalClient.company_name} (New Balance: ${res.credit_balance} Credits)`);
+      setCreditModalClient(null);
+      setCreditForm({ credits: '1000', note: '' });
       loadClients();
     } catch (err) {
       setError(err.message);
@@ -156,15 +217,39 @@ export default function AdminClients() {
     }
   }
 
-  async function handleUpdateGpsPolicy(client, level) {
+  async function handleUpdateCategory(client, category) {
     try {
       await apiRequest('ADMIN', `/api/admin/clients/${client.id}`, {
         method: 'PATCH',
-        body: { gps_detail_level: level }
+        body: { business_category: category }
       });
-      setMsg(`GPS policy updated to ${level}`);
+      setMsg(`Business category updated to ${category}`);
       openClientPage(client);
+      loadClients();
     } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function handleLoginAsClient(client) {
+    setError('');
+    setMsg('');
+    const popup = window.open('about:blank', '_blank');
+    try {
+      const res = await apiRequest('ADMIN', `/api/admin/clients/${client.id}/impersonate`, {
+        method: 'POST',
+        body: {}
+      });
+      const handoffId = createHandoffId();
+      localStorage.setItem(`evijay_client_handoff_${handoffId}`, JSON.stringify(res));
+      const targetUrl = `/client?handoff=${encodeURIComponent(handoffId)}`;
+      if (popup) {
+        popup.location.replace(targetUrl);
+      } else {
+        window.open(targetUrl, '_blank');
+      }
+    } catch (err) {
+      if (popup) popup.close();
       setError(err.message);
     }
   }
@@ -263,21 +348,29 @@ export default function AdminClients() {
           onBack={closeActionPage}
           badge={<ApprovalBadge status={c.status} />}
           actions={selected && (
-            <select
-              className="select"
-              style={{ width: 'auto' }}
-              value={selected.client.gps_detail_level}
-              onChange={(e) => handleUpdateGpsPolicy(selected.client, e.target.value)}
-            >
-              <option value="PRECISE">GPS: Precise Route</option>
-              <option value="AREA_ONLY">GPS: Area/Zone Only</option>
-              <option value="DISABLED">GPS: Disabled</option>
-            </select>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <select
+                className="select"
+                style={{ width: 'auto' }}
+                value={selected.client.business_category || 'All Others'}
+                onChange={(e) => handleUpdateCategory(selected.client, e.target.value)}
+              >
+                {BUSINESS_CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>{cat}</option>
+                ))}
+              </select>
+              <button type="button" className="btn btn-sm btn-mauve" onClick={() => { setCreditModalClient(selected.client); setCreditForm({ credits: '1000', note: '' }); }}>
+                💳 Add Credits ({Number(selected.client.credit_balance || 0)} Cr)
+              </button>
+              <button type="button" className="btn btn-sm btn-primary" onClick={() => handleLoginAsClient(selected.client)}>
+                Client Login →
+              </button>
+            </div>
           )}
         />
 
         {actionPage.detailLoading || !selected ? (
-          <AdminLoader label={`Loading ${c.company_name} details...`} />
+          <AdminLoader variant="detail" label={`Loading ${c.company_name} details...`} />
         ) : (
           <div className="card">
             <div className="grid-2">
@@ -391,7 +484,7 @@ export default function AdminClients() {
                 <th>Company</th>
                 <th>Contact</th>
                 <th>Status</th>
-                <th>GPS Policy</th>
+                <th>Category</th>
                 <th>Actions</th>
               </tr>
             </thead>
@@ -402,15 +495,20 @@ export default function AdminClients() {
                   <td>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       {c.logo_url && <img src={apiUrl(c.logo_url)} alt="" style={{ width: 28, height: 28, borderRadius: 6, objectFit: 'cover' }} />}
-                      <div style={{ fontWeight: 700 }}>{c.company_name}</div>
+                      <div>
+                        <div style={{ fontWeight: 700 }}>{c.company_name}</div>
+                        <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{c.mobile || '—'}</div>
+                      </div>
                     </div>
                   </td>
                   <td>{c.contact_person}</td>
                   <td><ApprovalBadge status={c.status} /></td>
-                  <td><span className="badge badge-blue">{c.gps_detail_level}</span></td>
+                  <td><span className="badge badge-blue">{c.business_category || 'All Others'}</span></td>
                   <td>
                     <ActionMenu
                       items={[
+                        { key: 'login-as', icon: '🔑', tone: 'coral', label: 'Client Login', onClick: () => handleLoginAsClient(c) },
+                        { key: 'add-credits', icon: '💳', tone: 'success', label: 'Add Credits', onClick: () => { setCreditModalClient(c); setCreditForm({ credits: '1000', note: '' }); } },
                         { key: 'manage', icon: '⚙️', tone: 'purple', label: 'Manage Client', onClick: () => openClientPage(c) },
                         c.status === 'ACTIVE'
                           ? { key: 'suspend', icon: '⏸️', tone: 'warning', label: 'Suspend', onClick: () => { setActionPage({ type: 'status', client: c, nextStatus: 'SUSPENDED' }); window.scrollTo({ top: 0, behavior: 'smooth' }); } }
@@ -428,6 +526,60 @@ export default function AdminClients() {
 
       {!loading && (
         <AdminLatestFooter total={totalClients} showAll={showAll} onToggle={() => setShowAll((s) => !s)} noun="clients" />
+      )}
+
+      {creditModalClient && (
+        <div className="modal-backdrop">
+          <div className="modal-box" style={{ maxWidth: 460 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+              <h3 style={{ margin: 0 }}>Add Credits — {creditModalClient.company_name}</h3>
+              <button type="button" className="btn btn-sm" onClick={() => setCreditModalClient(null)}>Close</button>
+            </div>
+            <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginBottom: 12 }}>
+              Client Code: <strong>{creditModalClient.client_code}</strong> · Current Credits:{' '}
+              <strong style={{ color: 'var(--accent-coral)' }}>{Number(creditModalClient.credit_balance || 0).toLocaleString('en-IN')} Credits</strong>
+            </div>
+            <form onSubmit={handleAdminAddCredits}>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
+                {[500, 1000, 5000, 10000].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    className={`btn btn-sm ${Number(creditForm.credits) === preset ? 'btn-primary' : ''}`}
+                    onClick={() => setCreditForm({ ...creditForm, credits: String(preset) })}
+                  >
+                    + {preset.toLocaleString('en-IN')}
+                  </button>
+                ))}
+              </div>
+              <div className="field">
+                <label>Credits to Add *</label>
+                <input
+                  className="input"
+                  type="number"
+                  min="1"
+                  step="1"
+                  required
+                  value={creditForm.credits}
+                  onChange={(e) => setCreditForm({ ...creditForm, credits: e.target.value })}
+                />
+              </div>
+              <div className="field">
+                <label>Note (Optional)</label>
+                <input
+                  className="input"
+                  placeholder="e.g. Promotional / advance credits"
+                  value={creditForm.note}
+                  onChange={(e) => setCreditForm({ ...creditForm, note: e.target.value })}
+                />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                <button type="button" className="btn" onClick={() => setCreditModalClient(null)}>Cancel</button>
+                <button type="submit" className="btn btn-primary">Add Credits →</button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
 
       {showCreate && (
@@ -449,11 +601,11 @@ export default function AdminClients() {
               <div className="field"><label>Billing Address</label><input className="input" value={form.billing_address} onChange={(e) => setForm({ ...form, billing_address: e.target.value })} /></div>
               <div className="grid-2">
                 <div className="field">
-                  <label>Client GPS Detail Policy</label>
-                  <select className="select" value={form.gps_detail_level} onChange={(e) => setForm({ ...form, gps_detail_level: e.target.value })}>
-                    <option value="PRECISE">PRECISE (Permitted Route Coordinates)</option>
-                    <option value="AREA_ONLY">AREA_ONLY (Operating Zone Only)</option>
-                    <option value="DISABLED">DISABLED</option>
+                  <label>Business Category *</label>
+                  <select className="select" required value={form.business_category} onChange={(e) => setForm({ ...form, business_category: e.target.value })}>
+                    {BUSINESS_CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>{cat}</option>
+                    ))}
                   </select>
                 </div>
                 <div className="field">

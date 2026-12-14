@@ -337,7 +337,7 @@ export default function AdminAssignments() {
   const eligibleFreeVehicles = categoryVehicles.filter((v) => !v.active_assignment_id);
   const busyVehicles = categoryVehicles.filter((v) => Boolean(v.active_assignment_id));
   const categorySpaces = spaces.filter((s) => s.vehicle_category === form.vehicle_category);
-  const cityList = Array.from(new Set(['Lucknow', 'Kanpur', 'Delhi', 'Gurugram', ...cityPricing.map((p) => p.city)]));
+  const cityList = Array.from(new Set(['Muzaffarpur', 'Lucknow', 'Kanpur', 'Delhi', 'Gurugram', 'Varanasi', 'Muzaffarnagar', ...cityPricing.map((p) => p.city)]));
 
   const getSpacePriceLabel = (spaceName, cat) => {
     const match = cityPricing.find(
@@ -522,7 +522,7 @@ export default function AdminAssignments() {
           badge={<AssignmentStatusBadge status={a.status} />}
         />
         {actionPage.detailLoading || !selectedHistory ? (
-          <AdminLoader label={`Loading history & verifications for ${a.assignment_code}...`} />
+          <AdminLoader variant="detail" label={`Loading history & verifications for ${a.assignment_code}...`} />
         ) : (
           <div className="card">
             <h4 style={{ margin: '0 0 8px', fontSize: 14 }}>Status Changes ({selectedHistory.status_history.length})</h4>

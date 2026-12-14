@@ -69,6 +69,7 @@ export const LANDING_CONTENT = {
       label: 'Explore Live Transit Coverage by City:',
       activeZonesLabel: 'Active Zones:',
       items: [
+        { name: 'Muzaffarpur', vehicles: '320+ Fleet', zones: 'Motijheel, Mithanpura, Zero Mile, Kalyani' },
         { name: 'Lucknow', vehicles: '420+ Fleet', zones: 'Gomti Nagar, Hazratganj, Charbagh, Alambagh' },
         { name: 'Delhi NCR', vehicles: '680+ Fleet', zones: 'Connaught Place, Saket, Rohini, Dwarka' },
         { name: 'Gurugram', vehicles: '310+ Fleet', zones: 'Cyber Hub, MG Road, Sohna Road, Udyog Vihar' },
@@ -76,6 +77,7 @@ export const LANDING_CONTENT = {
         { name: 'Jaipur', vehicles: '240+ Fleet', zones: 'MI Road, Malviya Nagar, Vaishali Nagar, Raja Park' },
         { name: 'Kanpur', vehicles: '210+ Fleet', zones: 'Civil Lines, Kakadeo, Swaroop Nagar, Kidwai Nagar' },
         { name: 'Varanasi', vehicles: '185+ Fleet', zones: 'Lanka, Sigra, Godowlia, Cantt' },
+        { name: 'Muzaffarnagar', vehicles: '140+ Fleet', zones: 'Shiv Chowk, Jansath Road, Roorkee Road, New Mandi' },
         { name: 'Agra', vehicles: '160+ Fleet', zones: 'MG Road, Sanjay Place, Tajganj, Sikandra' }
       ]
     },
@@ -402,6 +404,7 @@ export const LANDING_CONTENT = {
       label: 'शहर के अनुसार लाइव फ्लीट कवरेज देखें:',
       activeZonesLabel: 'प्रमुख क्षेत्र:',
       items: [
+        { name: 'मुज़फ़्फ़रपुर', vehicles: '320+ वाहन', zones: 'मोतीझील, मिठनपुरा, ज़ीरो माइल, कल्याणी' },
         { name: 'लखनऊ', vehicles: '420+ वाहन', zones: 'गोमती नगर, हज़रतगंज, चारबाग, आलमबाग' },
         { name: 'दिल्ली NCR', vehicles: '680+ वाहन', zones: 'कनॉट प्लेस, साकेत, रोहिणी, द्वारका' },
         { name: 'गुरुग्राम', vehicles: '310+ वाहन', zones: 'साइबर हब, एमजी रोड, सोहना रोड, उद्योग विहार' },
@@ -409,6 +412,7 @@ export const LANDING_CONTENT = {
         { name: 'जयपुर', vehicles: '240+ वाहन', zones: 'एमआई रोड, मालवीय नगर, वैशाली नगर, राजा पार्क' },
         { name: 'कानपुर', vehicles: '210+ वाहन', zones: 'सिविल लाइंस, काकादेव, स्वरूप नगर, किदवई नगर' },
         { name: 'वाराणसी', vehicles: '185+ वाहन', zones: 'लंका, सिगरा, गोदौलिया, कैंट' },
+        { name: 'मुज़फ़्फ़रनगर', vehicles: '140+ वाहन', zones: 'शिव चौक, जानसठ रोड, रुड़की रोड, नई मंडी' },
         { name: 'आगरा', vehicles: '160+ वाहन', zones: 'एमजी रोड, संजय प्लेस, ताजगंज, सिकंदरा' }
       ]
     },

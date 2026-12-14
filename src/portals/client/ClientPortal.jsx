@@ -13,7 +13,9 @@ import {
 import { APP_ENV } from '../../lib/env';
 import { createPortalSocket } from '../../lib/socket';
 import { ApprovalBadge, AssignmentStatusBadge, GpsFreshnessBadge } from '../../components/Badges';
+import { ClientHomeSkeleton } from '../../components/AdminUi';
 import RouteMap from '../../components/RouteMap';
+import ClientBookCampaign from './ClientBookCampaign';
 import { CLIENT_I18N } from './clientI18n';
 
 export default function ClientPortal({ onSwitchPortal }) {
@@ -35,6 +37,11 @@ export default function ClientPortal({ onSwitchPortal }) {
   const [campaignsData, setCampaignsData] = useState([]);
   const [billingData, setBillingData] = useState(null);
   const [tickets, setTickets] = useState([]);
+  const [creditData, setCreditData] = useState({ wallet_amount: 0, credit_balance: 0, credit_per_day_rate: 100, conversion_rate: 1, transactions: [] });
+  const [addAmt, setAddAmt] = useState('5000');
+  const [addPayMethod, setAddPayMethod] = useState('UPI');
+  const [convertAmt, setConvertAmt] = useState('5000');
+  const [creditBusy, setCreditBusy] = useState(false);
   const [selectedVehicle, setSelectedVehicle] = useState(null);
   const [mapCampaignFilter, setMapCampaignFilter] = useState('');
   const [mapCityFilter, setMapCityFilter] = useState('');
@@ -53,16 +60,18 @@ export default function ClientPortal({ onSwitchPortal }) {
     if (!session) return;
     try {
       setError('');
-      const [h, c, b, r] = await Promise.all([
+      const [h, c, b, r, cr] = await Promise.all([
         apiRequest('CLIENT', '/api/client/home'),
         apiRequest('CLIENT', `/api/client/campaigns?campaign_id=${encodeURIComponent(searchFilter.campaign_id)}&city=${encodeURIComponent(searchFilter.city)}&area=${encodeURIComponent(searchFilter.area)}&status=${encodeURIComponent(searchFilter.status)}&search=${encodeURIComponent(searchFilter.search)}`),
         apiRequest('CLIENT', '/api/client/billing'),
-        apiRequest('CLIENT', '/api/client/requests')
+        apiRequest('CLIENT', '/api/client/requests'),
+        apiRequest('CLIENT', '/api/client/credits')
       ]);
       setHomeData(h);
       setCampaignsData(c.campaigns || []);
       setBillingData(b);
       setTickets(r.tickets || []);
+      setCreditData(cr);
     } catch (err) {
       setError(err.message);
     }
@@ -75,13 +84,15 @@ export default function ClientPortal({ onSwitchPortal }) {
       apiRequest('CLIENT', '/api/client/home'),
       apiRequest('CLIENT', `/api/client/campaigns?campaign_id=${encodeURIComponent(searchFilter.campaign_id)}&city=${encodeURIComponent(searchFilter.city)}&area=${encodeURIComponent(searchFilter.area)}&status=${encodeURIComponent(searchFilter.status)}&search=${encodeURIComponent(searchFilter.search)}`),
       apiRequest('CLIENT', '/api/client/billing'),
-      apiRequest('CLIENT', '/api/client/requests')
-    ]).then(([h, c, b, r]) => {
+      apiRequest('CLIENT', '/api/client/requests'),
+      apiRequest('CLIENT', '/api/client/credits')
+    ]).then(([h, c, b, r, cr]) => {
       if (!active) return;
       setHomeData(h);
       setCampaignsData(c.campaigns || []);
       setBillingData(b);
       setTickets(r.tickets || []);
+      setCreditData(cr);
       setError('');
     }).catch((err) => {
       if (active) setError(err.message);
@@ -172,7 +183,7 @@ export default function ClientPortal({ onSwitchPortal }) {
   }
 
   useEffect(() => {
-    if (!session) onSwitchPortal('/client/login');
+    if (!session?.access_token || !session?.user) onSwitchPortal('/client/login');
   }, [session, onSwitchPortal]);
 
   function triggerDownload(urlPath) {
@@ -193,7 +204,46 @@ export default function ClientPortal({ onSwitchPortal }) {
     }
   }
 
-  if (!session) {
+  async function handleAddWalletAmount(e) {
+    e.preventDefault();
+    setError('');
+    setMsg('');
+    setCreditBusy(true);
+    try {
+      const res = await apiRequest('CLIENT', '/api/client/credits/add', {
+        method: 'POST',
+        body: { amount: Number(addAmt), payment_method: addPayMethod }
+      });
+      setConvertAmt(String(res.wallet_amount));
+      setMsg(`Added ${formatCurrency(addAmt)} to wallet! Now convert it into Ad Credits.`);
+      loadClientWorkspace();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setCreditBusy(false);
+    }
+  }
+
+  async function handleConvertAmountToCredits(e) {
+    e.preventDefault();
+    setError('');
+    setMsg('');
+    setCreditBusy(true);
+    try {
+      const res = await apiRequest('CLIENT', '/api/client/credits/convert', {
+        method: 'POST',
+        body: { amount: Number(convertAmt) }
+      });
+      setMsg(`Converted ${formatCurrency(convertAmt)} into ${res.credits_added} Ad Credits!`);
+      loadClientWorkspace();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setCreditBusy(false);
+    }
+  }
+
+  if (!session?.access_token || !session?.user) {
     return null;
   }
 
@@ -201,7 +251,7 @@ export default function ClientPortal({ onSwitchPortal }) {
   const client = homeData?.client;
   const summary = homeData?.summary;
 
-  const cityPreset = ['Lucknow', 'Gurugram', 'Delhi', 'Noida', 'Kanpur', 'Jaipur', 'Varanasi', 'Agra', 'Ghaziabad', 'Prayagraj'];
+  const cityPreset = ['Muzaffarpur', 'Lucknow', 'Gurugram', 'Delhi', 'Noida', 'Kanpur', 'Jaipur', 'Varanasi', 'Muzaffarnagar', 'Agra', 'Ghaziabad', 'Prayagraj'];
 
   const campaignScopedVehicles = campaignsData
     .filter((c) => !mapCampaignFilter || String(c.id) === String(mapCampaignFilter))
@@ -256,20 +306,24 @@ export default function ClientPortal({ onSwitchPortal }) {
 
   const clientNavIcons = {
     home: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><polyline points="9 22 9 12 15 12 15 22" /></svg>,
+    book: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /><path d="M12 14v4" /><path d="M10 16h4" /></svg>,
+    credit: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3" /><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3" /><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" /></svg>,
+    reports: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="20" x2="18" y2="10" /><line x1="12" y1="20" x2="12" y2="4" /><line x1="6" y1="20" x2="6" y2="14" /></svg>,
     map: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></svg>,
     campaigns: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 11l18-5v12L3 14v-3z" /></svg>,
     billing: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="5" width="20" height="14" rx="2" /><line x1="2" y1="10" x2="22" y2="10" /></svg>,
-    requests: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
+    requests: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>,
+    profile: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
   };
 
   const ct = CLIENT_I18N[lang];
   const allowSupport = Boolean(user?.client_settings?.allow_support_requests);
   const mobileNavTabs = [
     { id: 'home', label: ct.tabs.home, icon: clientNavIcons.home },
+    { id: 'book', label: ct.tabs.book, icon: clientNavIcons.book },
+    { id: 'credit', label: ct.tabs.credit, icon: clientNavIcons.credit },
     { id: 'map', label: ct.tabs.map, icon: clientNavIcons.map },
-    { id: 'campaigns', label: ct.tabs.campaigns, icon: clientNavIcons.campaigns },
-    { id: 'billing', label: ct.tabs.billing, icon: clientNavIcons.billing },
-    ...(allowSupport ? [{ id: 'requests', label: ct.tabs.requests, icon: clientNavIcons.requests }] : [])
+    { id: 'campaigns', label: ct.tabs.campaigns, icon: clientNavIcons.campaigns }
   ];
 
   const avatarRaw = user?.avatar_url || client?.logo_url || '';
@@ -405,11 +459,20 @@ export default function ClientPortal({ onSwitchPortal }) {
           <button type="button" className={`nav-item ${['home', 'campaign-detail', 'activity-detail', 'activity-list'].includes(tab) ? 'active' : ''}`} onClick={() => selectClientTab('home')}>
             <span style={{ display: 'inline-flex' }}>{clientNavIcons.home}</span><span>{ct.tabs.homeFull}</span>
           </button>
-          <button type="button" className={`nav-item ${['map', 'map-vehicles'].includes(tab) ? 'active' : ''}`} onClick={() => selectClientTab('map')}>
-            <span style={{ display: 'inline-flex' }}>{clientNavIcons.map}</span><span>{ct.tabs.map}</span>
+          <button type="button" className={`nav-item ${tab === 'book' ? 'active' : ''}`} onClick={() => selectClientTab('book')}>
+            <span style={{ display: 'inline-flex' }}>{clientNavIcons.book}</span><span>{ct.tabs.bookFull}</span>
+          </button>
+          <button type="button" className={`nav-item ${tab === 'credit' ? 'active' : ''}`} onClick={() => selectClientTab('credit')}>
+            <span style={{ display: 'inline-flex' }}>{clientNavIcons.credit}</span><span>{ct.tabs.creditFull}</span>
+          </button>
+          <button type="button" className={`nav-item ${tab === 'reports' ? 'active' : ''}`} onClick={() => selectClientTab('reports')}>
+            <span style={{ display: 'inline-flex' }}>{clientNavIcons.reports}</span><span>{ct.tabs.reportsFull}</span>
           </button>
           <button type="button" className={`nav-item ${tab === 'campaigns' ? 'active' : ''}`} onClick={() => selectClientTab('campaigns')}>
             <span style={{ display: 'inline-flex' }}>{clientNavIcons.campaigns}</span><span>{ct.tabs.campaignsFull}</span>
+          </button>
+          <button type="button" className={`nav-item ${['map', 'map-vehicles'].includes(tab) ? 'active' : ''}`} onClick={() => selectClientTab('map')}>
+            <span style={{ display: 'inline-flex' }}>{clientNavIcons.map}</span><span>{ct.tabs.map}</span>
           </button>
           <div className="sidebar-section-label">{ct.sections.accountBilling}</div>
           <button type="button" className={`nav-item ${tab === 'billing' ? 'active' : ''}`} onClick={() => selectClientTab('billing')}>
@@ -420,6 +483,9 @@ export default function ClientPortal({ onSwitchPortal }) {
               <span style={{ display: 'inline-flex' }}>{clientNavIcons.requests}</span><span>{ct.tabs.requestsFull}</span>
             </button>
           )}
+          <button type="button" className="nav-item" onClick={() => openProfileDrawer(false)}>
+            <span style={{ display: 'inline-flex' }}>{clientNavIcons.profile}</span><span>{ct.tabs.profileFull}</span>
+          </button>
         </div>
         <div className="sidebar-footer">
           <div
@@ -526,6 +592,295 @@ export default function ClientPortal({ onSwitchPortal }) {
           {error && <div className="alert-banner alert-error">{error}</div>}
           {msg && <div className="alert-banner alert-success">{msg}</div>}
 
+          {tab === 'book' && (
+            <div key="client-book" className="client-tab-pane">
+              <ClientBookCampaign lang={lang} onBooked={loadClientWorkspace} />
+            </div>
+          )}
+
+          {tab === 'credit' && (
+            <div key="client-credit" className="client-tab-pane" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div className="grid-2">
+                <div className="stat-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+                  <div>
+                    <div className="stat-label">{lang === 'hi' ? 'वॉलेट बैलेंस (₹)' : 'Wallet Balance (₹)'}</div>
+                    <div className="stat-value" style={{ color: 'var(--primary-mauve)', marginTop: 4 }}>{formatCurrency(creditData.wallet_amount)}</div>
+                    <div className="stat-sub">{lang === 'hi' ? 'क्रेडिट में बदलने के लिए उपलब्ध' : 'Ready to convert into Ad Credits'}</div>
+                  </div>
+                  <div className="stat-icon" style={{ background: 'var(--light-mauve)', color: 'var(--primary-mauve)', width: 42, height: 42, fontSize: 18 }}>₹</div>
+                </div>
+                <div className="stat-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+                  <div>
+                    <div className="stat-label">{lang === 'hi' ? 'उपलब्ध एड क्रेडिट्स' : 'Available Ad Credits'}</div>
+                    <div className="stat-value" style={{ color: 'var(--accent-coral)', marginTop: 4 }}>{Number(creditData.credit_balance || 0).toLocaleString('en-IN')} Credits</div>
+                    <div className="stat-sub">₹1 = 1 Credit</div>
+                  </div>
+                  <div className="stat-icon" style={{ background: 'var(--light-pink)', color: 'var(--accent-coral)', width: 42, height: 42, fontSize: 18 }}>★</div>
+                </div>
+              </div>
+
+              <div className="grid-2">
+                <div className="card">
+                  <h3 className="card-title" style={{ marginBottom: 10 }}>{lang === 'hi' ? '1. वॉलेट में राशि जोड़ें (₹)' : '1. Add Amount to Wallet (₹)'}</h3>
+                  <form onSubmit={handleAddWalletAmount}>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
+                      {[1000, 5000, 10000, 25000].map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          className={`btn btn-sm ${Number(addAmt) === preset ? 'btn-primary' : ''}`}
+                          onClick={() => setAddAmt(String(preset))}
+                        >
+                          + {formatCurrency(preset)}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="grid-2">
+                      <div className="field">
+                        <label>{lang === 'hi' ? 'राशि (₹) *' : 'Amount (₹) *'}</label>
+                        <input className="input" type="number" min="1" step="1" required value={addAmt} onChange={(e) => setAddAmt(e.target.value)} />
+                      </div>
+                      <div className="field">
+                        <label>{lang === 'hi' ? 'भुगतान माध्यम' : 'Payment Method'}</label>
+                        <select className="select" value={addPayMethod} onChange={(e) => setAddPayMethod(e.target.value)}>
+                          <option value="UPI">UPI</option>
+                          <option value="BANK_TRANSFER">Bank Transfer / NEFT</option>
+                          <option value="CARD">Debit / Credit Card</option>
+                        </select>
+                      </div>
+                    </div>
+                    <button type="submit" className="btn btn-mauve" style={{ width: '100%' }} disabled={creditBusy}>
+                      {creditBusy ? (lang === 'hi' ? 'प्रोसेस हो रहा है...' : 'Processing...') : (lang === 'hi' ? 'राशि जोड़ें →' : 'Add Amount →')}
+                    </button>
+                  </form>
+                </div>
+
+                <div className="card">
+                  <h3 className="card-title" style={{ marginBottom: 10 }}>{lang === 'hi' ? '2. राशि को क्रेडिट्स में बदलें' : '2. Convert Amount to Credits'}</h3>
+                  <form onSubmit={handleConvertAmountToCredits}>
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 12 }}>
+                      {lang === 'hi'
+                        ? 'अपनी वॉलेट राशि को तुरंत Ad Credits में बदलें (₹1 = 1 Credit)।'
+                        : 'Convert your wallet balance instantly into Ad Credits (₹1 = 1 Credit).'}
+                    </div>
+                    <div className="field">
+                      <label>{lang === 'hi' ? 'कन्वर्ट करने की राशि (₹) *' : 'Amount to Convert (₹) *'}</label>
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        <input className="input" type="number" min="1" step="1" required value={convertAmt} onChange={(e) => setConvertAmt(e.target.value)} />
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          style={{ whiteSpace: 'nowrap' }}
+                          onClick={() => setConvertAmt(String(creditData.wallet_amount || 0))}
+                        >
+                          {lang === 'hi' ? 'पूरी राशि' : 'Full Balance'}
+                        </button>
+                      </div>
+                    </div>
+                    <div style={{ padding: '9px 12px', borderRadius: 10, background: 'var(--light-pink)', border: '1px solid var(--secondary-peach)', fontSize: 12.5, marginBottom: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span>{lang === 'hi' ? 'प्राप्त क्रेडिट्स:' : 'You will receive:'}</span>
+                      <strong style={{ color: 'var(--primary-mauve)', fontSize: 14 }}>{Math.max(0, Math.round(Number(convertAmt || 0))).toLocaleString('en-IN')} Credits</strong>
+                    </div>
+                    <button type="submit" className="btn btn-primary" style={{ width: '100%' }} disabled={creditBusy || Number(creditData.wallet_amount || 0) <= 0}>
+                      {creditBusy ? (lang === 'hi' ? 'कन्वर्ट हो रहा है...' : 'Converting...') : (lang === 'hi' ? 'क्रेडिट्स में बदलें →' : 'Convert to Credits →')}
+                    </button>
+                  </form>
+                </div>
+              </div>
+
+              <div className="card">
+                <h3 className="card-title">{lang === 'hi' ? 'क्रेडिट और वॉलेट इतिहास' : 'Credit & Wallet History'}</h3>
+                {(!creditData.transactions || creditData.transactions.length === 0) ? (
+                  <div className="empty-state">{lang === 'hi' ? 'अभी तक कोई लेनदेन नहीं हुआ है।' : 'No wallet or credit transactions yet.'}</div>
+                ) : (
+                  <div className="table-wrap">
+                    <table className="data-table">
+                      <thead>
+                        <tr><th>Code</th><th>Type</th><th>Amount (₹)</th><th>Credits</th><th>Method</th><th>Details</th><th>Date</th></tr>
+                      </thead>
+                      <tbody>
+                        {creditData.transactions.map((tx) => (
+                          <tr key={tx.id}>
+                            <td><strong>{tx.tx_code}</strong></td>
+                            <td>
+                              <span className={`badge ${tx.tx_type === 'CONVERT_TO_CREDIT' || tx.tx_type === 'ADMIN_CREDIT' ? 'badge-green' : 'badge-blue'}`}>
+                                {tx.tx_type}
+                              </span>
+                            </td>
+                            <td>{formatCurrency(tx.amount_inr)}</td>
+                            <td><strong>{tx.credits > 0 ? `+${tx.credits}` : '—'}</strong></td>
+                            <td>{tx.payment_method}</td>
+                            <td style={{ fontSize: 12, color: 'var(--text-muted)' }}>{tx.note}</td>
+                            <td style={{ fontSize: 12 }}>{formatDateTime(tx.created_at)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {tab === 'reports' && (() => {
+            const allVehicles = campaignsData.flatMap((c) => c.vehicles || []);
+            const totalTodayKm = allVehicles.reduce((s, v) => s + Number(v.today_distance_km || 0), 0);
+            const totalActiveDays = allVehicles.reduce((s, v) => s + Number(v.active_days || 0), 0);
+            const zoneMap = new Map();
+            for (const v of allVehicles) {
+              const label = v.operating_zone ? `${v.city || ''} · ${v.operating_zone}` : (v.city || 'Unassigned');
+              const cur = zoneMap.get(label) || { label, total: 0, running: 0 };
+              cur.total += 1;
+              if (v.status === 'ACTIVE') cur.running += 1;
+              zoneMap.set(label, cur);
+            }
+            const zoneRows = Array.from(zoneMap.values()).sort((a, b) => b.total - a.total);
+            const invoiceList = billingData?.invoices || [];
+
+            return (
+              <div key="client-reports" className="client-tab-pane" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                {/* KPI Summary Row */}
+                <div className="grid-4 client-kpi-grid">
+                  <div className="stat-card">
+                    <div className="stat-label">{lang === 'hi' ? 'सक्रिय वाहन' : 'Active Fleet'}</div>
+                    <div className="stat-value" style={{ color: 'var(--primary-mauve)' }}>{summary?.running_ads ?? 0} / {summary?.assigned_vehicles ?? allVehicles.length}</div>
+                    <div className="stat-sub">{lang === 'hi' ? 'कैंपेन पर चल रहे वाहन' : 'Vehicles running ads'}</div>
+                  </div>
+                  <div className="stat-card">
+                    <div className="stat-label">{lang === 'hi' ? 'आज की कुल दूरी' : "Today's Distance"}</div>
+                    <div className="stat-value" style={{ color: 'var(--accent-coral)' }}>{totalTodayKm.toFixed(1)} km</div>
+                    <div className="stat-sub">{lang === 'hi' ? 'GPS द्वारा ट्रैक की गई' : 'GPS tracked across fleet'}</div>
+                  </div>
+                  <div className="stat-card">
+                    <div className="stat-label">{lang === 'hi' ? 'कुल सक्रिय वाहन-दिन' : 'Total Vehicle-Days'}</div>
+                    <div className="stat-value" style={{ color: 'var(--success)' }}>{totalActiveDays.toFixed(0)}</div>
+                    <div className="stat-sub">{lang === 'hi' ? 'सत्यापित विज्ञापन दिवस' : 'Cumulative campaign days'}</div>
+                  </div>
+                  <div className="stat-card">
+                    <div className="stat-label">{lang === 'hi' ? 'कुल बिलिंग' : 'Total Invoiced'}</div>
+                    <div className="stat-value">{formatCurrency(summary?.total_invoiced ?? 0)}</div>
+                    <div className="stat-sub">{lang === 'hi' ? 'भुगतान:' : 'Paid:'} {formatCurrency(summary?.total_paid ?? 0)}</div>
+                  </div>
+                </div>
+
+                {/* Campaign Performance & CSV Export */}
+                <div className="card">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
+                    <div>
+                      <h3 className="card-title" style={{ margin: 0 }}>{lang === 'hi' ? 'कैंपेन रिपोर्ट्स' : 'Campaign Performance Reports'}</h3>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                        {lang === 'hi' ? 'हर कैंपेन की वाहन, दूरी और GPS रूट रिपोर्ट डाउनलोड करें।' : 'Export vehicle deployment, active days, and GPS summary reports.'}
+                      </div>
+                    </div>
+                  </div>
+                  {campaignsData.length === 0 ? (
+                    <div className="empty-state">No campaigns available to export yet.</div>
+                  ) : (
+                    <div className="table-wrap">
+                      <table className="data-table">
+                        <thead>
+                          <tr>
+                            <th>Campaign</th>
+                            <th>City & Duration</th>
+                            <th>Vehicles</th>
+                            <th>Active Days</th>
+                            <th>Today Distance</th>
+                            <th>Status</th>
+                            <th>Download</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {campaignsData.map((camp) => {
+                            const cVehicles = camp.vehicles || [];
+                            const cRunning = cVehicles.filter((v) => v.status === 'ACTIVE').length;
+                            const cDays = cVehicles.reduce((s, v) => s + Number(v.active_days || 0), 0);
+                            const cKm = cVehicles.reduce((s, v) => s + Number(v.today_distance_km || 0), 0);
+                            return (
+                              <tr key={camp.id}>
+                                <td><strong>{camp.name}</strong><div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{camp.campaign_code}</div></td>
+                                <td>
+                                  <div>{camp.city}</div>
+                                  <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{formatDate(camp.start_date)} → {formatDate(camp.end_date)}</div>
+                                </td>
+                                <td><strong>{cRunning}</strong> / {cVehicles.length}</td>
+                                <td>{cDays.toFixed(0)} days</td>
+                                <td>{cKm.toFixed(1)} km</td>
+                                <td><ApprovalBadge status={camp.status} /></td>
+                                <td>
+                                  <button type="button" className="btn btn-sm btn-primary" onClick={() => triggerDownload(`/api/client/campaigns/${camp.id}/report`)}>
+                                    Export CSV
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+
+                {/* Zone Coverage + Billing Exports */}
+                <div className="grid-2">
+                  <div className="card">
+                    <h3 className="card-title">{lang === 'hi' ? 'शहर और ज़ोन कवरेज' : 'City & Zone Coverage'}</h3>
+                    {zoneRows.length === 0 ? (
+                      <div className="empty-state">{lang === 'hi' ? 'अभी कोई ज़ोन डेटा उपलब्ध नहीं है।' : 'No active zone deployment data yet.'}</div>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                        {zoneRows.map((z) => {
+                          const pct = allVehicles.length > 0 ? Math.round((z.total / allVehicles.length) * 100) : 0;
+                          return (
+                            <div key={z.label} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5 }}>
+                                <strong>{z.label}</strong>
+                                <span style={{ color: 'var(--text-muted)' }}>{z.running} running / {z.total} total ({pct}%)</span>
+                              </div>
+                              <div style={{ height: 7, borderRadius: 999, background: 'var(--light-mauve)', overflow: 'hidden' }}>
+                                <div style={{ width: `${pct}%`, height: '100%', borderRadius: 999, background: 'linear-gradient(90deg, var(--primary-mauve), var(--accent-coral))' }} />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="card">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                      <h3 className="card-title" style={{ margin: 0 }}>{lang === 'hi' ? 'बिलिंग और क्रेडिट सारांश' : 'Billing & Invoice Reports'}</h3>
+                      <span className="badge badge-purple">{Number(creditData.credit_balance || 0).toLocaleString('en-IN')} Credits</span>
+                    </div>
+                    {invoiceList.length === 0 ? (
+                      <div className="empty-state">{lang === 'hi' ? 'अभी कोई इनवॉइस नहीं बना है।' : 'No invoices generated yet.'}</div>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                        {invoiceList.slice(0, 4).map((inv) => (
+                          <div key={inv.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 10, border: '1px solid var(--border)', background: 'var(--surface-muted)' }}>
+                            <div style={{ fontSize: 12 }}>
+                              <strong>{inv.invoice_number}</strong> · {formatCurrency(inv.total_amount)}
+                              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                                Paid: {formatCurrency(inv.paid_amount)} · Due: {formatDate(inv.due_date)}
+                              </div>
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                              <ApprovalBadge status={inv.status} />
+                              <button type="button" className="btn btn-sm" onClick={() => triggerDownload(`/api/client/invoices/${inv.id}/download`)}>
+                                Download
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
+          {tab === 'home' && !summary && !error && <ClientHomeSkeleton />}
+
           {tab === 'home' && summary && (
             <div key="client-home" className="client-tab-pane" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div className="dash-welcome-bar">
@@ -533,10 +888,18 @@ export default function ClientPortal({ onSwitchPortal }) {
                   <div style={{ fontSize: 'clamp(16px, 4vw, 19px)', fontWeight: 800, color: '#ffffff' }}>
                     {ct.welcomePrefix} {client?.brand_name || client?.company_name || 'Advertiser'}
                   </div>
+                  <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.84)', marginTop: 3 }}>
+                    {[
+                      client?.company_name,
+                      client?.client_code,
+                      client?.business_category,
+                      client?.mobile || client?.email
+                    ].filter(Boolean).join(' · ')}
+                  </div>
                 </div>
                 <div className="client-welcome-actions" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <button type="button" className="btn btn-sm" style={{ background: '#ffffff', color: '#542B4B', borderColor: '#ffffff' }} onClick={() => selectClientTab('map')}>{ct.btnLiveMap}</button>
-                  <button type="button" className="btn btn-sm" style={{ background: 'rgba(255,255,255,0.14)', color: '#ffffff', borderColor: 'rgba(255,255,255,0.28)' }} onClick={() => selectClientTab('campaigns')}>{ct.btnInspectVehicles}</button>
+                  <button type="button" className="btn btn-sm" style={{ background: '#ffffff', color: '#542B4B', borderColor: '#ffffff' }} onClick={() => selectClientTab('book')}>+ {ct.tabs.bookFull}</button>
+                  <button type="button" className="btn btn-sm" style={{ background: 'rgba(255,255,255,0.16)', color: '#ffffff', borderColor: 'rgba(255,255,255,0.32)' }} onClick={() => selectClientTab('map')}>{ct.btnLiveMap}</button>
                 </div>
               </div>
 
@@ -1010,7 +1373,7 @@ export default function ClientPortal({ onSwitchPortal }) {
                       onClick={() => openVehicleDetailPage(v.assignment_id, 'map')}
                     >
                       <div style={{ minWidth: 0, textAlign: 'left' }}>
-                        <div className="client-ov-item-title">{v.masked_identifier} · {v.active_campaign_name}</div>
+                        <div className="client-ov-item-title">{v.registration_number || v.masked_identifier} · {v.active_campaign_name}</div>
                         <div className="client-ov-item-sub">{v.operating_zone || v.city} · {formatDateTime(v.last_gps_at)}</div>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
@@ -1058,7 +1421,7 @@ export default function ClientPortal({ onSwitchPortal }) {
                         <strong>Showing all {camp.vehicles.length} assigned vehicles</strong>
                       </div>
                     </div>
-                    <div className="client-date-bar" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                    <div className="client-date-bar" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                       <ApprovalBadge status={camp.status} />
                       <button type="button" className="btn btn-sm" onClick={() => triggerDownload(`/api/client/campaigns/${camp.id}/report`)}>Export CSV</button>
                     </div>
@@ -1074,7 +1437,6 @@ export default function ClientPortal({ onSwitchPortal }) {
                           <th>Ad Status</th>
                           <th>Ad Dates</th>
                           <th>Active Days</th>
-                          <th>Cover Verified</th>
                           <th>GPS Freshness & Last Update</th>
                           <th>Inspect</th>
                         </tr>
@@ -1083,12 +1445,14 @@ export default function ClientPortal({ onSwitchPortal }) {
                         {camp.vehicles.map((v, idx) => (
                           <tr key={v.assignment_id}>
                             <td>{idx + 1}</td>
-                            <td><strong>{v.masked_identifier}</strong><div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{v.creative_title}</div></td>
+                            <td>
+                              <strong>{v.registration_number || v.vehicle_code || v.masked_identifier}</strong>
+                              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{v.creative_title}</div>
+                            </td>
                             <td>{v.operating_zone || v.city}</td>
                             <td><AssignmentStatusBadge status={v.status} /></td>
                             <td style={{ fontSize: 12 }}>{formatDate(v.start_at)} → {formatDate(v.actual_end_at || v.planned_end_at)}</td>
                             <td><strong>{v.active_days}</strong> days</td>
-                            <td>{v.physical_verified ? <span className="badge badge-green">Verified</span> : <span className="badge badge-amber">Pending</span>}</td>
                             <td>
                               <GpsFreshnessBadge freshness={v.gps_freshness} />
                               <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>{formatDateTime(v.last_gps_at)}</div>

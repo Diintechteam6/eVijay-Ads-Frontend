@@ -217,7 +217,7 @@ export default function AdminCampaigns() {
         />
 
         {actionPage.detailLoading || !selected ? (
-          <AdminLoader label={`Loading ${c.name} creatives & fleet...`} />
+          <AdminLoader variant="detail" label={`Loading ${c.name} creatives & fleet...`} />
         ) : (
           <div className="card">
             <div className="grid-2">
