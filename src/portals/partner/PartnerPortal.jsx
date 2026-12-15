@@ -182,6 +182,8 @@ export default function PartnerPortal({ onSwitchPortal }) {
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
   const [authMsg, setAuthMsg] = useState('');
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
 
   const [regForm, setRegForm] = useState({
     full_name: '',
@@ -279,13 +281,14 @@ export default function PartnerPortal({ onSwitchPortal }) {
     if (!session) return;
     try {
       setError('');
-      const [a, e, p, t, m, br] = await Promise.all([
+      const [a, e, p, t, m, br, nt] = await Promise.all([
         apiRequest('PARTNER', '/api/partner/ads'),
         apiRequest('PARTNER', '/api/partner/earnings'),
         apiRequest('PARTNER', '/api/partner/profile'),
         apiRequest('PARTNER', '/api/partner/tickets'),
         apiRequest('PARTNER', '/api/partner/marketplace').catch(() => ({ listings: [] })),
-        apiRequest('PARTNER', '/api/partner/broadcasts').catch(() => ({ broadcasts: [] }))
+        apiRequest('PARTNER', '/api/partner/broadcasts').catch(() => ({ broadcasts: [] })),
+        apiRequest('PARTNER', '/api/notifications').catch(() => ({ notifications: [], unread_count: 0 }))
       ]);
       setAdsData(a);
       setEarningsData(e);
@@ -293,10 +296,12 @@ export default function PartnerPortal({ onSwitchPortal }) {
       setTicketsData(t);
       setBackendListings(m?.listings || []);
       setBroadcasts(br?.broadcasts || []);
+      setNotifications(nt?.notifications || []);
+      setUnreadCount(Number(nt?.unread_count || 0));
     } catch (err) {
       setError(err.message);
     }
-  }, [session]);
+  }, [session, setNotifications, setUnreadCount]);
 
   useEffect(() => {
     if (!session) return;
@@ -307,8 +312,9 @@ export default function PartnerPortal({ onSwitchPortal }) {
       apiRequest('PARTNER', '/api/partner/profile'),
       apiRequest('PARTNER', '/api/partner/tickets'),
       apiRequest('PARTNER', '/api/partner/marketplace').catch(() => ({ listings: [] })),
-      apiRequest('PARTNER', '/api/partner/broadcasts').catch(() => ({ broadcasts: [] }))
-    ]).then(([a, e, p, t, m, br]) => {
+      apiRequest('PARTNER', '/api/partner/broadcasts').catch(() => ({ broadcasts: [] })),
+      apiRequest('PARTNER', '/api/notifications').catch(() => ({ notifications: [], unread_count: 0 }))
+    ]).then(([a, e, p, t, m, br, nt]) => {
       if (!active) return;
       setAdsData(a);
       setEarningsData(e);
@@ -316,12 +322,26 @@ export default function PartnerPortal({ onSwitchPortal }) {
       setTicketsData(t);
       setBackendListings(m?.listings || []);
       setBroadcasts(br?.broadcasts || []);
+      setNotifications(nt?.notifications || []);
+      setUnreadCount(Number(nt?.unread_count || 0));
       setError('');
     }).catch((err) => {
       if (active) setError(err.message);
     });
-    return () => { active = false; };
-  }, [session]);
+    const notifTimer = setInterval(() => {
+      apiRequest('PARTNER', '/api/notifications')
+        .then((nt) => {
+          if (!active) return;
+          setNotifications(nt?.notifications || []);
+          setUnreadCount(Number(nt?.unread_count || 0));
+        })
+        .catch(() => {});
+    }, 15000);
+    return () => {
+      active = false;
+      clearInterval(notifTimer);
+    };
+  }, [session, setNotifications, setUnreadCount]);
 
   useEffect(() => {
     if (!session || typeof navigator === 'undefined' || !navigator.geolocation) return;
@@ -1045,7 +1065,7 @@ export default function PartnerPortal({ onSwitchPortal }) {
                       <option value="TAXI_CAB">{t.catTaxi}</option>
                     </select>
                   </div>
-                  <div className="field"><label>{t.regNumberLbl}</label><input className="input" required value={regForm.registration_number} onChange={(e) => setRegForm({ ...regForm, registration_number: e.target.value })} placeholder={t.regNumberPh} /></div>
+                  <div className="field"><label>{t.regNumberLbl}</label><input className="input" required style={{ textTransform: 'uppercase' }} value={regForm.registration_number} onChange={(e) => setRegForm({ ...regForm, registration_number: e.target.value.toUpperCase() })} placeholder={t.regNumberPh} /></div>
                   <div className="grid-2">
                     <div className="field"><label>{t.regCityLbl}</label><input className="input" required placeholder={t.regCityPh} value={regForm.city} onChange={(e) => setRegForm({ ...regForm, city: e.target.value })} /></div>
                     <div className="field"><label>{t.regZoneLbl}</label><input className="input" placeholder={t.regZonePh} value={regForm.operating_zone} onChange={(e) => setRegForm({ ...regForm, operating_zone: e.target.value })} /></div>
@@ -1060,12 +1080,6 @@ export default function PartnerPortal({ onSwitchPortal }) {
                     }} /></div>
                   </div>
                   <div className="field"><label>{t.regPassCreateLbl}</label><input className="input" type="password" required value={regForm.password} onChange={(e) => setRegForm({ ...regForm, password: e.target.value })} placeholder={t.regPassCreatePh} /></div>
-                  <div style={{ background: '#FCE8E2', padding: 10, borderRadius: 8, fontSize: 'var(--fs-xs)', marginBottom: 12 }}>
-                    <label style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
-                      <input type="checkbox" checked={regForm.gps_consent_given} onChange={(e) => setRegForm({ ...regForm, gps_consent_given: e.target.checked })} />
-                      <span>{t.gpsConsentText}</span>
-                    </label>
-                  </div>
                   <button
                     type="submit"
                     className="btn"
@@ -1214,15 +1228,17 @@ export default function PartnerPortal({ onSwitchPortal }) {
                 <button
                   type="button"
                   aria-label="Notifications"
-                  onClick={() => goTo('bookings')}
-                  style={{ position: 'relative', border: 'none', background: '#f3f7f4', borderRadius: '50%', width: 28, height: 28, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: '#111827' }}
+                  onClick={() => goTo('notifications')}
+                  style={{ position: 'relative', border: 'none', background: '#f3f7f4', borderRadius: '50%', width: 32, height: 32, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: '#111827' }}
                 >
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
                     <path d="M13.73 21a2 2 0 0 1-3.46 0" />
                   </svg>
-                  {ticketsData.tickets.length > 0 && (
-                    <span style={{ position: 'absolute', top: 2, right: 3, width: 6, height: 6, borderRadius: '50%', background: '#dc2626', border: '1px solid #fff' }} />
+                  {unreadCount > 0 && (
+                    <span style={{ position: 'absolute', top: -3, right: -4, minWidth: 16, height: 16, padding: '0 4px', borderRadius: 999, background: '#dc2626', color: '#fff', fontSize: 10, fontWeight: 800, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: '1.5px solid #fff' }}>
+                      {unreadCount}
+                    </span>
                   )}
                 </button>
 
@@ -1263,7 +1279,11 @@ export default function PartnerPortal({ onSwitchPortal }) {
                   <polyline points="12 19 5 12 12 5" />
                 </svg>
               </button>
-              <strong style={{ fontSize: 'var(--fs-xl)', color: '#ffffff' }}>{pageTitles[activePage] || 'eVijay'}</strong>
+              <strong style={{ fontSize: 'var(--fs-xl)', color: '#ffffff' }}>
+                {activePage === 'notifications'
+                  ? (lang === 'hi' ? 'सूचनाएं (Notifications)' : 'Notifications')
+                  : (pageTitles[activePage] || 'eVijay')}
+              </strong>
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -2315,6 +2335,71 @@ export default function PartnerPortal({ onSwitchPortal }) {
                   <span>{t.logoutBtn}</span>
                 </button>
               </div>
+            </div>
+          )}
+
+          {/* SUB-PAGE: NOTIFICATIONS */}
+          {activePage === 'notifications' && (
+            <div className="card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: 8, borderBottom: '1px solid var(--border-subtle)' }}>
+                <strong style={{ fontSize: 'var(--fs-md)', color: '#0f172a' }}>
+                  {lang === 'hi' ? `सूचनाएं (${unreadCount} नई)` : `All Notifications (${unreadCount} unread)`}
+                </strong>
+                {unreadCount > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => {
+                      apiRequest('PARTNER', '/api/notifications/read-all', { method: 'POST' }).catch(() => {});
+                      setNotifications((prev) => prev.map((x) => ({ ...x, is_read: true })));
+                      setUnreadCount(0);
+                    }}
+                  >
+                    {lang === 'hi' ? 'सभी पढ़ा हुआ मार्क करें' : 'Mark all read'}
+                  </button>
+                )}
+              </div>
+              {notifications.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '24px 8px', color: '#64748b', fontSize: 'var(--fs-sm)' }}>
+                  {lang === 'hi' ? 'अभी कोई सूचना नहीं है।' : 'No notifications yet.'}
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {notifications.map((n) => (
+                    <button
+                      key={n.id}
+                      type="button"
+                      onClick={() => {
+                        if (!n.is_read) {
+                          apiRequest('PARTNER', `/api/notifications/${n.id}/read`, { method: 'POST' }).catch(() => {});
+                          setNotifications((prev) => prev.map((x) => (x.id === n.id ? { ...x, is_read: true } : x)));
+                          setUnreadCount((c) => Math.max(0, c - 1));
+                        }
+                        if (n.entity_type === 'campaign_broadcasts') goTo('home');
+                        else if (n.entity_type === 'support_tickets') goTo('bookings');
+                      }}
+                      style={{
+                        textAlign: 'left',
+                        width: '100%',
+                        padding: '12px',
+                        borderRadius: 12,
+                        border: `1px solid ${n.is_read ? '#e2e8f0' : '#f59e0b'}`,
+                        background: n.is_read ? '#ffffff' : '#fffbeb',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                        <strong style={{ fontSize: 'var(--fs-sm)', color: '#0f172a' }}>{n.title}</strong>
+                        {!n.is_read && <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#dc2626', flexShrink: 0 }} />}
+                      </div>
+                      <div style={{ fontSize: 'var(--fs-xs)', color: '#475569', marginTop: 4, lineHeight: 1.45 }}>{n.message}</div>
+                      {n.created_at && (
+                        <div style={{ fontSize: 10.5, color: '#94a3b8', marginTop: 6 }}>{formatDateTime(n.created_at)}</div>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>

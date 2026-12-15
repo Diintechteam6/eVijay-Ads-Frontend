@@ -38,7 +38,7 @@ const ROLE_META_BY_LANG = {
         'Real-time Google Maps GPS fleet tracking for your city',
         'Partner approvals, ad assignments & local support tickets'
       ],
-      route: '/admin'
+      route: '/cityAdmin'
     },
     stateadmin: {
       key: 'STATE_ADMIN',
@@ -142,7 +142,7 @@ const ROLE_META_BY_LANG = {
         'शहर की गाड़ियों की Google Maps पर लाइव GPS ट्रैकिंग',
         'पार्टनर स्वीकृति, विज्ञापन असाइनमेंट और लोकल सपोर्ट टिकट'
       ],
-      route: '/admin'
+      route: '/cityAdmin'
     },
     stateadmin: {
       key: 'STATE_ADMIN',
@@ -480,7 +480,7 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
         const isState = res.user?.role_code === 'STATE_ADMIN';
         const isArea = res.user?.role_code === 'AREA_MANAGER';
         saveStoredSession(isSuper ? 'SUPER_ADMIN' : (isState ? 'STATE_ADMIN' : (isArea ? 'AREA_MANAGER' : 'ADMIN')), res);
-        onNavigate(isSuper ? '/superAdmin' : (isState ? '/stateAdmin' : (isArea ? '/areaManager' : '/admin')));
+        onNavigate(isSuper ? '/superAdmin' : (isState ? '/stateAdmin' : (isArea ? '/areaManager' : '/cityAdmin')));
       }
     } catch (err) {
       setError(err.message);
@@ -766,7 +766,7 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
                           const isState = res.user?.role_code === 'STATE_ADMIN';
                           const isArea = res.user?.role_code === 'AREA_MANAGER';
                           saveStoredSession(isState ? 'STATE_ADMIN' : (isArea ? 'AREA_MANAGER' : 'ADMIN'), res);
-                          onNavigate(res.user?.role_code === 'SUPER_ADMIN' ? '/superAdmin' : (isState ? '/stateAdmin' : (isArea ? '/areaManager' : '/admin')));
+                          onNavigate(res.user?.role_code === 'SUPER_ADMIN' ? '/superAdmin' : (isState ? '/stateAdmin' : (isArea ? '/areaManager' : '/cityAdmin')));
                         }
                       }}
                       onError={(errMsg) => setError(errMsg)}
@@ -957,7 +957,7 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
                       </div>
                       <div className="field">
                         <label>{ui.regNoLbl}</label>
-                        <input className="input" required placeholder="UP32ER7788" value={regForm.registration_number} onChange={(e) => setRegForm({ ...regForm, registration_number: e.target.value })} />
+                        <input className="input" required style={{ textTransform: 'uppercase' }} placeholder="UP32ER7788" value={regForm.registration_number} onChange={(e) => setRegForm({ ...regForm, registration_number: e.target.value.toUpperCase() })} />
                       </div>
                     </div>
                     <div className="field">
@@ -1015,16 +1015,6 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
                           }}
                         />
                       </div>
-                    </div>
-                    <div style={{ background: 'var(--light-pink)', border: '1px solid var(--secondary-peach)', padding: 10, borderRadius: 9, fontSize: 11.5, marginBottom: 12 }}>
-                      <label style={{ display: 'flex', gap: 6, alignItems: 'flex-start', cursor: 'pointer' }}>
-                        <input
-                          type="checkbox"
-                          checked={regForm.gps_consent_given}
-                          onChange={(e) => setRegForm({ ...regForm, gps_consent_given: e.target.checked })}
-                        />
-                        <span>{ui.gpsConsent}</span>
-                      </label>
                     </div>
                     <button type="submit" className="btn btn-mauve" style={{ width: '100%', padding: 12, fontSize: 14 }} disabled={loading}>
                       {loading ? ui.submitting : ui.regSubmit}

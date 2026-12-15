@@ -915,6 +915,7 @@ export default function AdminPartnersVehicles({ mode = 'partners', onOpenPartner
                   <input
                     className="input"
                     required
+                    style={{ textTransform: 'uppercase' }}
                     value={newPartner.registration_number}
                     onChange={(e) => setNewPartner({ ...newPartner, registration_number: e.target.value.toUpperCase() })}
                     placeholder="UP32ER9999"

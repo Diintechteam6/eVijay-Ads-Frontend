@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { apiRequest, clearStoredSession, getStoredSession } from '../../lib/api';
+import { useCallback, useEffect, useState } from 'react';
+import { apiRequest, clearStoredSession, formatDateTime, getStoredSession } from '../../lib/api';
 import AdminOverview from './AdminOverview';
 import AdminClients from './AdminClients';
 import AdminCampaigns from './AdminCampaigns';
@@ -18,12 +18,16 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
   const isAreaManagerPortal = portalMode === 'areamanager';
   const isCityAdminPortal = !isSuperAdminPortal && !isStateAdminPortal && !isAreaManagerPortal;
   const [activeTab, setActiveTab] = useState(() => (isCityAdminPortal ? 'city-dashboard' : 'overview'));
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [pendingPartnerCount, setPendingPartnerCount] = useState(0);
+  const [notifOpen, setNotifOpen] = useState(false);
   const basePortalPath = isSuperAdminPortal
     ? '/superAdmin'
-    : (isStateAdminPortal ? '/stateAdmin' : (isAreaManagerPortal ? '/areaManager' : '/admin'));
+    : (isStateAdminPortal ? '/stateAdmin' : (isAreaManagerPortal ? '/areaManager' : '/cityAdmin'));
   const loginPortalPath = isSuperAdminPortal
     ? '/superAdmin/login'
-    : (isStateAdminPortal ? '/stateAdmin/login' : (isAreaManagerPortal ? '/areaManager/login' : '/admin/login'));
+    : (isStateAdminPortal ? '/stateAdmin/login' : (isAreaManagerPortal ? '/areaManager/login' : '/cityAdmin/login'));
   const sessionMatchesPortal = Boolean(
     session?.access_token &&
     session?.user && (
@@ -42,6 +46,66 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
       onSwitchPortal(loginPortalPath);
     }
   }, [sessionMatchesPortal, loginPortalPath, onSwitchPortal]);
+
+  const loadNotifications = useCallback(async () => {
+    if (!sessionMatchesPortal) return;
+    try {
+      const [notifRes, ovRes] = await Promise.all([
+        apiRequest('ADMIN', '/api/notifications'),
+        apiRequest('ADMIN', '/api/admin/overview').catch(() => null)
+      ]);
+      setNotifications(notifRes.notifications || []);
+      setUnreadCount(Number(notifRes.unread_count || 0));
+      if (ovRes?.partners) {
+        setPendingPartnerCount(Number(ovRes.partners.pending_approvals || 0));
+      }
+    } catch {
+      // ignore transient poll errors
+    }
+  }, [sessionMatchesPortal]);
+
+  useEffect(() => {
+    if (!sessionMatchesPortal) return undefined;
+    const initTimer = setTimeout(loadNotifications, 0);
+    const timer = setInterval(loadNotifications, 15000);
+    return () => {
+      clearTimeout(initTimer);
+      clearInterval(timer);
+    };
+  }, [sessionMatchesPortal, loadNotifications]);
+
+  async function handleNotificationClick(n) {
+    if (!n.is_read) {
+      apiRequest('ADMIN', `/api/notifications/${n.id}/read`, { method: 'POST' }).catch(() => {});
+      setNotifications((prev) => prev.map((item) => (item.id === n.id ? { ...item, is_read: true } : item)));
+      setUnreadCount((c) => Math.max(0, c - 1));
+    }
+    setNotifOpen(false);
+    if (n.entity_type === 'partners') {
+      if (isCityAdminPortal) {
+        setActiveTab('rides');
+      } else {
+        setActiveTab('partners');
+      }
+      if (partnerDetailId) {
+        onSwitchPortal(basePortalPath);
+      }
+    } else if (n.entity_type === 'campaign_broadcasts') {
+      setActiveTab('campaigns');
+    } else if (n.entity_type === 'support_tickets') {
+      setActiveTab(isCityAdminPortal ? 'service' : 'support');
+    }
+  }
+
+  async function handleMarkAllRead() {
+    try {
+      await apiRequest('ADMIN', '/api/notifications/read-all', { method: 'POST' });
+      setNotifications((prev) => prev.map((item) => ({ ...item, is_read: true })));
+      setUnreadCount(0);
+    } catch {
+      // ignore
+    }
+  }
 
   async function handleLogout() {
     try {
@@ -212,6 +276,26 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
                 >
                   <span style={{ display: 'inline-flex', opacity: currentTab === item.id ? 1 : 0.78 }}>{navIcons[item.id]}</span>
                   <span>{item.label}</span>
+                  {(item.id === 'partners' || item.id === 'rides') && pendingPartnerCount > 0 && (
+                    <span
+                      style={{
+                        marginLeft: 'auto',
+                        background: '#EF4444',
+                        color: '#FFFFFF',
+                        borderRadius: 999,
+                        padding: '1px 7px',
+                        fontSize: 10.5,
+                        fontWeight: 800,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 3,
+                        lineHeight: 1.4
+                      }}
+                      title={`${pendingPartnerCount} pending approval(s)`}
+                    >
+                      🔔 {pendingPartnerCount}
+                    </span>
+                  )}
                 </button>
               </div>
             );
@@ -244,7 +328,7 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
             </strong>
             <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Every Ride, A Moving Advertisement.</span>
           </div>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', position: 'relative' }}>
             {user?.assigned_state && (
               <span className="badge badge-purple">🏛️ State: {user.assigned_state}</span>
             )}
@@ -255,6 +339,94 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
               <span className="badge badge-green">📌 Area: {user.assigned_zone}</span>
             )}
             <span className="badge badge-blue">{user?.role_code}</span>
+            <button
+              type="button"
+              className="btn btn-sm"
+              aria-label="Notifications"
+              onClick={() => {
+                setNotifOpen((o) => !o);
+                loadNotifications();
+              }}
+              style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 10px' }}
+            >
+              <span>🔔</span>
+              {unreadCount > 0 && (
+                <span
+                  style={{
+                    background: '#DC2626',
+                    color: '#FFFFFF',
+                    borderRadius: 999,
+                    padding: '1px 6px',
+                    fontSize: 10.5,
+                    fontWeight: 800,
+                    lineHeight: 1.3
+                  }}
+                >
+                  {unreadCount}
+                </span>
+              )}
+            </button>
+            {notifOpen && (
+              <div
+                style={{
+                  position: 'absolute',
+                  top: 'calc(100% + 8px)',
+                  right: 0,
+                  width: 340,
+                  maxWidth: '92vw',
+                  maxHeight: 420,
+                  overflowY: 'auto',
+                  background: '#FFFFFF',
+                  border: '1px solid var(--border)',
+                  borderRadius: 14,
+                  boxShadow: '0 16px 38px rgba(34, 17, 30, 0.16)',
+                  zIndex: 60,
+                  padding: 12
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, paddingBottom: 8, borderBottom: '1px solid var(--border)' }}>
+                  <strong style={{ fontSize: 13 }}>Notifications ({unreadCount} unread)</strong>
+                  {unreadCount > 0 && (
+                    <button type="button" className="btn btn-sm" onClick={handleMarkAllRead} style={{ fontSize: 11, padding: '3px 8px' }}>
+                      Mark all read
+                    </button>
+                  )}
+                </div>
+                {notifications.length === 0 ? (
+                  <div style={{ fontSize: 12.5, color: 'var(--text-muted)', padding: '14px 4px', textAlign: 'center' }}>
+                    No notifications yet.
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {notifications.map((n) => (
+                      <button
+                        key={n.id}
+                        type="button"
+                        onClick={() => handleNotificationClick(n)}
+                        style={{
+                          textAlign: 'left',
+                          width: '100%',
+                          padding: '9px 10px',
+                          borderRadius: 10,
+                          border: `1px solid ${n.is_read ? 'var(--border)' : '#F59E0B'}`,
+                          background: n.is_read ? '#FFFFFF' : '#FFFBEB',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                          <strong style={{ fontSize: 12, color: 'var(--text)' }}>{n.title}</strong>
+                          {!n.is_read && <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#DC2626', flexShrink: 0 }} />}
+                        </div>
+                        <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 3, lineHeight: 1.4 }}>{n.message}</div>
+                        {n.created_at && (
+                          <div style={{ fontSize: 10.5, color: 'var(--text-muted)', marginTop: 4 }}>{formatDateTime(n.created_at)}</div>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </header>
         <div className="content-pad">

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { apiRequest, formatCurrency, formatDate } from '../../lib/api';
+import { apiRequest, formatCurrency, formatDate, getStoredSession } from '../../lib/api';
 import { createPortalSocket } from '../../lib/socket';
 import { GpsFreshnessBadge } from '../../components/Badges';
 import { AdminLoader } from '../../components/AdminUi';
@@ -9,6 +9,13 @@ export default function AdminOverview({ onNavigate }) {
   const [overview, setOverview] = useState(null);
   const [vehicles, setVehicles] = useState([]);
   const [loading, setLoading] = useState(true);
+  const currentUser = getStoredSession('ADMIN')?.user;
+  const roleCode = currentUser?.role_code;
+  const isSuperAdmin = roleCode === 'SUPER_ADMIN';
+  const isStateAdmin = roleCode === 'STATE_ADMIN';
+  const isAreaManager = roleCode === 'AREA_MANAGER';
+  const isCityAdmin = !isSuperAdmin && !isStateAdmin && !isAreaManager;
+  const showCityFilter = isSuperAdmin || isStateAdmin;
   const [cityFilter, setCityFilter] = useState('');
   const [selectedVehicle, setSelectedVehicle] = useState(null);
   const [error, setError] = useState('');
@@ -80,7 +87,90 @@ export default function AdminOverview({ onNavigate }) {
   if (loading && !overview) return <AdminLoader variant="overview" label="Fetching live fleet telemetry, GPS health & alerts..." />;
   if (!overview) return null;
 
-  const { clients, partners, vehicles: vs, campaigns, financials, alerts } = overview;
+  const { clients, partners, vehicles: vs, campaigns, financials, alerts, staff = {} } = overview;
+
+  const controlCards = isSuperAdmin
+    ? [
+        { id: 'state-admins', label: 'State Admins', icon: '🏛️', value: staff.state_admins ?? 0, hint: 'Manage state heads' },
+        { id: 'city-admins', label: 'City Admins', icon: '🏙️', value: staff.city_admins ?? 0, hint: 'Manage city admins' },
+        { id: 'area-admins', label: 'Area Admins', icon: '📌', value: staff.area_managers ?? 0, hint: 'Manage area managers' },
+        { id: 'clients', label: 'Clients', icon: '🏢', value: clients.total, hint: `${clients.active} active` },
+        { id: 'partners', label: 'Partner', icon: '🛺', value: partners.total, hint: `${partners.pending_approvals} pending` },
+        { id: 'campaigns', label: 'Campaigns', icon: '📢', value: campaigns.active, hint: `${campaigns.total} total` },
+        { id: 'vehicles', label: 'GPS Map', icon: '🛰️', value: vs.gps_online, hint: `${vs.total} vehicles` },
+        { id: 'pricing', label: 'City Pricing', icon: '💰', value: 'Rates', hint: 'Ad space pricing' },
+        { id: 'assignments', label: 'Ad Assignments', icon: '📋', value: vs.active_ads, hint: 'Running ads' },
+        { id: 'support', label: 'Support', icon: '🎫', value: alerts.unresolved_tickets, hint: 'Open tickets' },
+        { id: 'finance', label: 'Earnings & Billing', icon: '💳', value: formatCurrency(financials.campaign_revenue), hint: 'Invoices & payouts' },
+        { id: 'settings', label: 'Settings & Audit', icon: '⚙️', value: 'System', hint: 'Platform config' }
+      ]
+    : isStateAdmin
+      ? [
+          { id: 'city-admins', label: 'City Admins', icon: '🏙️', value: staff.city_admins ?? 0, hint: currentUser?.assigned_state || 'State' },
+          { id: 'area-admins', label: 'Area Managers', icon: '📌', value: staff.area_managers ?? 0, hint: 'Zone managers' },
+          { id: 'clients', label: 'Clients', icon: '🏢', value: clients.total, hint: `${clients.active} active` },
+          { id: 'partners', label: 'Partners', icon: '🛺', value: partners.total, hint: `${partners.pending_approvals} pending` },
+          { id: 'campaigns', label: 'Campaigns', icon: '📢', value: campaigns.active, hint: `${campaigns.total} total` },
+          { id: 'vehicles', label: 'GPS Map', icon: '🛰️', value: vs.gps_online, hint: `${vs.total} vehicles` },
+          { id: 'pricing', label: 'City Pricing', icon: '💰', value: 'Rates', hint: 'City ad pricing' },
+          { id: 'assignments', label: 'Ad Assignments', icon: '📋', value: vs.active_ads, hint: 'Running ads' },
+          { id: 'support', label: 'Support', icon: '🎫', value: alerts.unresolved_tickets, hint: 'Open tickets' },
+          { id: 'finance', label: 'Earnings & Billing', icon: '💳', value: formatCurrency(financials.campaign_revenue), hint: 'Billing & payouts' }
+        ]
+      : isCityAdmin
+        ? [
+            { id: 'area-manager', label: 'Area Manager', icon: '📌', value: staff.area_managers ?? 0, hint: currentUser?.assigned_city || 'City' },
+            { id: 'areas', label: 'Areas', icon: '🗺️', value: 'Zones', hint: 'City coverage' },
+            { id: 'campaigns', label: 'Campaigns', icon: '📢', value: campaigns.active, hint: `${campaigns.total} total` },
+            { id: 'rides', label: 'Rides', icon: '🛺', value: vs.total, hint: `${partners.pending_approvals} pending` },
+            { id: 'service', label: 'Service', icon: '🎫', value: alerts.unresolved_tickets, hint: 'Open tickets' },
+            { id: 'payment', label: 'Payment', icon: '💳', value: formatCurrency(financials.partner_payable), hint: 'Partner payouts' },
+            { id: 'reports', label: 'Reports', icon: '📊', value: `${vs.gps_online} Live`, hint: 'City reports' },
+            { id: 'city-setting', label: 'City Setting', icon: '⚙️', value: currentUser?.assigned_city || 'City', hint: 'City config' }
+          ]
+        : [
+            { id: 'clients', label: 'Clients', icon: '🏢', value: clients.total, hint: currentUser?.assigned_zone || 'Area' },
+            { id: 'partners', label: 'Partner', icon: '🛺', value: partners.total, hint: `${partners.pending_approvals} pending` },
+            { id: 'campaigns', label: 'Campaigns', icon: '📢', value: campaigns.active, hint: `${campaigns.total} total` },
+            { id: 'vehicles', label: 'GPS Map', icon: '🛰️', value: vs.gps_online, hint: `${vs.total} vehicles` },
+            { id: 'pricing', label: 'City Pricing', icon: '💰', value: 'Rates', hint: 'Area rates' },
+            { id: 'assignments', label: 'Ad Assignments', icon: '📋', value: vs.active_ads, hint: 'Running ads' },
+            { id: 'support', label: 'Support', icon: '🎫', value: alerts.unresolved_tickets, hint: 'Open tickets' },
+            { id: 'finance', label: 'Earnings & Billing', icon: '💳', value: formatCurrency(financials.partner_payable), hint: 'Payouts & ledger' }
+          ];
+
+  const welcomeTitle = isSuperAdmin
+    ? 'Super Admin Command Center'
+    : isStateAdmin
+      ? `State Command Center · ${currentUser?.assigned_state || 'State'}`
+      : isCityAdmin
+        ? `City Command Center · ${currentUser?.assigned_city || 'City'}`
+        : `Area Command Center · ${currentUser?.assigned_zone || currentUser?.assigned_city || 'Area'}`;
+
+  const welcomeSub = isSuperAdmin
+    ? 'Full platform governance: State/City/Area admins, clients, fleet GPS, pricing & financials.'
+    : isStateAdmin
+      ? 'State-wide oversight of City Admins, Area Managers, partners, campaigns & revenue.'
+      : isCityAdmin
+        ? 'Manage Area Managers, city areas, campaigns, rides, service & payments.'
+        : 'Manage partners, approvals, clients, live GPS & ad assignments in your assigned area.';
+
+  const primaryActions = isCityAdmin
+    ? [
+        { id: 'campaigns', label: 'Campaigns', primary: true },
+        { id: 'area-manager', label: 'Area Manager' },
+        { id: 'rides', label: 'Rides' },
+        { id: 'payment', label: 'Payment' }
+      ]
+    : [
+        { id: 'assignments', label: '+ Assign Advertisement', primary: true },
+        { id: 'partners', label: 'Partners' },
+        { id: 'pricing', label: 'City Pricing' },
+        { id: 'finance', label: 'Withdrawals' }
+      ];
+
+  const fleetTabId = isCityAdmin ? 'rides' : 'vehicles';
+  const partnersTabId = isCityAdmin ? 'rides' : 'partners';
 
   const cityPreset = ['Muzaffarpur', 'Lucknow', 'Gurugram', 'Delhi', 'Noida', 'Kanpur', 'Jaipur', 'Varanasi', 'Muzaffarnagar', 'Agra', 'Ghaziabad', 'Prayagraj'];
   const cityMap = new Map();
@@ -101,15 +191,58 @@ export default function AdminOverview({ onNavigate }) {
       {error && <div className="alert-banner alert-error">{error}</div>}
       <div className="dash-welcome-bar">
         <div>
-          <div style={{ fontSize: 18, fontWeight: 800, color: '#ffffff' }}>Operations Command Center</div>
-          <div style={{ fontSize: 12.5, color: '#FCE8E2', marginTop: 3 }}>
-            Live fleet telemetry, city-wise ad spaces, driver wallets & advertiser revenue in one structured view.
-          </div>
+          <div style={{ fontSize: 18, fontWeight: 800, color: '#ffffff' }}>{welcomeTitle}</div>
+          <div style={{ fontSize: 12.5, color: '#FCE8E2', marginTop: 3 }}>{welcomeSub}</div>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" className="btn btn-sm" style={{ background: '#ffffff', color: '#542B4B', borderColor: '#ffffff' }} onClick={() => onNavigate('assignments')}>+ Assign Advertisement</button>
-          <button type="button" className="btn btn-sm" style={{ background: 'rgba(255,255,255,0.14)', color: '#ffffff', borderColor: 'rgba(255,255,255,0.28)' }} onClick={() => onNavigate('pricing')}>City Pricing</button>
-          <button type="button" className="btn btn-sm" style={{ background: 'rgba(255,255,255,0.14)', color: '#ffffff', borderColor: 'rgba(255,255,255,0.28)' }} onClick={() => onNavigate('finance')}>Withdrawals</button>
+          {primaryActions.map((act) => (
+            <button
+              key={act.id}
+              type="button"
+              className="btn btn-sm"
+              style={act.primary
+                ? { background: '#ffffff', color: '#542B4B', borderColor: '#ffffff' }
+                : { background: 'rgba(255,255,255,0.14)', color: '#ffffff', borderColor: 'rgba(255,255,255,0.28)' }}
+              onClick={() => onNavigate(act.id)}
+            >
+              {act.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Role-Specific Controls & Quick Access */}
+      <div className="card" style={{ padding: '12px 14px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+          <strong style={{ fontSize: 13, color: 'var(--text)' }}>Dashboard Controls ({controlCards.length})</strong>
+          <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Click any control to open</span>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 10 }}>
+          {controlCards.map((ctrl) => (
+            <button
+              key={ctrl.id}
+              type="button"
+              onClick={() => onNavigate(ctrl.id)}
+              style={{
+                textAlign: 'left',
+                padding: '10px 12px',
+                borderRadius: 12,
+                border: '1px solid var(--border)',
+                background: '#FFFFFF',
+                cursor: 'pointer',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 4,
+                transition: 'border-color 0.15s, transform 0.15s'
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>{ctrl.icon} {ctrl.label}</span>
+              </div>
+              <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--primary)' }}>{ctrl.value}</div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{ctrl.hint}</div>
+            </button>
+          ))}
         </div>
       </div>
 
@@ -166,12 +299,14 @@ export default function AdminOverview({ onNavigate }) {
               <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Real-time Google Maps tracking with Socket.IO live coordinate stream</div>
             </div>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <select className="select" style={{ width: 'auto', padding: '5px 10px', fontSize: 12 }} value={cityFilter} onChange={(e) => { setCityFilter(e.target.value); setSelectedVehicle(null); }}>
-                <option value="">All Cities ({vehicles.length})</option>
-                {cityOptions.map((ct) => (
-                  <option key={ct.label} value={ct.label}>{ct.label} ({ct.count})</option>
-                ))}
-              </select>
+              {showCityFilter && (
+                <select className="select" style={{ width: 'auto', padding: '5px 10px', fontSize: 12 }} value={cityFilter} onChange={(e) => { setCityFilter(e.target.value); setSelectedVehicle(null); }}>
+                  <option value="">All Cities ({vehicles.length})</option>
+                  {cityOptions.map((ct) => (
+                    <option key={ct.label} value={ct.label}>{ct.label} ({ct.count})</option>
+                  ))}
+                </select>
+              )}
               {selectedVehicle && (
                 <GpsFreshnessBadge freshness={selectedVehicle.gps_freshness} />
               )}
@@ -191,7 +326,7 @@ export default function AdminOverview({ onNavigate }) {
                 Today: <strong style={{ color: 'var(--primary-mauve)' }}>{Number(selectedVehicle.today_distance_km || 0).toFixed(2)} km</strong> ·{' '}
                 Ad: <strong>{selectedVehicle.ad_state}</strong> · Cover: <strong>{selectedVehicle.physical_cover_status}</strong>
               </div>
-              <button type="button" className="btn btn-sm btn-primary" onClick={() => onNavigate('vehicles')}>Inspect Fleet →</button>
+              <button type="button" className="btn btn-sm btn-primary" onClick={() => onNavigate(fleetTabId)}>Inspect Fleet →</button>
             </div>
           )}
         </div>
@@ -237,7 +372,7 @@ export default function AdminOverview({ onNavigate }) {
                   <strong>Red Button Ad Requests: {alerts.pending_ad_requests}</strong>
                   <div style={{ color: 'var(--text-muted)', fontSize: 12, marginTop: 2 }}>Partners waiting for ad assignment</div>
                 </div>
-                <button type="button" className="btn btn-sm" onClick={() => onNavigate('partners')}>Open Partners</button>
+                <button type="button" className="btn btn-sm" onClick={() => onNavigate(partnersTabId)}>{isCityAdmin ? 'Open Rides' : 'Open Partners'}</button>
               </div>
 
               <div className="alert-tile alert-tile-warn">

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { apiRequest, apiUrl, formatCurrency, uploadImageFile } from '../../lib/api';
+import { apiRequest, apiUrl, formatCurrency, getStoredSession, uploadImageFile } from '../../lib/api';
 import { ApprovalBadge } from '../../components/Badges';
 import { ActionMenu, AdminConfirmPage, AdminLatestFooter, AdminLoader, AdminSubPageHeader } from '../../components/AdminUi';
 import { getVisibleLatest } from '../../lib/adminHelpers';
@@ -460,10 +460,13 @@ export default function AdminClients() {
     );
   }
 
-  const clientCities = Array.from(new Set(clients.map((c) => c.city).filter(Boolean))).sort();
+  const currentAdmin = getStoredSession('ADMIN')?.user;
+  const isAreaManager = currentAdmin?.role_code === 'AREA_MANAGER';
+  const getLocationVal = (c) => (isAreaManager ? (c.area || currentAdmin?.assigned_zone || '') : (c.city || ''));
+  const clientLocations = Array.from(new Set(clients.map(getLocationVal).filter(Boolean))).sort();
   const filteredClients = clients.filter((c) => {
     if (categoryFilter && (c.business_category || 'All Others') !== categoryFilter) return false;
-    if (cityFilter && String(c.city || '').toLowerCase() !== cityFilter.toLowerCase()) return false;
+    if (cityFilter && String(getLocationVal(c)).toLowerCase() !== cityFilter.toLowerCase()) return false;
     if (statusFilter && c.status !== statusFilter) return false;
     return true;
   });
@@ -490,9 +493,9 @@ export default function AdminClients() {
             ))}
           </select>
           <select className="select" style={{ maxWidth: 170 }} value={cityFilter} onChange={(e) => setCityFilter(e.target.value)}>
-            <option value="">All Cities ({clientCities.length})</option>
-            {clientCities.map((ct) => (
-              <option key={ct} value={ct}>{ct}</option>
+            <option value="">{isAreaManager ? `All Areas (${clientLocations.length})` : `All Cities (${clientLocations.length})`}</option>
+            {clientLocations.map((loc) => (
+              <option key={loc} value={loc}>{loc}</option>
             ))}
           </select>
           <select className="select" style={{ maxWidth: 150 }} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
@@ -515,7 +518,7 @@ export default function AdminClients() {
                 <th>Client ID</th>
                 <th>Company</th>
                 <th>Contact</th>
-                <th>City</th>
+                <th>{isAreaManager ? 'Area' : 'City'}</th>
                 <th>Status</th>
                 <th>Category</th>
                 <th>Actions</th>
@@ -536,8 +539,10 @@ export default function AdminClients() {
                   </td>
                   <td>{c.contact_person}</td>
                   <td>
-                    {c.city ? (
-                      <span className="badge badge-purple">📍 {c.city}</span>
+                    {getLocationVal(c) ? (
+                      <span className={isAreaManager ? 'badge badge-green' : 'badge badge-purple'}>
+                        {isAreaManager ? `📌 ${getLocationVal(c)}` : `📍 ${getLocationVal(c)}`}
+                      </span>
                     ) : (
                       <span style={{ color: 'var(--text-muted)' }}>—</span>
                     )}

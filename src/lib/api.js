@@ -28,15 +28,21 @@ export function apiUrl(path) {
   return `${API_BASE_URL}${path.startsWith('/') ? path : `/${path}`}`;
 }
 
+const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
 export function getStoredSession(portal) {
   try {
     const key = resolveStorageKey(portal);
     if (!key) return null;
-    const raw = sessionStorage.getItem(key);
+    const raw = localStorage.getItem(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object' || !parsed.access_token || !parsed.user) {
-      sessionStorage.removeItem(key);
+      localStorage.removeItem(key);
+      return null;
+    }
+    if (parsed.expires_at && Date.now() > Number(parsed.expires_at)) {
+      localStorage.removeItem(key);
       return null;
     }
     return parsed;
@@ -49,21 +55,33 @@ export function saveStoredSession(portal, session) {
   const key = resolveStorageKey(portal);
   if (!key) return;
   try {
-    localStorage.removeItem(key);
+    sessionStorage.removeItem(key);
   } catch {
     // ignore
   }
   if (!session || !session.access_token) {
-    sessionStorage.removeItem(key);
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      // ignore
+    }
     return;
   }
-  sessionStorage.setItem(key, JSON.stringify(session));
+  const payload = {
+    ...session,
+    expires_at: session.expires_at || (Date.now() + SESSION_TTL_MS)
+  };
+  localStorage.setItem(key, JSON.stringify(payload));
 }
 
 export function clearStoredSession(portal) {
   const key = resolveStorageKey(portal);
   if (!key) return;
-  sessionStorage.removeItem(key);
+  try {
+    sessionStorage.removeItem(key);
+  } catch {
+    // ignore
+  }
   try {
     localStorage.removeItem(key);
   } catch {
