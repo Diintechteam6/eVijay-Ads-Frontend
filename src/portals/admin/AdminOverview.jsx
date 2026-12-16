@@ -217,7 +217,7 @@ export default function AdminOverview({ onNavigate }) {
           <strong style={{ fontSize: 13, color: 'var(--text)' }}>Dashboard Controls ({controlCards.length})</strong>
           <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Click any control to open</span>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 10 }}>
+        <div className="admin-controls-grid">
           {controlCards.map((ctrl) => (
             <button
               key={ctrl.id}

@@ -1,17 +1,6 @@
 import { useState } from 'react';
 import { apiRequest, formatCurrency } from '../../lib/api';
-
-const BOOKING_CITIES = [
-  'Muzaffarnagar',
-  'Lucknow',
-  'Delhi',
-  'Varanasi',
-  'Kanpur',
-  'Gurugram',
-  'Noida',
-  'Jaipur',
-  'Agra'
-];
+import { getCitiesForState, INDIA_STATES } from '../../lib/indiaLocations';
 
 const PLANS = [
   {
@@ -128,14 +117,17 @@ function RickshawPlacementPreview({ type = 'rear', size = 64 }) {
   );
 }
 
+let nextStateGroupId = 2;
+
 export default function ClientBookCampaign({
   lang = 'en',
+  defaultCity = '',
   onBooked,
   creditBalance = 0,
   onGoToAddMoney
 }) {
+  const city = String(defaultCity || '').trim() || 'Muzaffarnagar';
   const [mode, setMode] = useState('plan'); // plan | custom
-  const [city, setCity] = useState('Muzaffarnagar');
   const [selectedPlanId, setSelectedPlanId] = useState('growth');
   const [selectedLocs, setSelectedLocs] = useState(['rear', 'side']);
   const [vehiclesCount, setVehiclesCount] = useState(25);
@@ -144,6 +136,9 @@ export default function ClientBookCampaign({
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [errMsg, setErrMsg] = useState('');
+  const [showTargetModal, setShowTargetModal] = useState(false);
+  const [stateGroups, setStateGroups] = useState([{ id: 1, state: '', cityInput: '', cities: [] }]);
+  const [modalErr, setModalErr] = useState('');
 
   const isHi = lang === 'hi';
   const activePlan = PLANS.find((p) => p.id === selectedPlanId) || PLANS[1];
@@ -171,6 +166,70 @@ export default function ClientBookCampaign({
     setter(next);
   }
 
+  function handleOpenTargetModal() {
+    if (!hasEnoughCredits) {
+      setErrMsg(
+        isHi
+          ? `कैंपेन बुक करने के लिए पर्याप्त क्रेडिट्स नहीं हैं (उपलब्ध: ${availableCredits.toLocaleString('en-IN')}, आवश्यक: ${requiredCredits.toLocaleString('en-IN')})। कृपया पहले पैसे जोड़ें।`
+          : `Insufficient Ad Credits (Available: ${availableCredits.toLocaleString('en-IN')}, Required: ${requiredCredits.toLocaleString('en-IN')}). Please add money first.`
+      );
+      return;
+    }
+    setErrMsg('');
+    setModalErr('');
+    if (stateGroups.length === 0) {
+      setStateGroups([{ id: nextStateGroupId++, state: '', cityInput: '', cities: [] }]);
+    }
+    setShowTargetModal(true);
+  }
+
+  function handleStateChange(groupId, nextState) {
+    setModalErr('');
+    setStateGroups((prev) =>
+      prev.map((g) => (g.id === groupId ? { ...g, state: nextState, cityInput: '', cities: [] } : g))
+    );
+  }
+
+  function handleCityInputChange(groupId, nextCity) {
+    setModalErr('');
+    setStateGroups((prev) =>
+      prev.map((g) => (g.id === groupId ? { ...g, cityInput: nextCity } : g))
+    );
+  }
+
+  function handleAddCityToGroup(groupId) {
+    setModalErr('');
+    setStateGroups((prev) =>
+      prev.map((g) => {
+        if (g.id !== groupId) return g;
+        if (!g.state || !g.cityInput) {
+          setModalErr(isHi ? 'कृपया पहले State और City चुनें।' : 'Please select both State and City first.');
+          return g;
+        }
+        if (g.cities.includes(g.cityInput)) {
+          return { ...g, cityInput: '' };
+        }
+        return { ...g, cities: [...g.cities, g.cityInput], cityInput: '' };
+      })
+    );
+  }
+
+  function handleRemoveCityFromGroup(groupId, cityName) {
+    setStateGroups((prev) =>
+      prev.map((g) => (g.id === groupId ? { ...g, cities: g.cities.filter((c) => c !== cityName) } : g))
+    );
+  }
+
+  function handleAddStateGroup() {
+    setModalErr('');
+    setStateGroups((prev) => [...prev, { id: nextStateGroupId++, state: '', cityInput: '', cities: [] }]);
+  }
+
+  function handleRemoveStateGroup(groupId) {
+    setModalErr('');
+    setStateGroups((prev) => (prev.length > 1 ? prev.filter((g) => g.id !== groupId) : prev));
+  }
+
   async function handleBookSubmit() {
     if (!hasEnoughCredits) {
       setErrMsg(
@@ -180,9 +239,29 @@ export default function ClientBookCampaign({
       );
       return;
     }
+
+    const resolvedGroups = stateGroups.map((g) => {
+      const mergedCities = [...g.cities];
+      if (g.cityInput && !mergedCities.includes(g.cityInput)) {
+        mergedCities.push(g.cityInput);
+      }
+      return { state: g.state, cities: mergedCities };
+    });
+
+    if (resolvedGroups.length === 0 || resolvedGroups.some((g) => !g.state || g.cities.length === 0)) {
+      setModalErr(
+        isHi
+          ? 'हर State में कम से कम 1 City चुनना अनिवार्य है।'
+          : 'Please select a State and at least 1 City for each state block.'
+      );
+      return;
+    }
+
+    const bookingCityLabel = resolvedGroups.map((g) => `${g.cities.join(', ')} (${g.state})`).join(' | ');
     setSubmitting(true);
     setFeedback('');
     setErrMsg('');
+    setModalErr('');
     try {
       const titleTag = campaignTitle.trim() ? `${campaignTitle.trim()} · ` : '';
       let subject = '';
@@ -193,8 +272,8 @@ export default function ClientBookCampaign({
       let totalCost = activePlan.price;
 
       if (mode === 'plan') {
-        subject = `[Paid Campaign · ${city}] ${titleTag}${activePlan.name} Plan (${activePlan.vehicles} E-Rickshaws × ${activePlan.days} Days)`;
-        description = `Mode: Plan Mode | Plan: ${activePlan.name} | City: ${city} | Vehicles: ${activePlan.vehicles} | Duration: ${activePlan.days} Days | Locations: ${activePlan.locationsLabel} | Paid Credits: ${activePlan.price}`;
+        subject = `[Paid Campaign · ${bookingCityLabel}] ${titleTag}${activePlan.name} Plan (${activePlan.vehicles} E-Rickshaws × ${activePlan.days} Days)`;
+        description = `Mode: Plan Mode | Plan: ${activePlan.name} | Target Locations: ${bookingCityLabel} | Vehicles: ${activePlan.vehicles} | Duration: ${activePlan.days} Days | Ad Spaces: ${activePlan.locationsLabel} | Paid Credits: ${activePlan.price}`;
       } else {
         const locSummary = customLineItems
           .map((item) => `${item.summaryLabel}: ${formatCurrency(item.dailyRate)} × ${vehiclesCount} × ${daysCount} = ${formatCurrency(item.subtotal)}`)
@@ -203,14 +282,14 @@ export default function ClientBookCampaign({
         durationDays = daysCount;
         adLocations = customLineItems.map((item) => item.summaryLabel);
         totalCost = customTotal;
-        subject = `[Paid Campaign · ${city}] ${titleTag}Custom Plan (${vehiclesCount} E-Rickshaws × ${daysCount} Days)`;
-        description = `Mode: Custom Mode | City: ${city} | Vehicles: ${vehiclesCount} | Duration: ${daysCount} Days | Breakdown: ${locSummary} | Paid Credits: ${customTotal}`;
+        subject = `[Paid Campaign · ${bookingCityLabel}] ${titleTag}Custom Plan (${vehiclesCount} E-Rickshaws × ${daysCount} Days)`;
+        description = `Mode: Custom Mode | Target Locations: ${bookingCityLabel} | Vehicles: ${vehiclesCount} | Duration: ${daysCount} Days | Breakdown: ${locSummary} | Paid Credits: ${customTotal}`;
       }
 
       const res = await apiRequest('CLIENT', '/api/client/book-campaign', {
         method: 'POST',
         body: {
-          city,
+          city: bookingCityLabel,
           campaign_title: campaignTitle.trim() || `${mode === 'plan' ? activePlan.name : 'Custom'} Plan (${vehiclesNeeded} E-Rickshaws)`,
           vehicles_needed: vehiclesNeeded,
           duration_days: durationDays,
@@ -227,8 +306,11 @@ export default function ClientBookCampaign({
           : `Payment successful (${totalCost} Credits) & campaign request (${res.broadcast?.broadcast_code || 'Submitted'}) sent to Super Admin!`
       );
       setCampaignTitle('');
+      setShowTargetModal(false);
+      setStateGroups([{ id: nextStateGroupId++, state: '', cityInput: '', cities: [] }]);
       onBooked?.();
     } catch (err) {
+      setModalErr(err.message);
       setErrMsg(err.message);
     } finally {
       setSubmitting(false);
@@ -313,18 +395,9 @@ export default function ClientBookCampaign({
             </span>
           </div>
 
-          <div className="cb-city-wrap">
+          <div className="cb-city-wrap" style={{ paddingRight: 12 }}>
             <span className="cb-city-pin" aria-hidden="true">📍</span>
-            <select
-              className="cb-city-select"
-              value={city}
-              onChange={(e) => setCity(e.target.value)}
-              aria-label="Select City"
-            >
-              {BOOKING_CITIES.map((c) => (
-                <option key={c} value={c}>{c}</option>
-              ))}
-            </select>
+            <span className="cb-city-select" style={{ display: 'inline-block', paddingRight: 0, cursor: 'default' }}>{city}</span>
           </div>
         </div>
       </div>
@@ -566,7 +639,7 @@ export default function ClientBookCampaign({
                 type="button"
                 className="btn btn-primary cb-book-btn"
                 disabled={submitting}
-                onClick={handleBookSubmit}
+                onClick={handleOpenTargetModal}
               >
                 <span>📅</span>
                 <span>
@@ -605,6 +678,150 @@ export default function ClientBookCampaign({
           </div>
         </div>
       </div>
+      {showTargetModal && (
+        <div className="modal-backdrop">
+          <div className="modal-box" style={{ maxWidth: 580, maxHeight: '90vh', overflowY: 'auto' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <h3 style={{ margin: 0 }}>
+                {isHi ? 'कैंपेन के लिए State और City चुनें' : 'Select Target States & Cities'}
+              </h3>
+              <button type="button" className="btn btn-sm" onClick={() => setShowTargetModal(false)}>
+                {isHi ? 'बंद करें' : 'Close'}
+              </button>
+            </div>
+            <p style={{ fontSize: 12.5, color: 'var(--text-muted)', marginBottom: 12 }}>
+              {isHi
+                ? 'हर State में कम से कम 1 City चुनें। आप एक State में कई Cities और + Add State से कई States जोड़ सकते हैं।'
+                : 'Select at least 1 City for each State. Add multiple cities per state or click + Add State for more states.'}
+            </p>
+            {modalErr && <div className="alert-banner alert-error" style={{ marginBottom: 10 }}>{modalErr}</div>}
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 12 }}>
+              {stateGroups.map((group, idx) => {
+                const availCities = group.state ? getCitiesForState(group.state) : [];
+                return (
+                  <div
+                    key={group.id}
+                    style={{
+                      border: '1px solid var(--border)',
+                      borderRadius: 12,
+                      padding: 12,
+                      background: 'var(--surface-muted)'
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                      <strong style={{ fontSize: 12.5, color: '#542B4B' }}>
+                        {isHi ? `State #${idx + 1}` : `State #${idx + 1}`}
+                      </strong>
+                      {stateGroups.length > 1 && (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-danger"
+                          onClick={() => handleRemoveStateGroup(group.id)}
+                          style={{ padding: '2px 8px', fontSize: 11 }}
+                        >
+                          ✕ {isHi ? 'हटाएं' : 'Remove State'}
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="grid-2" style={{ gap: 10 }}>
+                      <div className="field" style={{ marginBottom: 0 }}>
+                        <label>{isHi ? 'State चुनें *' : 'State *'}</label>
+                        <select
+                          className="select"
+                          value={group.state}
+                          onChange={(e) => handleStateChange(group.id, e.target.value)}
+                        >
+                          <option value="">{isHi ? 'State चुनें' : 'Select State'}</option>
+                          {INDIA_STATES.map((st) => (
+                            <option key={st} value={st}>{st}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="field" style={{ marginBottom: 0 }}>
+                        <label>{isHi ? 'City चुनें *' : 'City *'}</label>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          <select
+                            className="select"
+                            value={group.cityInput}
+                            disabled={!group.state}
+                            onChange={(e) => handleCityInputChange(group.id, e.target.value)}
+                            style={{ flex: 1 }}
+                          >
+                            <option value="">{isHi ? 'City चुनें' : 'Select City'}</option>
+                            {availCities.map((ct) => (
+                              <option key={ct} value={ct}>{ct}</option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-mauve"
+                            disabled={!group.state || !group.cityInput}
+                            onClick={() => handleAddCityToGroup(group.id)}
+                            style={{ whiteSpace: 'nowrap' }}
+                          >
+                            + {isHi ? 'City' : 'Add City'}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    {group.cities.length > 0 && (
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
+                        {group.cities.map((ct) => (
+                          <span
+                            key={ct}
+                            className="badge badge-purple"
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 9px' }}
+                          >
+                            <span>📍 {ct}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveCityFromGroup(group.id, ct)}
+                              style={{ border: 'none', background: 'transparent', cursor: 'pointer', fontWeight: 800, color: '#542B4B', padding: 0 }}
+                              aria-label="Remove city"
+                            >
+                              ✕
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-start', marginBottom: 14 }}>
+              <button type="button" className="btn btn-sm btn-mauve" onClick={handleAddStateGroup}>
+                + {isHi ? 'और State जोड़ें' : 'Add Another State'}
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
+              <div style={{ fontSize: 12.5 }}>
+                <strong>{requiredCredits.toLocaleString('en-IN')} Credits</strong>
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button type="button" className="btn" onClick={() => setShowTargetModal(false)}>
+                  {isHi ? 'रद्द करें' : 'Cancel'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={submitting}
+                  onClick={handleBookSubmit}
+                >
+                  {submitting
+                    ? (isHi ? 'भेजा जा रहा है...' : 'Sending...')
+                    : (isHi ? 'Super Admin को भेजें →' : 'Send to Super Admin →')}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

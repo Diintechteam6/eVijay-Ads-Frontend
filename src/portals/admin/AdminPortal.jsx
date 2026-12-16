@@ -21,7 +21,9 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [pendingPartnerCount, setPendingPartnerCount] = useState(0);
+  const [pendingBroadcastCount, setPendingBroadcastCount] = useState(0);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const basePortalPath = isSuperAdminPortal
     ? '/superAdmin'
     : (isStateAdminPortal ? '/stateAdmin' : (isAreaManagerPortal ? '/areaManager' : '/cityAdmin'));
@@ -50,14 +52,18 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
   const loadNotifications = useCallback(async () => {
     if (!sessionMatchesPortal) return;
     try {
-      const [notifRes, ovRes] = await Promise.all([
+      const [notifRes, ovRes, brRes] = await Promise.all([
         apiRequest('ADMIN', '/api/notifications'),
-        apiRequest('ADMIN', '/api/admin/overview').catch(() => null)
+        apiRequest('ADMIN', '/api/admin/overview').catch(() => null),
+        apiRequest('ADMIN', '/api/admin/broadcasts').catch(() => null)
       ]);
       setNotifications(notifRes.notifications || []);
       setUnreadCount(Number(notifRes.unread_count || 0));
       if (ovRes?.partners) {
         setPendingPartnerCount(Number(ovRes.partners.pending_approvals || 0));
+      }
+      if (brRes?.broadcasts) {
+        setPendingBroadcastCount(brRes.broadcasts.filter((b) => b.status === 'PENDING_BROADCAST').length);
       }
     } catch {
       // ignore transient poll errors
@@ -237,10 +243,13 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
 
   return (
     <div className="portal-shell">
-      <aside className="sidebar">
+      {mobileNavOpen && (
+        <div className="admin-mobile-backdrop" onClick={() => setMobileNavOpen(false)} />
+      )}
+      <aside className={`sidebar${mobileNavOpen ? ' is-mobile-open' : ''}`}>
           <div className="sidebar-brand">
             <img src="/images/evijay-logo.jpg" alt="eVijay Ads" className="brand-logo-img" />
-            <div>
+            <div style={{ minWidth: 0, flex: 1 }}>
               <div className="sidebar-brand-title">eVijay Ads</div>
               <div className="sidebar-brand-sub">
                 {isSuperAdminPortal
@@ -254,6 +263,14 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
                         : 'City & Ops Admin'}
               </div>
             </div>
+            <button
+              type="button"
+              className="admin-mobile-close-btn"
+              aria-label="Close menu"
+              onClick={() => setMobileNavOpen(false)}
+            >
+              ✕
+            </button>
           </div>
         <div className="sidebar-nav">
           {navItems.map((item, idx) => {
@@ -269,6 +286,7 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
                   className={`nav-item ${currentTab === item.id ? 'active' : ''}`}
                   onClick={() => {
                     setActiveTab(item.id);
+                    setMobileNavOpen(false);
                     if (partnerDetailId) {
                       onSwitchPortal(basePortalPath);
                     }
@@ -276,7 +294,7 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
                 >
                   <span style={{ display: 'inline-flex', opacity: currentTab === item.id ? 1 : 0.78 }}>{navIcons[item.id]}</span>
                   <span>{item.label}</span>
-                  {(item.id === 'partners' || item.id === 'rides') && pendingPartnerCount > 0 && (
+                  {((item.id === 'partners' || item.id === 'rides') && pendingPartnerCount > 0) && (
                     <span
                       style={{
                         marginLeft: 'auto',
@@ -294,6 +312,26 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
                       title={`${pendingPartnerCount} pending approval(s)`}
                     >
                       🔔 {pendingPartnerCount}
+                    </span>
+                  )}
+                  {(item.id === 'campaigns' && pendingBroadcastCount > 0) && (
+                    <span
+                      style={{
+                        marginLeft: 'auto',
+                        background: '#EF4444',
+                        color: '#FFFFFF',
+                        borderRadius: 999,
+                        padding: '1px 7px',
+                        fontSize: 10.5,
+                        fontWeight: 800,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 3,
+                        lineHeight: 1.4
+                      }}
+                      title={`${pendingBroadcastCount} pending campaign request(s)`}
+                    >
+                      🔔 {pendingBroadcastCount}
                     </span>
                   )}
                 </button>
@@ -321,12 +359,20 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
       <main className="main-area">
         <header className="topbar">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="admin-mobile-menu-btn"
+              aria-label="Open menu"
+              onClick={() => setMobileNavOpen(true)}
+            >
+              ☰
+            </button>
             <strong style={{ fontSize: 16, color: 'var(--text)' }}>
               {partnerDetailId
                 ? 'Partner Profile & Support Requests'
                 : navItems.find((i) => i.id === activeTab)?.label || 'Admin Dashboard'}
             </strong>
-            <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Every Ride, A Moving Advertisement.</span>
+            <span className="admin-topbar-tagline" style={{ fontSize: 12, color: 'var(--text-muted)' }}>Every Ride, A Moving Advertisement.</span>
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', position: 'relative' }}>
             {user?.assigned_state && (
@@ -414,8 +460,46 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
                         }}
                       >
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                          <strong style={{ fontSize: 12, color: 'var(--text)' }}>{n.title}</strong>
-                          {!n.is_read && <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#DC2626', flexShrink: 0 }} />}
+                          <strong style={{ fontSize: 12, color: 'var(--text)', flex: 1 }}>{n.title}</strong>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
+                            {!n.is_read && <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#DC2626', flexShrink: 0 }} />}
+                            <span
+                              role="button"
+                              tabIndex={0}
+                              aria-label="Remove notification"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                apiRequest('ADMIN', `/api/notifications/${n.id}`, { method: 'DELETE' }).catch(() => {});
+                                setNotifications((prev) => prev.filter((x) => x.id !== n.id));
+                                if (!n.is_read) setUnreadCount((c) => Math.max(0, c - 1));
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.stopPropagation();
+                                  apiRequest('ADMIN', `/api/notifications/${n.id}`, { method: 'DELETE' }).catch(() => {});
+                                  setNotifications((prev) => prev.filter((x) => x.id !== n.id));
+                                  if (!n.is_read) setUnreadCount((c) => Math.max(0, c - 1));
+                                }
+                              }}
+                              style={{
+                                border: '1px solid var(--border)',
+                                background: '#f8fafc',
+                                color: '#64748b',
+                                borderRadius: '50%',
+                                width: 20,
+                                height: 20,
+                                fontSize: 10,
+                                fontWeight: 800,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                cursor: 'pointer',
+                                lineHeight: 1
+                              }}
+                            >
+                              ✕
+                            </span>
+                          </div>
                         </div>
                         <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 3, lineHeight: 1.4 }}>{n.message}</div>
                         {n.created_at && (

@@ -184,6 +184,7 @@ export default function PartnerPortal({ onSwitchPortal }) {
   const [authMsg, setAuthMsg] = useState('');
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [dismissedHomeOfferIds, setDismissedHomeOfferIds] = useState([]);
 
   const [regForm, setRegForm] = useState({
     full_name: '',
@@ -329,13 +330,19 @@ export default function PartnerPortal({ onSwitchPortal }) {
       if (active) setError(err.message);
     });
     const notifTimer = setInterval(() => {
-      apiRequest('PARTNER', '/api/notifications')
-        .then((nt) => {
-          if (!active) return;
-          setNotifications(nt?.notifications || []);
-          setUnreadCount(Number(nt?.unread_count || 0));
-        })
-        .catch(() => {});
+      Promise.all([
+        apiRequest('PARTNER', '/api/notifications').catch(() => null),
+        apiRequest('PARTNER', '/api/partner/broadcasts').catch(() => null)
+      ]).then(([nt, br]) => {
+        if (!active) return;
+        if (nt) {
+          setNotifications(nt.notifications || []);
+          setUnreadCount(Number(nt.unread_count || 0));
+        }
+        if (br) {
+          setBroadcasts(br.broadcasts || []);
+        }
+      });
     }, 15000);
     return () => {
       active = false;
@@ -400,15 +407,33 @@ export default function PartnerPortal({ onSwitchPortal }) {
     setMsg('');
     setAcceptingBroadcastId(b.id);
     try {
-      const res = await apiRequest('PARTNER', `/api/partner/broadcasts/${b.id}/accept`, {
+      await apiRequest('PARTNER', `/api/partner/broadcasts/${b.id}/accept`, {
         method: 'POST',
         body: {}
       });
       setMsg(
         lang === 'hi'
-          ? `बधाई हो! आपने ${b.campaign_title} स्वीकार कर लिया (${res.accepted_count}/${res.vehicles_needed})। Super Admin जल्द ही बैनर लगवाने का समय और स्थान भेजेंगे।`
-          : `Accepted ${b.campaign_title} (${res.accepted_count}/${res.vehicles_needed})! Super Admin will send your banner installation date & location soon.`
+          ? `बधाई हो! आपने विज्ञापन ऑफर स्वीकार कर लिया। बैनर लगवाने का समय और स्थान नीचे दिया गया है।`
+          : `Ad Offer Accepted! Check your banner installation schedule below.`
       );
+      loadPartnerData();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setAcceptingBroadcastId('');
+    }
+  }
+
+  async function handleRejectBroadcast(b) {
+    setError('');
+    setMsg('');
+    setAcceptingBroadcastId(b.id);
+    try {
+      await apiRequest('PARTNER', `/api/partner/broadcasts/${b.id}/reject`, {
+        method: 'POST',
+        body: {}
+      });
+      setMsg(lang === 'hi' ? `${b.campaign_title} अस्वीकार कर दिया गया।` : `Declined ${b.campaign_title}.`);
       loadPartnerData();
     } catch (err) {
       setError(err.message);
@@ -1228,7 +1253,10 @@ export default function PartnerPortal({ onSwitchPortal }) {
                 <button
                   type="button"
                   aria-label="Notifications"
-                  onClick={() => goTo('notifications')}
+                  onClick={() => {
+                    goTo('notifications');
+                    loadPartnerData();
+                  }}
                   style={{ position: 'relative', border: 'none', background: '#f3f7f4', borderRadius: '50%', width: 32, height: 32, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: '#111827' }}
                 >
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -1366,29 +1394,59 @@ export default function PartnerPortal({ onSwitchPortal }) {
               </div>
 
               {/* 2x2 Quick Action Tiles (4 columns on tablet) */}
-              {broadcasts.length > 0 && (
+              {broadcasts.filter((b) => !b.already_rejected && !dismissedHomeOfferIds.includes(b.id)).length > 0 && (
                 <div className="card" style={{ padding: 14, border: '1px solid #F5A28F', background: '#FFF9F7' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                     <strong style={{ fontSize: 'var(--fs-md)', color: '#542B4B' }}>
-                      {lang === 'hi' ? '📢 नए विज्ञापन ऑफर (पहले आएं, पहले पाएं)' : '📢 New Ad Offers (First Come, First Serve)'}
+                      {lang === 'hi' ? '📢 नया विज्ञापन ऑफर (पहले आएं, पहले पाएं)' : '📢 Latest Ad Offer (First Come, First Serve)'}
                     </strong>
-                    <span className="badge badge-purple">{broadcasts.length}</span>
+                    <span className="badge badge-purple">1</span>
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    {broadcasts.map((b) => (
+                    {broadcasts.filter((b) => !b.already_rejected && !dismissedHomeOfferIds.includes(b.id)).slice(0, 1).map((b) => (
                       <div key={b.id} style={{ padding: 10, borderRadius: 10, background: '#FFFFFF', border: '1px solid #EBDCE8' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
                           <div>
-                            <div style={{ fontWeight: 700, fontSize: 'var(--fs-sm)', color: '#1e293b' }}>{b.campaign_title}</div>
+                            <div style={{ fontWeight: 700, fontSize: 'var(--fs-sm)', color: '#1e293b' }}>
+                              {lang === 'hi' ? `${b.duration_days} दिन का विज्ञापन ऑफर` : `${b.duration_days} Days Ad Offer`}
+                            </div>
                             <div style={{ fontSize: 'var(--fs-xs)', color: '#64748b', marginTop: 2 }}>
-                              📍 {b.city} · {b.duration_days} {lang === 'hi' ? 'दिन' : 'Days'} · ₹{b.partner_daily_rate}/{lang === 'hi' ? 'दिन' : 'day'}
+                              📍 {b.city} · ₹{b.partner_daily_rate}/{lang === 'hi' ? 'दिन' : 'day'}
                             </div>
                           </div>
-                          <span className={`badge ${b.already_accepted ? 'badge-green' : b.slots_remaining > 0 ? 'badge-blue' : 'badge-slate'}`}>
-                            {b.already_accepted
-                              ? (lang === 'hi' ? 'स्वीकृत ✓' : 'Accepted ✓')
-                              : `${b.slots_remaining}/${b.vehicles_needed} ${lang === 'hi' ? 'खाली' : 'left'}`}
-                          </span>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                            {b.already_accepted && (
+                              <span className="badge badge-green">
+                                {lang === 'hi' ? 'स्वीकृत ✓' : 'Accepted ✓'}
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              aria-label="Dismiss offer"
+                              title={lang === 'hi' ? 'हटाएं' : 'Dismiss'}
+                              onClick={() => {
+                                setDismissedHomeOfferIds((prev) => [...prev, b.id]);
+                                if (!b.already_accepted) handleRejectBroadcast(b);
+                              }}
+                              style={{
+                                border: '1px solid #e2e8f0',
+                                background: '#f8fafc',
+                                color: '#64748b',
+                                borderRadius: '50%',
+                                width: 22,
+                                height: 22,
+                                fontSize: 11,
+                                fontWeight: 800,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                cursor: 'pointer',
+                                lineHeight: 1
+                              }}
+                            >
+                              ✕
+                            </button>
+                          </div>
                         </div>
                         {b.already_accepted && b.my_acceptance?.install_date_time ? (
                           <div style={{ marginTop: 8, padding: 9, borderRadius: 8, background: '#F0FDF4', border: '1px solid #BBF7D0', fontSize: 'var(--fs-xs)', color: '#166534' }}>
@@ -2365,39 +2423,151 @@ export default function PartnerPortal({ onSwitchPortal }) {
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {notifications.map((n) => (
-                    <button
-                      key={n.id}
-                      type="button"
-                      onClick={() => {
-                        if (!n.is_read) {
-                          apiRequest('PARTNER', `/api/notifications/${n.id}/read`, { method: 'POST' }).catch(() => {});
-                          setNotifications((prev) => prev.map((x) => (x.id === n.id ? { ...x, is_read: true } : x)));
-                          setUnreadCount((c) => Math.max(0, c - 1));
-                        }
-                        if (n.entity_type === 'campaign_broadcasts') goTo('home');
-                        else if (n.entity_type === 'support_tickets') goTo('bookings');
-                      }}
-                      style={{
-                        textAlign: 'left',
-                        width: '100%',
-                        padding: '12px',
-                        borderRadius: 12,
-                        border: `1px solid ${n.is_read ? '#e2e8f0' : '#f59e0b'}`,
-                        background: n.is_read ? '#ffffff' : '#fffbeb',
-                        cursor: 'pointer'
-                      }}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                        <strong style={{ fontSize: 'var(--fs-sm)', color: '#0f172a' }}>{n.title}</strong>
-                        {!n.is_read && <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#dc2626', flexShrink: 0 }} />}
+                  {notifications.map((n) => {
+                    const matchedBroadcast = n.entity_type === 'campaign_broadcasts' && n.entity_id
+                      ? broadcasts.find((b) => String(b.id) === String(n.entity_id))
+                      : null;
+                    return (
+                      <div
+                        key={n.id}
+                        onClick={() => {
+                          if (!n.is_read) {
+                            apiRequest('PARTNER', `/api/notifications/${n.id}/read`, { method: 'POST' }).catch(() => {});
+                            setNotifications((prev) => prev.map((x) => (x.id === n.id ? { ...x, is_read: true } : x)));
+                            setUnreadCount((c) => Math.max(0, c - 1));
+                          }
+                        }}
+                        style={{
+                          textAlign: 'left',
+                          width: '100%',
+                          padding: '12px',
+                          borderRadius: 12,
+                          border: `1px solid ${n.is_read ? '#e2e8f0' : '#f59e0b'}`,
+                          background: n.is_read ? '#ffffff' : '#fffbeb',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                          <strong style={{ fontSize: 'var(--fs-sm)', color: '#0f172a', flex: 1 }}>
+                            {matchedBroadcast
+                              ? (lang === 'hi' ? '📢 नया ई-रिक्शा विज्ञापन ऑफर' : '📢 New E-Rickshaw Ad Offer')
+                              : n.title}
+                          </strong>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                            {!n.is_read && <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#dc2626', flexShrink: 0 }} />}
+                            <button
+                              type="button"
+                              aria-label="Remove notification"
+                              title={lang === 'hi' ? 'हटाएं' : 'Remove'}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                apiRequest('PARTNER', `/api/notifications/${n.id}`, { method: 'DELETE' }).catch(() => {});
+                                setNotifications((prev) => prev.filter((x) => x.id !== n.id));
+                                if (!n.is_read) setUnreadCount((c) => Math.max(0, c - 1));
+                              }}
+                              style={{
+                                border: '1px solid #e2e8f0',
+                                background: '#f8fafc',
+                                color: '#64748b',
+                                borderRadius: '50%',
+                                width: 22,
+                                height: 22,
+                                fontSize: 11,
+                                fontWeight: 800,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                cursor: 'pointer',
+                                lineHeight: 1
+                              }}
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        </div>
+                        {!matchedBroadcast && (
+                          <div style={{ fontSize: 'var(--fs-xs)', color: '#475569', marginTop: 4, lineHeight: 1.45 }}>
+                            {n.message}
+                          </div>
+                        )}
+                        {matchedBroadcast && (
+                          <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, padding: '6px 10px', borderRadius: 8, background: '#fdf2f8', border: '1px solid #fbcfe8' }}>
+                              <span style={{ fontSize: 12, fontWeight: 700, color: '#542B4B' }}>
+                                🗓️ {matchedBroadcast.duration_days} {lang === 'hi' ? 'दिन' : 'Days'}
+                              </span>
+                              <span style={{ fontSize: 13, fontWeight: 800, color: '#542B4B' }}>
+                                ₹{matchedBroadcast.partner_daily_rate}/{lang === 'hi' ? 'दिन' : 'day'}
+                              </span>
+                            </div>
+                            {(matchedBroadcast.install_date_time || matchedBroadcast.install_location || matchedBroadcast.install_notes) && (
+                              <div style={{ fontSize: 11.5, color: '#065f46', background: '#ecfdf5', padding: '8px 10px', borderRadius: 8, border: '1px solid #bbf7d0', display: 'flex', flexDirection: 'column', gap: 3 }}>
+                                <div style={{ fontWeight: 700 }}>
+                                  {lang === 'hi' ? 'बैनर लगवाने का विवरण:' : 'Banner Fitting Details:'}
+                                </div>
+                                {matchedBroadcast.install_date_time && (
+                                  <div><strong>📅 {lang === 'hi' ? 'समय:' : 'Date & Time:'}</strong> {matchedBroadcast.install_date_time}</div>
+                                )}
+                                {matchedBroadcast.install_location && (
+                                  <div><strong>📍 {lang === 'hi' ? 'पता / लोकेशन:' : 'Location:'}</strong> {matchedBroadcast.install_location}</div>
+                                )}
+                                {matchedBroadcast.install_notes && (
+                                  <div><strong>📝 {lang === 'hi' ? 'निर्देश:' : 'Instructions:'}</strong> {matchedBroadcast.install_notes}</div>
+                                )}
+                              </div>
+                            )}
+                            <div>
+                              {matchedBroadcast.already_accepted ? (
+                                <span className="badge badge-green">
+                                  ✅ {lang === 'hi' ? 'आपने स्वीकार कर लिया है' : 'Accepted by You'}
+                                </span>
+                              ) : matchedBroadcast.already_rejected ? (
+                                <span className="badge badge-gray">
+                                  ✖️ {lang === 'hi' ? 'आपने अस्वीकार किया' : 'Declined by You'}
+                                </span>
+                              ) : matchedBroadcast.status === 'BROADCASTED' && matchedBroadcast.slots_remaining > 0 ? (
+                                <div style={{ display: 'flex', gap: 8 }}>
+                                  <button
+                                    type="button"
+                                    className="btn btn-sm btn-danger"
+                                    disabled={acceptingBroadcastId === matchedBroadcast.id}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleRejectBroadcast(matchedBroadcast);
+                                    }}
+                                    style={{ flex: 1 }}
+                                  >
+                                    {lang === 'hi' ? '✖️ अस्वीकार (Reject)' : '✖️ Reject'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn btn-sm btn-primary"
+                                    disabled={acceptingBroadcastId === matchedBroadcast.id}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleAcceptBroadcast(matchedBroadcast);
+                                    }}
+                                    style={{ flex: 1 }}
+                                  >
+                                    {acceptingBroadcastId === matchedBroadcast.id
+                                      ? (lang === 'hi' ? 'प्रोसेस हो रहा है...' : 'Processing...')
+                                      : (lang === 'hi' ? '✅ स्वीकार करें (Accept)' : '✅ Accept')}
+                                  </button>
+                                </div>
+                              ) : (
+                                <span className="badge badge-gray">
+                                  {lang === 'hi' ? 'सभी स्लॉट भर चुके हैं' : 'All Slots Filled'}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                        {n.created_at && (
+                          <div style={{ fontSize: 10.5, color: '#94a3b8', marginTop: 6 }}>{formatDateTime(n.created_at)}</div>
+                        )}
                       </div>
-                      <div style={{ fontSize: 'var(--fs-xs)', color: '#475569', marginTop: 4, lineHeight: 1.45 }}>{n.message}</div>
-                      {n.created_at && (
-                        <div style={{ fontSize: 10.5, color: '#94a3b8', marginTop: 6 }}>{formatDateTime(n.created_at)}</div>
-                      )}
-                    </button>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>

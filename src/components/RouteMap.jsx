@@ -387,7 +387,7 @@ export default function RouteMap({
 
   return (
     <div style={{ position: 'relative', borderRadius: 12, overflow: 'hidden', border: '1px solid var(--border)', background: 'var(--surface-muted)' }}>
-      <div style={{
+      <div className="route-map-legend" style={{
         padding: '8px 12px',
         background: 'var(--surface)',
         borderBottom: '1px solid var(--border)',
@@ -490,7 +490,7 @@ export default function RouteMap({
           </div>
         </div>
       ) : (
-        <div ref={containerRef} style={{ width: '100%', height }} />
+        <div ref={containerRef} className="route-map-canvas" style={{ width: '100%', height }} />
       )}
 
       {unavailableVehicles.length > 0 && !loadError && (

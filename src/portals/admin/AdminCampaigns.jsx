@@ -3,6 +3,36 @@ import { apiRequest, apiUrl, formatCurrency, formatDate, getStoredSession, uploa
 import { ApprovalBadge } from '../../components/Badges';
 import { ActionMenu, AdminConfirmPage, AdminLatestFooter, AdminLoader, AdminSubPageHeader } from '../../components/AdminUi';
 import { getVisibleLatest } from '../../lib/adminHelpers';
+import { getAreasForCity, getCitiesForState, getStateForCity, INDIA_STATES, INDIA_STATES_AND_CITIES } from '../../lib/indiaLocations';
+
+function parseTargetGroups(cityText) {
+  const raw = String(cityText || '').trim();
+  if (!raw) return [{ state: '—', cities: '—' }];
+
+  const segments = raw.split('|').map((s) => s.trim()).filter(Boolean);
+  const grouped = [];
+  for (const seg of segments) {
+    const match = seg.match(/^(.+?)\s*\(([^)]+)\)\s*$/);
+    if (match) {
+      grouped.push({ state: match[2].trim(), cities: match[1].trim() });
+    }
+  }
+  if (grouped.length > 0) return grouped;
+
+  const lower = raw.toLowerCase();
+  const matchedState = INDIA_STATES.find((st) => lower.includes(st.toLowerCase()));
+  if (matchedState) return [{ state: matchedState, cities: raw }];
+  for (const [st, cities] of Object.entries(INDIA_STATES_AND_CITIES)) {
+    if (cities.some((ct) => lower.includes(ct.toLowerCase()))) {
+      return [{ state: st, cities: raw }];
+    }
+  }
+  if (lower.includes('motihari') || lower.includes('muzaffarpur') || lower.includes('patna')) {
+    return [{ state: 'Bihar', cities: raw }];
+  }
+  const fallback = getStateForCity(raw);
+  return [{ state: fallback || '—', cities: raw }];
+}
 
 export default function AdminCampaigns() {
   const assignedCity = getStoredSession('ADMIN')?.user?.assigned_city || '';
@@ -11,7 +41,14 @@ export default function AdminCampaigns() {
   const [broadcasts, setBroadcasts] = useState([]);
   const [broadcastModal, setBroadcastModal] = useState(null); // null | { type: 'send' | 'schedule', broadcast }
   const [partnerRateInput, setPartnerRateInput] = useState('75');
-  const [scheduleForm, setScheduleForm] = useState({ install_date_time: '', install_location: '', install_notes: '' });
+  const [scheduleForm, setScheduleForm] = useState({
+    install_date_time: '',
+    install_state: '',
+    install_city: '',
+    install_area: '',
+    install_location: '',
+    install_notes: ''
+  });
   const [loading, setLoading] = useState(true);
   const [showAll, setShowAll] = useState(false);
   const [actionPage, setActionPage] = useState(null); // null | { type: 'details' | 'delete', campaign, data?, detailLoading? }
@@ -105,7 +142,17 @@ export default function AdminCampaigns() {
     }).finally(() => {
       if (active) setLoading(false);
     });
-    return () => { active = false; };
+    const brTimer = setInterval(() => {
+      apiRequest('ADMIN', '/api/admin/broadcasts')
+        .then((br) => {
+          if (active && br?.broadcasts) setBroadcasts(br.broadcasts);
+        })
+        .catch(() => {});
+    }, 10000);
+    return () => {
+      active = false;
+      clearInterval(brTimer);
+    };
   }, []);
 
   async function confirmDeleteCampaign(camp) {
@@ -306,13 +353,28 @@ export default function AdminCampaigns() {
     if (!broadcastModal?.broadcast) return;
     setError('');
     setMsg('');
+    const fullInstallLocation = [
+      scheduleForm.install_location,
+      scheduleForm.install_area,
+      scheduleForm.install_city,
+      scheduleForm.install_state
+    ]
+      .map((s) => String(s || '').trim())
+      .filter(Boolean)
+      .join(', ');
     try {
       const res = await apiRequest('ADMIN', `/api/admin/broadcasts/${broadcastModal.broadcast.id}/send`, {
         method: 'POST',
-        body: { partner_daily_rate: Number(partnerRateInput) || 75 }
+        body: {
+          partner_daily_rate: Number(partnerRateInput) || 75,
+          install_date_time: scheduleForm.install_date_time,
+          install_location: fullInstallLocation,
+          install_notes: scheduleForm.install_notes
+        }
       });
-      setMsg(`Request sent to ${res.partners_notified || 0} Partner App users!`);
+      setMsg(`Request sent to ${res.partners_notified || 0} verified Partner App users!`);
       setBroadcastModal(null);
+      setScheduleForm({ install_date_time: '', install_state: '', install_city: '', install_area: '', install_location: '', install_notes: '' });
       loadAll();
     } catch (err) {
       setError(err.message);
@@ -359,7 +421,7 @@ export default function AdminCampaigns() {
                 <tr>
                   <th>Code</th>
                   <th>Client & Campaign</th>
-                  <th>City</th>
+                  <th>Target State & Cities</th>
                   <th>E-Rickshaws</th>
                   <th>Paid</th>
                   <th>Status</th>
@@ -374,7 +436,35 @@ export default function AdminCampaigns() {
                       <div style={{ fontWeight: 700 }}>{b.campaign_title}</div>
                       <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{b.client_name} · {b.duration_days} Days</div>
                     </td>
-                    <td>{b.city}</td>
+                    <td>
+                      {(() => {
+                        const groups = parseTargetGroups(b.city);
+                        const preview = groups.slice(0, 2);
+                        const extraCount = groups.length - 2;
+                        return (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                            {preview.map((grp, idx) => (
+                              <div key={`${grp.state}-${idx}`} style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                <span className="badge badge-purple">🏛️ {grp.state}</span>
+                                <span style={{ fontWeight: 600, fontSize: 12.5 }}>📍 {grp.cities}</span>
+                              </div>
+                            ))}
+                            {extraCount > 0 && (
+                              <div>
+                                <button
+                                  type="button"
+                                  className="btn btn-sm"
+                                  style={{ padding: '2px 9px', fontSize: 11, fontWeight: 700, color: '#542B4B' }}
+                                  onClick={() => setBroadcastModal({ type: 'locations', broadcast: b })}
+                                >
+                                  + {extraCount} more (View All {groups.length} States)
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
+                    </td>
                     <td>
                       <strong>{b.accepted_count} / {b.vehicles_needed}</strong> accepted
                       <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{b.slots_remaining} slots left</div>
@@ -393,6 +483,14 @@ export default function AdminCampaigns() {
                             className="btn btn-sm btn-primary"
                             onClick={() => {
                               setPartnerRateInput(String(b.partner_daily_rate || 75));
+                              setScheduleForm({
+                                install_date_time: b.install_date_time || '',
+                                install_state: '',
+                                install_city: '',
+                                install_area: '',
+                                install_location: b.install_location || '',
+                                install_notes: b.install_notes || ''
+                              });
                               setBroadcastModal({ type: 'send', broadcast: b });
                             }}
                           >
@@ -406,6 +504,9 @@ export default function AdminCampaigns() {
                             onClick={() => {
                               setScheduleForm({
                                 install_date_time: b.install_date_time || '',
+                                install_state: '',
+                                install_city: '',
+                                install_area: '',
                                 install_location: b.install_location || '',
                                 install_notes: b.install_notes || ''
                               });
@@ -529,20 +630,129 @@ export default function AdminCampaigns() {
         </div>
       )}
 
-      {broadcastModal?.type === 'send' && broadcastModal.broadcast && (
+      {broadcastModal?.type === 'locations' && broadcastModal.broadcast && (
         <div className="modal-backdrop">
-          <div className="modal-box" style={{ maxWidth: 460 }}>
+          <div className="modal-box" style={{ maxWidth: 500, maxHeight: '85vh', overflowY: 'auto' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <h3 style={{ margin: 0 }}>Send Request to E-Rickshaw Partners</h3>
+              <h3 style={{ margin: 0 }}>All Selected States & Cities ({broadcastModal.broadcast.broadcast_code})</h3>
+              <button type="button" className="btn btn-sm" onClick={() => setBroadcastModal(null)}>Close</button>
+            </div>
+            <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginBottom: 12 }}>
+              <strong>{broadcastModal.broadcast.campaign_title}</strong> · {broadcastModal.broadcast.client_name}
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {parseTargetGroups(broadcastModal.broadcast.city).map((grp, idx) => (
+                <div
+                  key={`${grp.state}-${idx}`}
+                  style={{
+                    padding: '10px 12px',
+                    borderRadius: 10,
+                    border: '1px solid var(--border)',
+                    background: 'var(--surface-muted)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 4
+                  }}
+                >
+                  <span className="badge badge-purple" style={{ alignSelf: 'flex-start' }}>🏛️ {grp.state}</span>
+                  <div style={{ fontWeight: 600, fontSize: 13 }}>📍 {grp.cities}</div>
+                </div>
+              ))}
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 14 }}>
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => setBroadcastModal(null)}>Done</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {broadcastModal?.type === 'send' && broadcastModal.broadcast && (() => {
+        const sendCities = scheduleForm.install_state ? getCitiesForState(scheduleForm.install_state) : [];
+        const sendAreas = scheduleForm.install_city ? getAreasForCity(scheduleForm.install_city) : [];
+        return (
+        <div className="modal-backdrop">
+          <div className="modal-box" style={{ maxWidth: 560 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <h3 style={{ margin: 0 }}>Send Request to Verified Partners</h3>
               <button type="button" className="btn btn-sm" onClick={() => setBroadcastModal(null)}>Close</button>
             </div>
             <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 12 }}>
-              This will notify all Partner App drivers. First <strong>{broadcastModal.broadcast.vehicles_needed}</strong> drivers to accept will lock the slots for <strong>{broadcastModal.broadcast.city}</strong>.
+              This will notify all verified Partner App drivers. First <strong>{broadcastModal.broadcast.vehicles_needed}</strong> drivers to accept will lock the slots for <strong>{broadcastModal.broadcast.city}</strong>.
             </p>
             <form onSubmit={handleSendBroadcast}>
+              <div className="grid-2">
+                <div className="field">
+                  <label>Partner Daily Rate (₹/day) *</label>
+                  <input className="input" type="number" min="1" required value={partnerRateInput} onChange={(e) => setPartnerRateInput(e.target.value)} />
+                </div>
+                <div className="field">
+                  <label>Installation Date & Time *</label>
+                  <input
+                    className="input"
+                    required
+                    value={scheduleForm.install_date_time}
+                    onChange={(e) => setScheduleForm({ ...scheduleForm, install_date_time: e.target.value })}
+                    placeholder="e.g. 16 Dec 2026, 10:00 AM"
+                  />
+                </div>
+                <div className="field">
+                  <label>State *</label>
+                  <select
+                    className="select"
+                    required
+                    value={scheduleForm.install_state}
+                    onChange={(e) => setScheduleForm({ ...scheduleForm, install_state: e.target.value, install_city: '', install_area: '' })}
+                  >
+                    <option value="">Select State</option>
+                    {INDIA_STATES.map((st) => <option key={st} value={st}>{st}</option>)}
+                  </select>
+                </div>
+                <div className="field">
+                  <label>City *</label>
+                  <select
+                    className="select"
+                    required
+                    value={scheduleForm.install_city}
+                    onChange={(e) => setScheduleForm({ ...scheduleForm, install_city: e.target.value, install_area: '' })}
+                  >
+                    <option value="">Select City</option>
+                    {sendCities.map((ct) => <option key={ct} value={ct}>{ct}</option>)}
+                  </select>
+                </div>
+                <div className="field">
+                  <label>Area / Zone *</label>
+                  <input
+                    className="input"
+                    required
+                    list="send-broadcast-area-options"
+                    value={scheduleForm.install_area}
+                    onChange={(e) => setScheduleForm({ ...scheduleForm, install_area: e.target.value })}
+                    placeholder="Select or type area"
+                  />
+                  <datalist id="send-broadcast-area-options">
+                    {sendAreas.map((ar) => <option key={ar} value={ar} />)}
+                  </datalist>
+                </div>
+                <div className="field">
+                  <label>Installation Location / Hub Address *</label>
+                  <input
+                    className="input"
+                    required
+                    value={scheduleForm.install_location}
+                    onChange={(e) => setScheduleForm({ ...scheduleForm, install_location: e.target.value })}
+                    placeholder="e.g. Near Town Hall Gate"
+                  />
+                </div>
+              </div>
               <div className="field">
-                <label>Partner Daily Rate (₹/day) *</label>
-                <input className="input" type="number" min="1" required value={partnerRateInput} onChange={(e) => setPartnerRateInput(e.target.value)} />
+                <label>Instructions (Optional)</label>
+                <textarea
+                  className="textarea"
+                  rows={2}
+                  value={scheduleForm.install_notes}
+                  onChange={(e) => setScheduleForm({ ...scheduleForm, install_notes: e.target.value })}
+                  placeholder="Bring RC & E-Rickshaw clean for banner fitting"
+                />
               </div>
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
                 <button type="button" className="btn" onClick={() => setBroadcastModal(null)}>Cancel</button>
@@ -551,7 +761,8 @@ export default function AdminCampaigns() {
             </form>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {broadcastModal?.type === 'schedule' && broadcastModal.broadcast && (
         <div className="modal-backdrop">
@@ -570,11 +781,11 @@ export default function AdminCampaigns() {
             </div>
             <form onSubmit={handleScheduleBroadcast}>
               <div className="field">
-                <label>Kab Aana Hai (Installation Date & Time) *</label>
+                <label>Installation Date & Time *</label>
                 <input className="input" required value={scheduleForm.install_date_time} onChange={(e) => setScheduleForm({ ...scheduleForm, install_date_time: e.target.value })} placeholder="e.g. 15 Dec 2026, 10:00 AM - 1:00 PM" />
               </div>
               <div className="field">
-                <label>Kaha Aana Hai (Installation Hub / Address) *</label>
+                <label>Installation Hub / Address *</label>
                 <input className="input" required value={scheduleForm.install_location} onChange={(e) => setScheduleForm({ ...scheduleForm, install_location: e.target.value })} placeholder="e.g. eVijay Ads Hub, Near Motijheel Gate, Muzaffarpur" />
               </div>
               <div className="field">

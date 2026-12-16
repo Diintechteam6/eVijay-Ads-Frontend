@@ -36,6 +36,7 @@ export default function ClientPortal({ onSwitchPortal }) {
   const addMoneyInputRef = useRef(null);
   const [homeData, setHomeData] = useState(null);
   const [campaignsData, setCampaignsData] = useState([]);
+  const [broadcastsData, setBroadcastsData] = useState([]);
   const [billingData, setBillingData] = useState(null);
   const [tickets, setTickets] = useState([]);
   const [creditData, setCreditData] = useState({ wallet_amount: 0, credit_balance: 0, credit_per_day_rate: 100, conversion_rate: 1, transactions: [] });
@@ -61,18 +62,20 @@ export default function ClientPortal({ onSwitchPortal }) {
     if (!session) return;
     try {
       setError('');
-      const [h, c, b, r, cr] = await Promise.all([
+      const [h, c, b, r, cr, br] = await Promise.all([
         apiRequest('CLIENT', '/api/client/home'),
         apiRequest('CLIENT', `/api/client/campaigns?campaign_id=${encodeURIComponent(searchFilter.campaign_id)}&city=${encodeURIComponent(searchFilter.city)}&area=${encodeURIComponent(searchFilter.area)}&status=${encodeURIComponent(searchFilter.status)}&search=${encodeURIComponent(searchFilter.search)}`),
         apiRequest('CLIENT', '/api/client/billing'),
         apiRequest('CLIENT', '/api/client/requests'),
-        apiRequest('CLIENT', '/api/client/credits')
+        apiRequest('CLIENT', '/api/client/credits'),
+        apiRequest('CLIENT', '/api/client/broadcasts').catch(() => ({ broadcasts: [] }))
       ]);
       setHomeData(h);
       setCampaignsData(c.campaigns || []);
       setBillingData(b);
       setTickets(r.tickets || []);
       setCreditData(cr);
+      setBroadcastsData(br?.broadcasts || []);
       if (Number(cr?.wallet_amount || 0) <= 0) setConvertAmt('');
     } catch (err) {
       setError(err.message);
@@ -87,14 +90,16 @@ export default function ClientPortal({ onSwitchPortal }) {
       apiRequest('CLIENT', `/api/client/campaigns?campaign_id=${encodeURIComponent(searchFilter.campaign_id)}&city=${encodeURIComponent(searchFilter.city)}&area=${encodeURIComponent(searchFilter.area)}&status=${encodeURIComponent(searchFilter.status)}&search=${encodeURIComponent(searchFilter.search)}`),
       apiRequest('CLIENT', '/api/client/billing'),
       apiRequest('CLIENT', '/api/client/requests'),
-      apiRequest('CLIENT', '/api/client/credits')
-    ]).then(([h, c, b, r, cr]) => {
+      apiRequest('CLIENT', '/api/client/credits'),
+      apiRequest('CLIENT', '/api/client/broadcasts').catch(() => ({ broadcasts: [] }))
+    ]).then(([h, c, b, r, cr, br]) => {
       if (!active) return;
       setHomeData(h);
       setCampaignsData(c.campaigns || []);
       setBillingData(b);
       setTickets(r.tickets || []);
       setCreditData(cr);
+      setBroadcastsData(br?.broadcasts || []);
       if (Number(cr?.wallet_amount || 0) <= 0) setConvertAmt('');
       setError('');
     }).catch((err) => {
@@ -157,12 +162,25 @@ export default function ClientPortal({ onSwitchPortal }) {
         }))
       );
     };
+    const onBroadcastUpdate = () => {
+      loadClientWorkspace();
+    };
     socket.on('vehicle:location', onLoc);
+    socket.on('client:broadcast_update', onBroadcastUpdate);
     return () => {
       socket.off('vehicle:location', onLoc);
+      socket.off('client:broadcast_update', onBroadcastUpdate);
       socket.disconnect();
     };
-  }, [session]);
+  }, [session, loadClientWorkspace]);
+
+  useEffect(() => {
+    if (!session || !['home', 'campaigns', 'book'].includes(tab)) return undefined;
+    const liveTimer = setInterval(() => {
+      loadClientWorkspace();
+    }, 15000);
+    return () => clearInterval(liveTimer);
+  }, [session, tab, loadClientWorkspace]);
 
   async function openVehicleDetail(assignmentId, customDates = dateFilter) {
     try {
@@ -470,7 +488,7 @@ export default function ClientPortal({ onSwitchPortal }) {
             <div className="sidebar-brand-title" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {client?.brand_name || user?.client_name}
             </div>
-            <div className="sidebar-brand-sub">{user?.client_code} • {ct.portalTag}</div>
+            <div className="sidebar-brand-sub">{client?.contact_person || user?.name || user?.client_code} • {ct.portalTag}</div>
           </div>
         </div>
         <div className="sidebar-nav">
@@ -615,6 +633,7 @@ export default function ClientPortal({ onSwitchPortal }) {
             <div key="client-book" className="client-tab-pane">
               <ClientBookCampaign
                 lang={lang}
+                defaultCity={client?.billing_address || client?.city || homeData?.campaigns?.[0]?.city || ''}
                 onBooked={loadClientWorkspace}
                 creditBalance={Number(creditData.credit_balance || 0)}
                 onGoToAddMoney={() => {
@@ -1080,6 +1099,68 @@ export default function ClientPortal({ onSwitchPortal }) {
                   )}
                 </div>
               </div>
+
+              {broadcastsData.length > 0 && (
+                <div className="card">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+                    <div>
+                      <h3 className="card-title" style={{ margin: 0 }}>Booked Campaigns & Live Fleet Status ({broadcastsData.length})</h3>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Live updates from Super Admin booking to E-Rickshaw installation & running ads</div>
+                    </div>
+                    <button type="button" className="btn btn-sm" onClick={loadClientWorkspace}>🔄 Refresh</button>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {broadcastsData.slice(0, 5).map((b) => {
+                      const sent = ['BROADCASTED', 'FILLED', 'SCHEDULED'].includes(b.status);
+                      const bookedVehicles = b.accepted_count > 0;
+                      const scheduled = b.status === 'SCHEDULED';
+                      const runningCount = Number(summary?.running_ads || 0);
+                      return (
+                        <div key={b.id} style={{ border: '1px solid var(--border)', borderRadius: 12, padding: 12, background: '#FFFDFC' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                            <div>
+                              <strong style={{ fontSize: 13.5, color: 'var(--text)' }}>{b.campaign_title}</strong>
+                              <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2 }}>
+                                {b.broadcast_code} · 📍 {b.city} · 🛺 {b.vehicles_needed} E-Rickshaws × {b.duration_days} Days · <strong>{b.total_paid_credits} Credits</strong>
+                              </div>
+                            </div>
+                            <span className={`badge ${scheduled ? 'badge-green' : (b.accepted_count >= b.vehicles_needed ? 'badge-purple' : (sent ? 'badge-blue' : 'badge-amber'))}`}>
+                              {b.status === 'PENDING_BROADCAST'
+                                ? 'Booked (Sent to Super Admin)'
+                                : b.accepted_count >= b.vehicles_needed
+                                  ? `🎉 All ${b.vehicles_needed} E-Rickshaws Booked · Ad Starting Soon!`
+                                  : b.status === 'BROADCASTED'
+                                    ? `Partners Notified (${b.accepted_count}/${b.vehicles_needed})`
+                                    : 'Installation Scheduled'}
+                            </span>
+                          </div>
+                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8, fontSize: 11 }}>
+                            <span className="badge badge-green">1. Booked & Paid</span>
+                            <span className={`badge ${sent ? 'badge-green' : 'badge-gray'}`}>2. Sent to Partners</span>
+                            <span className={`badge ${bookedVehicles ? 'badge-green' : 'badge-gray'}`}>
+                              3. E-Rickshaws Booked ({b.accepted_count}/{b.vehicles_needed})
+                            </span>
+                            <span className={`badge ${runningCount > 0 ? 'badge-green' : (scheduled ? 'badge-blue' : 'badge-gray')}`}>
+                              4. {runningCount > 0 ? `Ad Running Live (${runningCount})` : (scheduled ? 'Install Scheduled' : 'Awaiting Ad Start')}
+                            </span>
+                          </div>
+                          {b.accepted_vehicles?.length > 0 && (
+                            <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 8 }}>
+                              <strong>Booked Vehicles:</strong>{' '}
+                              {b.accepted_vehicles.map((v) => v.registration_number || v.vehicle_code || v.partner_name).join(', ')}
+                            </div>
+                          )}
+                          {b.install_date_time && (
+                            <div style={{ fontSize: 11.5, color: 'var(--primary-mauve)', marginTop: 4, fontWeight: 600 }}>
+                              📅 Banner Install: {b.install_date_time} · 📍 {b.install_location}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -1422,6 +1503,68 @@ export default function ClientPortal({ onSwitchPortal }) {
                   )}
                 </div>
               </div>
+
+              {broadcastsData.length > 0 && (
+                <div className="card">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+                    <div>
+                      <h3 className="card-title" style={{ margin: 0 }}>Booked Campaigns & Live Fleet Status ({broadcastsData.length})</h3>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Live updates from Super Admin booking to E-Rickshaw installation & running ads</div>
+                    </div>
+                    <button type="button" className="btn btn-sm" onClick={loadClientWorkspace}>🔄 Refresh</button>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {broadcastsData.slice(0, 5).map((b) => {
+                      const sent = ['BROADCASTED', 'FILLED', 'SCHEDULED'].includes(b.status);
+                      const bookedVehicles = b.accepted_count > 0;
+                      const scheduled = b.status === 'SCHEDULED';
+                      const runningCount = Number(summary?.running_ads || 0);
+                      return (
+                        <div key={b.id} style={{ border: '1px solid var(--border)', borderRadius: 12, padding: 12, background: '#FFFDFC' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                            <div>
+                              <strong style={{ fontSize: 13.5, color: 'var(--text)' }}>{b.campaign_title}</strong>
+                              <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2 }}>
+                                {b.broadcast_code} · 📍 {b.city} · 🛺 {b.vehicles_needed} E-Rickshaws × {b.duration_days} Days · <strong>{b.total_paid_credits} Credits</strong>
+                              </div>
+                            </div>
+                            <span className={`badge ${scheduled ? 'badge-green' : (b.accepted_count >= b.vehicles_needed ? 'badge-purple' : (sent ? 'badge-blue' : 'badge-amber'))}`}>
+                              {b.status === 'PENDING_BROADCAST'
+                                ? 'Booked (Sent to Super Admin)'
+                                : b.accepted_count >= b.vehicles_needed
+                                  ? `🎉 All ${b.vehicles_needed} E-Rickshaws Booked · Ad Starting Soon!`
+                                  : b.status === 'BROADCASTED'
+                                    ? `Partners Notified (${b.accepted_count}/${b.vehicles_needed})`
+                                    : 'Installation Scheduled'}
+                            </span>
+                          </div>
+                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8, fontSize: 11 }}>
+                            <span className="badge badge-green">1. Booked & Paid</span>
+                            <span className={`badge ${sent ? 'badge-green' : 'badge-gray'}`}>2. Sent to Partners</span>
+                            <span className={`badge ${bookedVehicles ? 'badge-green' : 'badge-gray'}`}>
+                              3. E-Rickshaws Booked ({b.accepted_count}/{b.vehicles_needed})
+                            </span>
+                            <span className={`badge ${runningCount > 0 ? 'badge-green' : (scheduled ? 'badge-blue' : 'badge-gray')}`}>
+                              4. {runningCount > 0 ? `Ad Running Live (${runningCount})` : (scheduled ? 'Install Scheduled' : 'Awaiting Ad Start')}
+                            </span>
+                          </div>
+                          {b.accepted_vehicles?.length > 0 && (
+                            <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 8 }}>
+                              <strong>Booked Vehicles:</strong>{' '}
+                              {b.accepted_vehicles.map((v) => v.registration_number || v.vehicle_code || v.partner_name).join(', ')}
+                            </div>
+                          )}
+                          {b.install_date_time && (
+                            <div style={{ fontSize: 11.5, color: 'var(--primary-mauve)', marginTop: 4, fontWeight: 600 }}>
+                              📅 Banner Install: {b.install_date_time} · 📍 {b.install_location}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -1480,6 +1623,41 @@ export default function ClientPortal({ onSwitchPortal }) {
                   <option value="COMPLETED">COMPLETED</option>
                 </select>
               </div>
+
+              {broadcastsData.length > 0 && (
+                <div className="card">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+                    <h3 className="card-title" style={{ margin: 0 }}>Booked Campaign Requests ({broadcastsData.length})</h3>
+                    <button type="button" className="btn btn-sm" onClick={loadClientWorkspace}>🔄 Refresh</button>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {broadcastsData.map((b) => (
+                      <div key={b.id} style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        <div>
+                          <strong style={{ fontSize: 13 }}>{b.campaign_title}</strong>
+                          <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                            {b.broadcast_code} · {b.city} · {b.accepted_count}/{b.vehicles_needed} E-Rickshaws Booked · {b.duration_days} Days · {b.total_paid_credits} Credits
+                          </div>
+                          {b.install_date_time && (
+                            <div style={{ fontSize: 11.5, color: 'var(--primary-mauve)', marginTop: 2 }}>
+                              📅 Install: {b.install_date_time} @ {b.install_location}
+                            </div>
+                          )}
+                        </div>
+                        <span className={`badge ${b.status === 'SCHEDULED' ? 'badge-green' : (b.status === 'PENDING_BROADCAST' ? 'badge-amber' : 'badge-blue')}`}>
+                          {b.status === 'PENDING_BROADCAST'
+                            ? 'Booked · Pending Super Admin'
+                            : b.status === 'BROADCASTED'
+                              ? `Booking Open (${b.accepted_count}/${b.vehicles_needed})`
+                              : b.status === 'FILLED'
+                                ? 'Vehicles Booked'
+                                : 'Install Scheduled'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {campaignsData.map((camp) => (
                 <div key={camp.id} className="card">
@@ -1644,6 +1822,68 @@ export default function ClientPortal({ onSwitchPortal }) {
                   )}
                 </div>
               </div>
+
+              {broadcastsData.length > 0 && (
+                <div className="card">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+                    <div>
+                      <h3 className="card-title" style={{ margin: 0 }}>Booked Campaigns & Live Fleet Status ({broadcastsData.length})</h3>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Live updates from Super Admin booking to E-Rickshaw installation & running ads</div>
+                    </div>
+                    <button type="button" className="btn btn-sm" onClick={loadClientWorkspace}>🔄 Refresh</button>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {broadcastsData.slice(0, 5).map((b) => {
+                      const sent = ['BROADCASTED', 'FILLED', 'SCHEDULED'].includes(b.status);
+                      const bookedVehicles = b.accepted_count > 0;
+                      const scheduled = b.status === 'SCHEDULED';
+                      const runningCount = Number(summary?.running_ads || 0);
+                      return (
+                        <div key={b.id} style={{ border: '1px solid var(--border)', borderRadius: 12, padding: 12, background: '#FFFDFC' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                            <div>
+                              <strong style={{ fontSize: 13.5, color: 'var(--text)' }}>{b.campaign_title}</strong>
+                              <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2 }}>
+                                {b.broadcast_code} · 📍 {b.city} · 🛺 {b.vehicles_needed} E-Rickshaws × {b.duration_days} Days · <strong>{b.total_paid_credits} Credits</strong>
+                              </div>
+                            </div>
+                            <span className={`badge ${scheduled ? 'badge-green' : (b.accepted_count >= b.vehicles_needed ? 'badge-purple' : (sent ? 'badge-blue' : 'badge-amber'))}`}>
+                              {b.status === 'PENDING_BROADCAST'
+                                ? 'Booked (Sent to Super Admin)'
+                                : b.accepted_count >= b.vehicles_needed
+                                  ? `🎉 All ${b.vehicles_needed} E-Rickshaws Booked · Ad Starting Soon!`
+                                  : b.status === 'BROADCASTED'
+                                    ? `Partners Notified (${b.accepted_count}/${b.vehicles_needed})`
+                                    : 'Installation Scheduled'}
+                            </span>
+                          </div>
+                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8, fontSize: 11 }}>
+                            <span className="badge badge-green">1. Booked & Paid</span>
+                            <span className={`badge ${sent ? 'badge-green' : 'badge-gray'}`}>2. Sent to Partners</span>
+                            <span className={`badge ${bookedVehicles ? 'badge-green' : 'badge-gray'}`}>
+                              3. E-Rickshaws Booked ({b.accepted_count}/{b.vehicles_needed})
+                            </span>
+                            <span className={`badge ${runningCount > 0 ? 'badge-green' : (scheduled ? 'badge-blue' : 'badge-gray')}`}>
+                              4. {runningCount > 0 ? `Ad Running Live (${runningCount})` : (scheduled ? 'Install Scheduled' : 'Awaiting Ad Start')}
+                            </span>
+                          </div>
+                          {b.accepted_vehicles?.length > 0 && (
+                            <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 8 }}>
+                              <strong>Booked Vehicles:</strong>{' '}
+                              {b.accepted_vehicles.map((v) => v.registration_number || v.vehicle_code || v.partner_name).join(', ')}
+                            </div>
+                          )}
+                          {b.install_date_time && (
+                            <div style={{ fontSize: 11.5, color: 'var(--primary-mauve)', marginTop: 4, fontWeight: 600 }}>
+                              📅 Banner Install: {b.install_date_time} · 📍 {b.install_location}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
