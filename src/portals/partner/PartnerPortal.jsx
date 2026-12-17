@@ -46,7 +46,7 @@ function PartnerGpsFreshnessBadge({ freshness, showTime = true, lang, compact = 
   return (
     <span
       className={`badge ${cls}`}
-      style={compact ? { fontSize: 10, padding: '2px 6px', whiteSpace: 'nowrap', lineHeight: 1.3, flexShrink: 0 } : undefined}
+      style={compact ? { fontSize: 10, padding: '5px 8px', minHeight: 28, whiteSpace: 'nowrap', lineHeight: 1.3, width: '100%', justifyContent: 'center', display: 'inline-flex', alignItems: 'center' } : undefined}
     >
       <span style={{ width: compact ? 5 : 6, height: compact ? 5 : 6, borderRadius: '50%', background: dot, flexShrink: 0 }} />
       {text}
@@ -1242,8 +1242,8 @@ export default function PartnerPortal({ onSwitchPortal }) {
               </div>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginTop: 6, flexWrap: 'nowrap', width: '100%' }}>
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 3, background: '#f3f7f4', border: '1px solid #cbd5e1', borderRadius: 999, padding: '2px 6px', fontSize: 10, fontWeight: 700, color: '#111827', lineHeight: 1.3, whiteSpace: 'nowrap', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: adsData?.vehicle?.gps_freshness ? 'repeat(3, minmax(0, 1fr))' : 'repeat(2, minmax(0, 1fr))', alignItems: 'center', gap: 6, marginTop: 8, width: '100%' }}>
+              <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4, background: '#f3f7f4', border: '1px solid #cbd5e1', borderRadius: 999, padding: '5px 8px', minHeight: 28, fontSize: 10, fontWeight: 700, color: '#111827', lineHeight: 1.3, whiteSpace: 'nowrap', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', width: '100%' }}>
                 <span style={{ color: '#542B4B', fontSize: 9.5, flexShrink: 0 }}>📍</span>
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{getCityLabel(activeCity, lang)}</span>
               </div>
@@ -1253,7 +1253,7 @@ export default function PartnerPortal({ onSwitchPortal }) {
               <button
                 type="button"
                 onClick={() => onSwitchPortal('/parts')}
-                style={{ flexShrink: 0, border: '1px solid #F59E0B', background: '#0F172A', color: '#F59E0B', borderRadius: 999, padding: '2px 7px', fontSize: 10, fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 3, whiteSpace: 'nowrap', lineHeight: 1.3 }}
+                style={{ width: '100%', border: '1px solid #F59E0B', background: '#0F172A', color: '#F59E0B', borderRadius: 999, padding: '5px 8px', minHeight: 28, fontSize: 10, fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4, whiteSpace: 'nowrap', lineHeight: 1.3 }}
               >
                 🔧 eVijay Parts
               </button>

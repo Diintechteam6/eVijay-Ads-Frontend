@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { apiRequest, compressImageToDataUrl, formatCurrency } from '../lib/api';
+import { E_RICKSHAW_PARTS_CATALOG } from '../lib/partsCatalog';
+import { INDIA_STATES, getCitiesForState, getStateForCity } from '../lib/indiaLocations';
 
 const PARTS_USER_KEY = 'evijay_parts_user';
 const PART_CATEGORIES = [
@@ -12,6 +14,17 @@ const PART_CATEGORIES = [
   'Brake & Suspension',
   'Other'
 ];
+
+const CATEGORY_IMAGE_MAP = {
+  Battery: '/images/parts/battery.jpg',
+  'Motor & Controller': '/images/parts/motor-controller.jpg',
+  'Tyre & Tube': '/images/parts/tyre-tube.jpg',
+  Charger: '/images/parts/charger.jpg',
+  'Body & Canopy': '/images/parts/body-canopy.jpg',
+  'Lights & Wiring': '/images/parts/lights-wiring.jpg',
+  'Brake & Suspension': '/images/parts/brake-suspension.jpg',
+  Other: '/images/parts/other-parts.jpg'
+};
 
 function getSavedPartsUser() {
   try {
@@ -34,6 +47,7 @@ export default function PartsApp({ onNavigate }) {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState('');
+  const [stateFilter, setStateFilter] = useState('');
   const [cityFilter, setCityFilter] = useState('');
   const [sellerTab, setSellerTab] = useState('my'); // my | post | market
   const [postForm, setPostForm] = useState({
@@ -184,6 +198,7 @@ export default function PartsApp({ onNavigate }) {
 
   const filtered = listings.filter((item) => {
     if (catFilter && item.category !== catFilter) return false;
+    if (stateFilter && getStateForCity(item.city).toLowerCase() !== stateFilter.toLowerCase()) return false;
     if (cityFilter && String(item.city || '').toLowerCase() !== cityFilter.toLowerCase()) return false;
     if (search.trim()) {
       const q = search.trim().toLowerCase();
@@ -195,12 +210,18 @@ export default function PartsApp({ onNavigate }) {
 
   const myListings = user ? listings.filter((l) => l.seller_mobile === user.mobile) : [];
   const activeMarketplace = filtered.filter((l) => l.status === 'ACTIVE');
-  const cities = Array.from(new Set(listings.map((l) => l.city).filter(Boolean))).sort();
+  const listingCities = Array.from(new Set(listings.map((l) => l.city).filter(Boolean)));
+  const cities = stateFilter
+    ? Array.from(new Set([
+        ...getCitiesForState(stateFilter),
+        ...listingCities.filter((c) => getStateForCity(c).toLowerCase() === stateFilter.toLowerCase())
+      ])).sort()
+    : [];
 
   return (
-    <div style={{ minHeight: '100dvh', background: '#F1F5F9', color: '#0F172A', display: 'flex', flexDirection: 'column' }}>
+    <div style={{ height: '100dvh', overflow: 'hidden', background: '#F1F5F9', color: '#0F172A', display: 'flex', flexDirection: 'column' }}>
       {/* Distinct Navy + Amber Gold Header */}
-      <header style={{ background: 'linear-gradient(135deg, #0F172A 0%, #1E293B 100%)', color: '#FFFFFF', padding: '10px 12px', borderBottom: '3px solid #F59E0B', position: 'sticky', top: 0, zIndex: 40 }}>
+      <header style={{ flexShrink: 0, background: 'linear-gradient(135deg, #0F172A 0%, #1E293B 100%)', color: '#FFFFFF', padding: '10px 12px', borderBottom: '3px solid #F59E0B', zIndex: 40 }}>
         <div style={{ maxWidth: 960, margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
             <div style={{ width: 28, height: 28, flexShrink: 0, borderRadius: 8, background: '#F59E0B', color: '#0F172A', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, fontWeight: 900 }}>
@@ -232,7 +253,8 @@ export default function PartsApp({ onNavigate }) {
         </div>
       </header>
 
-      <main style={{ flex: 1, maxWidth: 960, width: '100%', margin: '0 auto', padding: '16px 14px 32px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <main style={{ flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', width: '100%' }}>
+        <div style={{ maxWidth: 960, width: '100%', margin: '0 auto', padding: '12px 10px 28px', display: 'flex', flexDirection: 'column', gap: 12 }}>
         {err && <div className="alert-banner alert-error">{err}</div>}
         {msg && <div className="alert-banner alert-success">{msg}</div>}
 
@@ -358,6 +380,27 @@ export default function PartsApp({ onNavigate }) {
                       ? `Register as ${authRole === 'DRIVER' ? 'Driver' : 'Parts Seller'} →`
                       : `Login as ${authRole === 'DRIVER' ? 'Driver' : 'Parts Seller'} →`}
                 </button>
+                {authRole === 'SELLER' && authMode === 'login' && (
+                  <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: 10, padding: '8px 10px', fontSize: 11.5, color: '#334155', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <strong>Demo Verified Seller Logins (Password: seller123):</strong>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      {[
+                        { label: 'Verma EV (Lucknow)', mobile: '9876500001' },
+                        { label: 'Sahni Parts (Muzaffarpur)', mobile: '9876500002' },
+                        { label: 'Mishra Auto (Kanpur)', mobile: '9876500003' }
+                      ].map((demo) => (
+                        <button
+                          key={demo.mobile}
+                          type="button"
+                          onClick={() => setAuthForm((p) => ({ ...p, mobile: demo.mobile, password: 'seller123' }))}
+                          style={{ border: '1px solid #CBD5E1', background: '#FFFFFF', borderRadius: 7, padding: '4px 8px', fontSize: 11, fontWeight: 700, cursor: 'pointer', color: '#0F172A' }}
+                        >
+                          {demo.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </form>
             </div>
           </>
@@ -395,6 +438,31 @@ export default function PartsApp({ onNavigate }) {
               <div style={{ background: '#FFFFFF', borderRadius: 16, border: '1px solid #E2E8F0', padding: 16 }}>
                 <h3 style={{ margin: '0 0 12px', fontSize: 15 }}>Post E-Rickshaw Spare Part for Sale</h3>
                 <form onSubmit={handlePostPart} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <div className="field" style={{ marginBottom: 0 }}>
+                    <label>Quick Select E-Rickshaw Part (Auto-fills Price)</label>
+                    <select
+                      className="select"
+                      value=""
+                      onChange={(e) => {
+                        const preset = E_RICKSHAW_PARTS_CATALOG.find((p) => p.title === e.target.value);
+                        if (!preset) return;
+                        setPostForm((prev) => ({
+                          ...prev,
+                          title: preset.title,
+                          category: preset.category,
+                          price: String(preset.avg_price),
+                          description: `Price ${preset.range}`
+                        }));
+                      }}
+                    >
+                      <option value="">Choose from {E_RICKSHAW_PARTS_CATALOG.length} E-Rickshaw parts...</option>
+                      {E_RICKSHAW_PARTS_CATALOG.map((p) => (
+                        <option key={p.title} value={p.title}>
+                          {p.title} ({p.category}) — ₹{p.avg_price.toLocaleString('en-IN')}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                   <div className="grid-2" style={{ gap: 10 }}>
                     <div className="field" style={{ marginBottom: 0 }}>
                       <label>Part Name *</label>
@@ -504,15 +572,27 @@ export default function PartsApp({ onNavigate }) {
                 onChange={(e) => setSearch(e.target.value)}
               />
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
-                <select className="select" style={{ width: '100%' }} value={catFilter} onChange={(e) => setCatFilter(e.target.value)}>
-                  <option value="">All Categories</option>
-                  {PART_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                <select
+                  className="select"
+                  style={{ width: '100%' }}
+                  value={stateFilter}
+                  onChange={(e) => {
+                    setStateFilter(e.target.value);
+                    setCityFilter('');
+                  }}
+                >
+                  <option value="">All States</option>
+                  {INDIA_STATES.map((st) => <option key={st} value={st}>{st}</option>)}
                 </select>
                 <select className="select" style={{ width: '100%' }} value={cityFilter} onChange={(e) => setCityFilter(e.target.value)}>
                   <option value="">All Cities</option>
                   {cities.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
+              <select className="select" style={{ width: '100%' }} value={catFilter} onChange={(e) => setCatFilter(e.target.value)}>
+                <option value="">All Categories</option>
+                {PART_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
             </div>
 
             {loading ? (
@@ -526,7 +606,7 @@ export default function PartsApp({ onNavigate }) {
                 <div style={{ fontSize: 12.5, color: '#64748B', marginTop: 4 }}>Verified sellers&apos; listed spare parts will appear here.</div>
               </div>
             ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 9 }}>
+              <div className="parts-product-grid">
                 {activeMarketplace.map((item) => (
                   <div
                     key={item.id}
@@ -542,50 +622,43 @@ export default function PartsApp({ onNavigate }) {
                     }}
                   >
                     <div style={{ position: 'relative', background: '#F8FAFC', borderBottom: '1px solid #F1F5F9' }}>
-                      {item.photo_url ? (
-                        <img
-                          src={item.photo_url}
-                          alt={item.title}
-                          style={{ width: '100%', height: 104, objectFit: 'cover', display: 'block' }}
-                        />
-                      ) : (
-                        <div style={{ width: '100%', height: 96, background: 'linear-gradient(135deg, #FEF3C7 0%, #FDE68A 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28 }}>
-                          🔧
-                        </div>
-                      )}
+                      <img
+                        src={item.photo_url || CATEGORY_IMAGE_MAP[item.category] || '/images/parts/other-parts.jpg'}
+                        alt={item.title}
+                        style={{ width: '100%', height: 92, objectFit: 'cover', display: 'block' }}
+                      />
                       <span
                         className="badge badge-blue"
-                        style={{ position: 'absolute', top: 6, left: 6, fontSize: 9, padding: '2px 6px', maxWidth: '62%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', boxShadow: '0 2px 6px rgba(15,23,42,0.12)' }}
+                        style={{ position: 'absolute', top: 5, left: 5, fontSize: 8.5, padding: '1px 5px', maxWidth: '62%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', boxShadow: '0 2px 6px rgba(15,23,42,0.12)' }}
                       >
                         {item.category}
                       </span>
                       <span
                         className={`badge ${item.condition === 'NEW' ? 'badge-green' : 'badge-amber'}`}
-                        style={{ position: 'absolute', top: 6, right: 6, fontSize: 9, padding: '2px 6px', boxShadow: '0 2px 6px rgba(15,23,42,0.12)' }}
+                        style={{ position: 'absolute', top: 5, right: 5, fontSize: 8.5, padding: '1px 5px', boxShadow: '0 2px 6px rgba(15,23,42,0.12)' }}
                       >
                         {item.condition}
                       </span>
                     </div>
 
-                    <div style={{ padding: 9, display: 'flex', flexDirection: 'column', gap: 5, flex: 1, minWidth: 0 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                        <div style={{ fontSize: 13, fontWeight: 800, color: '#0F172A', lineHeight: 1.25, textTransform: 'capitalize', wordBreak: 'break-word', minWidth: 0 }}>
-                          {item.title}
-                        </div>
-                        <div style={{ fontSize: 12.5, fontWeight: 900, color: '#B45309', whiteSpace: 'nowrap', flexShrink: 0, background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 7, padding: '2px 7px' }}>
-                          {formatCurrency(item.price)}
-                        </div>
+                    <div style={{ padding: 7, display: 'flex', flexDirection: 'column', gap: 4, flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: 12, fontWeight: 800, color: '#0F172A', lineHeight: 1.25, textTransform: 'capitalize', wordBreak: 'break-word' }}>
+                        {item.title}
+                      </div>
+
+                      <div style={{ alignSelf: 'flex-start', fontSize: 12, fontWeight: 900, color: '#B45309', background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 6, padding: '1px 6px' }}>
+                        {formatCurrency(item.price)}
                       </div>
 
                       {item.description && (
-                        <div style={{ fontSize: 11, color: '#475569', lineHeight: 1.3, wordBreak: 'break-word' }}>
-                          {item.description}
+                        <div style={{ fontSize: 10, color: '#475569', lineHeight: 1.3, wordBreak: 'break-word' }}>
+                          {String(item.description).replace(/^Avg market price\s*/i, 'Price ')}
                         </div>
                       )}
 
-                      <div style={{ marginTop: 'auto', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: 8, padding: '5px 7px', display: 'flex', flexDirection: 'column', gap: 2, fontSize: 10.5, color: '#475569', fontWeight: 600 }}>
-                        <span style={{ wordBreak: 'break-word' }}>🏪 {item.seller_shop || item.seller_name}</span>
-                        <span style={{ wordBreak: 'break-word' }}>📍 {item.area ? `${item.area}, ` : ''}{item.city}</span>
+                      <div style={{ marginTop: 'auto', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: 7, padding: '4px 6px', display: 'flex', flexDirection: 'column', gap: 1, fontSize: 10, color: '#475569', fontWeight: 600, minWidth: 0 }}>
+                        <span style={{ display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>🏪 {item.seller_shop || item.seller_name}</span>
+                        <span style={{ display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>📍 {item.area ? `${item.area}, ` : ''}{item.city}</span>
                       </div>
 
                       <a
@@ -595,12 +668,12 @@ export default function PartsApp({ onNavigate }) {
                           alignItems: 'center',
                           justifyContent: 'center',
                           gap: 4,
-                          padding: '7px 8px',
-                          borderRadius: 9,
+                          padding: '6px 6px',
+                          borderRadius: 8,
                           background: 'linear-gradient(135deg, #0F172A 0%, #1E293B 100%)',
                           color: '#F59E0B',
                           fontWeight: 800,
-                          fontSize: 11.5,
+                          fontSize: 11,
                           textDecoration: 'none',
                           boxShadow: '0 3px 8px rgba(15, 23, 42, 0.14)'
                         }}
@@ -614,6 +687,7 @@ export default function PartsApp({ onNavigate }) {
             )}
           </div>
         )}
+        </div>
       </main>
     </div>
   );
