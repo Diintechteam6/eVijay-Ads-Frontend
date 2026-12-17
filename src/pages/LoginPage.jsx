@@ -38,7 +38,7 @@ const ROLE_META_BY_LANG = {
         'Real-time Google Maps GPS fleet tracking for your city',
         'Partner approvals, ad assignments & local support tickets'
       ],
-      route: '/cityAdmin'
+      route: '/admin'
     },
     stateadmin: {
       key: 'STATE_ADMIN',
@@ -142,7 +142,7 @@ const ROLE_META_BY_LANG = {
         'शहर की गाड़ियों की Google Maps पर लाइव GPS ट्रैकिंग',
         'पार्टनर स्वीकृति, विज्ञापन असाइनमेंट और लोकल सपोर्ट टिकट'
       ],
-      route: '/cityAdmin'
+      route: '/admin'
     },
     stateadmin: {
       key: 'STATE_ADMIN',
@@ -480,7 +480,7 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
         const isState = res.user?.role_code === 'STATE_ADMIN';
         const isArea = res.user?.role_code === 'AREA_MANAGER';
         saveStoredSession(isSuper ? 'SUPER_ADMIN' : (isState ? 'STATE_ADMIN' : (isArea ? 'AREA_MANAGER' : 'ADMIN')), res);
-        onNavigate(isSuper ? '/superAdmin' : (isState ? '/stateAdmin' : (isArea ? '/areaManager' : '/cityAdmin')));
+        onNavigate(isSuper ? '/superAdmin' : (isState ? '/stateAdmin' : (isArea ? '/areaManager' : '/admin')));
       }
     } catch (err) {
       setError(err.message);
@@ -766,7 +766,7 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
                           const isState = res.user?.role_code === 'STATE_ADMIN';
                           const isArea = res.user?.role_code === 'AREA_MANAGER';
                           saveStoredSession(isState ? 'STATE_ADMIN' : (isArea ? 'AREA_MANAGER' : 'ADMIN'), res);
-                          onNavigate(res.user?.role_code === 'SUPER_ADMIN' ? '/superAdmin' : (isState ? '/stateAdmin' : (isArea ? '/areaManager' : '/cityAdmin')));
+                          onNavigate(res.user?.role_code === 'SUPER_ADMIN' ? '/superAdmin' : (isState ? '/stateAdmin' : (isArea ? '/areaManager' : '/admin')));
                         }
                       }}
                       onError={(errMsg) => setError(errMsg)}

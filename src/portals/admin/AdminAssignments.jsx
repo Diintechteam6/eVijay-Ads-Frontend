@@ -9,11 +9,33 @@ const DEFAULT_SPACES = {
   TAXI_CAB: ['Roof / Luggage Carrier']
 };
 
+function formatShortAdSpace(space) {
+  const s = String(space || '').trim();
+  const lower = s.toLowerCase();
+  if (lower === 'back side') return 'B/S';
+  if (lower === 'left side') return 'L/S';
+  if (lower === 'right side') return 'R/S';
+  if (lower === 'middle space') return 'M/S';
+  if (lower === 'rear stepney cover') return 'R/C';
+  const words = s.split(/[\s/]+/).filter(Boolean);
+  if (words.length >= 2) return `${words[0][0].toUpperCase()}/${words[1][0].toUpperCase()}`;
+  return s;
+}
+
+function getEffectiveAssignmentStatus(a) {
+  if (a?.status === 'ACTIVE') {
+    const gpsOnline = a?.gps_freshness?.status === 'ONLINE';
+    if (!a?.physical_verified || !gpsOnline) return 'PENDING';
+  }
+  return a?.status;
+}
+
 export default function AdminAssignments() {
   const [assignments, setAssignments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showAll, setShowAll] = useState(false);
   const [actionPage, setActionPage] = useState(null);
+  const [detailModalRow, setDetailModalRow] = useState(null);
   const [clients, setClients] = useState([]);
   const [campaigns, setCampaigns] = useState([]);
   const [campaignDetail, setCampaignDetail] = useState(null);
@@ -472,12 +494,12 @@ export default function AdminAssignments() {
           subtitle={`${a.assignment_code} · ${a.client_name} · Driver: ${a.partner_name}`}
           backLabel="← Back to Assignments"
           onBack={closeActionPage}
-          badge={<AssignmentStatusBadge status={a.status} />}
+          badge={<AssignmentStatusBadge status={getEffectiveAssignmentStatus(a)} />}
         />
         <div className="card">
-          <form onSubmit={handleVerifySubmit}>
-            <div className="grid-2">
-              <div className="field">
+          <form onSubmit={handleVerifySubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div className="grid-2" style={{ gap: 14 }}>
+              <div className="field" style={{ marginBottom: 0 }}>
                 <label>Verification Type</label>
                 <select className="select" value={verifyForm.verification_type} onChange={(e) => setVerifyForm({ ...verifyForm, verification_type: e.target.value })}>
                   <option value="INSTALLATION">Initial Installation</option>
@@ -486,20 +508,72 @@ export default function AdminAssignments() {
                   <option value="REMOVAL">Removal</option>
                 </select>
               </div>
-              <div className="field"><label>Installer Name *</label><input className="input" required value={verifyForm.installer_name} onChange={(e) => setVerifyForm({ ...verifyForm, installer_name: e.target.value })} /></div>
-              <div className="field"><label>Geo Latitude (Optional)</label><input className="input" value={verifyForm.geo_lat} onChange={(e) => setVerifyForm({ ...verifyForm, geo_lat: e.target.value })} /></div>
-              <div className="field"><label>Geo Longitude (Optional)</label><input className="input" value={verifyForm.geo_lng} onChange={(e) => setVerifyForm({ ...verifyForm, geo_lng: e.target.value })} /></div>
+              <div className="field" style={{ marginBottom: 0 }}>
+                <label>Installer Name *</label>
+                <input
+                  className="input"
+                  required
+                  value={verifyForm.installer_name}
+                  onChange={(e) => setVerifyForm({ ...verifyForm, installer_name: e.target.value })}
+                  placeholder="e.g. Rajesh Kumar"
+                />
+              </div>
             </div>
-            <div className="field">
-              <label>Photo Evidence</label>
-              <input className="input" type="file" accept="image/*" onChange={(e) => {
-                if (e.target.files?.[0]) setVerifyForm({ ...verifyForm, photo: e.target.files[0] });
-              }} />
+
+            <div className="grid-2" style={{ gap: 14, alignItems: 'stretch' }}>
+              <div className="field" style={{ marginBottom: 0, display: 'flex', flexDirection: 'column' }}>
+                <label>Photo Evidence</label>
+                <label
+                  style={{
+                    flex: 1,
+                    minHeight: 96,
+                    border: '1.5px dashed var(--border)',
+                    borderRadius: 12,
+                    background: 'var(--surface-muted)',
+                    padding: '14px 16px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 12,
+                    cursor: 'pointer'
+                  }}
+                >
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-strong)' }}>
+                      {verifyForm.photo ? `📷 ${verifyForm.photo.name}` : '📷 Upload Installed Cover Photo'}
+                    </div>
+                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 3 }}>
+                      {verifyForm.photo ? 'Click to change photo' : 'Click to select JPG / PNG photo proof'}
+                    </div>
+                  </div>
+                  <span className="btn btn-sm" style={{ flexShrink: 0 }}>Choose Photo</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    style={{ display: 'none' }}
+                    onChange={(e) => {
+                      if (e.target.files?.[0]) setVerifyForm({ ...verifyForm, photo: e.target.files[0] });
+                    }}
+                  />
+                </label>
+              </div>
+
+              <div className="field" style={{ marginBottom: 0, display: 'flex', flexDirection: 'column' }}>
+                <label>Notes (Optional)</label>
+                <textarea
+                  className="textarea"
+                  rows={3}
+                  style={{ flex: 1, minHeight: 96 }}
+                  value={verifyForm.notes}
+                  onChange={(e) => setVerifyForm({ ...verifyForm, notes: e.target.value })}
+                  placeholder="Installation details, banner condition, or remarks..."
+                />
+              </div>
             </div>
-            <div className="field"><label>Notes</label><textarea className="textarea" rows={2} value={verifyForm.notes} onChange={(e) => setVerifyForm({ ...verifyForm, notes: e.target.value })} /></div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, paddingTop: 6, borderTop: '1px solid var(--border)' }}>
               <button type="button" className="btn" onClick={closeActionPage}>Cancel</button>
-              <button type="submit" className="btn btn-success">Confirm Physical Installation</button>
+              <button type="submit" className="btn btn-primary">Confirm Physical Installation</button>
             </div>
           </form>
         </div>
@@ -668,17 +742,16 @@ export default function AdminAssignments() {
               </div>
             </div>
 
-            <div className="grid-4">
+            <div className="grid-3">
               <div className="field"><label>Start Date *</label><input className="input" type="date" required value={form.start_at} onChange={(e) => setForm({ ...form, start_at: e.target.value })} /></div>
               <div className="field"><label>End Date *</label><input className="input" type="date" required value={form.planned_end_at} onChange={(e) => setForm({ ...form, planned_end_at: e.target.value })} /></div>
-              <div className="field"><label>Advertiser ₹/Day (Auto)</label><input className="input" type="number" placeholder={pricingPreview ? String(pricingPreview.advertiser_price_per_day) : 'Auto'} value={form.advertiser_price_per_day} onChange={(e) => setForm({ ...form, advertiser_price_per_day: e.target.value })} /></div>
-              <div className="field"><label>Driver ₹/Day (Auto)</label><input className="input" type="number" placeholder={pricingPreview ? String(pricingPreview.driver_payment_per_day) : 'Auto'} value={form.partner_daily_rate} onChange={(e) => setForm({ ...form, partner_daily_rate: e.target.value })} /></div>
+              <div className="field"><label>Rate Per Day (₹)</label><input className="input" type="number" placeholder={pricingPreview ? String(pricingPreview.advertiser_price_per_day) : 'Auto'} value={form.advertiser_price_per_day} onChange={(e) => setForm({ ...form, advertiser_price_per_day: e.target.value })} /></div>
             </div>
 
             {pricingPreview && (
               <div className="alert-banner alert-info" style={{ fontSize: 12, marginBottom: 14 }}>
                 <strong>Calculated Summary ({form.city}):</strong>{' '}
-                {pricingPreview.total_valid_days} Valid Days · Advertiser: <strong>{formatCurrency(pricingPreview.advertiser_price_per_day)}/day</strong> (Total <strong>{formatCurrency(pricingPreview.total_advertiser_price)}</strong>) · Driver: <strong>{formatCurrency(pricingPreview.driver_payment_per_day)}/day</strong> (Total <strong>{formatCurrency(pricingPreview.total_driver_earning)}</strong>)
+                {pricingPreview.total_valid_days} Valid Days · Rate: <strong>{formatCurrency(pricingPreview.advertiser_price_per_day)}/day</strong> (Total <strong>{formatCurrency(pricingPreview.total_advertiser_price)}</strong>)
               </div>
             )}
 
@@ -735,7 +808,7 @@ export default function AdminAssignments() {
   }
 
   const { visible: visibleAssignments, total: totalAssignments } = getVisibleLatest(assignments, showAll);
-  const runningCount = assignments.filter((a) => a.status === 'ACTIVE').length;
+  const runningCount = assignments.filter((a) => getEffectiveAssignmentStatus(a) === 'ACTIVE').length;
   const pausedCount = assignments.filter((a) => a.status === 'PAUSED').length;
   const freeFleetCount = allVehicles.filter((v) => v.approval_status === 'APPROVED' && !v.active_assignment_id).length;
   const hasFilters = Boolean(filterCity || filterCategory || filterStatus);
@@ -793,10 +866,6 @@ export default function AdminAssignments() {
 
       {/* Filters */}
       <div className="card" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', padding: 12 }}>
-        <select className="select" style={{ width: 'auto' }} value={filterCity} onChange={(e) => setFilterCity(e.target.value)}>
-          <option value="">All Cities</option>
-          {cityList.map((c) => <option key={c} value={c}>{c}</option>)}
-        </select>
         <select className="select" style={{ width: 'auto' }} value={filterCategory} onChange={(e) => setFilterCategory(e.target.value)}>
           <option value="">All Vehicle Categories</option>
           <option value="E_RICKSHAW">E-Rickshaw</option>
@@ -837,12 +906,12 @@ export default function AdminAssignments() {
         <table className="data-table">
           <thead>
             <tr>
-              <th>Code & City</th>
+              <th>Code</th>
               <th>Client</th>
-              <th>Vehicle & Driver</th>
+              <th>Vehicle</th>
               <th>Ad Spaces</th>
-              <th>Schedule & Rates</th>
-              <th>Status & GPS</th>
+              <th>Schedule</th>
+              <th>Status</th>
               <th>Actions</th>
             </tr>
           </thead>
@@ -850,64 +919,40 @@ export default function AdminAssignments() {
             {visibleAssignments.length === 0 ? (
               <tr><td colSpan={7} className="empty-state">No ad assignments match the selected filters.</td></tr>
             ) : (
-              visibleAssignments.map((a) => {
-                const totalDays = Number(a.total_valid_days || 0);
-                const doneDays = Number(a.completed_days || 0);
-                const pct = totalDays > 0 ? Math.min(100, Math.round((doneDays / totalDays) * 100)) : 0;
-                return (
-                  <tr key={a.id}>
-                    <td>
-                      <strong>{a.assignment_code}</strong>
-                      <div style={{ marginTop: 4 }}>
-                        <span className="badge badge-purple" style={{ fontSize: 10 }}>{a.city || 'Lucknow'}</span>
-                      </div>
-                    </td>
-                    <td>
-                      <div style={{ fontWeight: 700 }}>{a.client_name}</div>
-                    </td>
-                    <td>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                        <strong>{a.registration_number}</strong>
-                        <span className={`badge ${a.vehicle_category === 'TAXI_CAB' ? 'badge-blue' : 'badge-green'}`} style={{ fontSize: 10 }}>
-                          {a.vehicle_category === 'TAXI_CAB' ? 'Taxi/Cab' : 'E-Rickshaw'}
+              visibleAssignments.map((a) => (
+                <tr
+                  key={a.id}
+                  onClick={() => setDetailModalRow(a)}
+                  style={{ cursor: 'pointer' }}
+                  title="Click to view full assignment details"
+                >
+                  <td>
+                    <strong style={{ color: 'var(--primary-mauve)' }}>{a.assignment_code}</strong>
+                  </td>
+                  <td>
+                    <div style={{ fontWeight: 700 }}>{a.client_name}</div>
+                  </td>
+                  <td>
+                    <strong>{a.registration_number}</strong>
+                  </td>
+                  <td>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, maxWidth: 160 }}>
+                      {(a.ad_spaces || []).map((sp) => (
+                        <span key={sp} className="badge badge-blue" style={{ fontSize: 10.5 }} title={sp}>
+                          {formatShortAdSpace(sp)}
                         </span>
-                      </div>
-                      <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
-                        {a.partner_name}
-                      </div>
-                    </td>
-                    <td>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, maxWidth: 180 }}>
-                        {(a.ad_spaces || []).map((sp) => (
-                          <span key={sp} className="badge badge-blue" style={{ fontSize: 10 }}>{sp}</span>
-                        ))}
-                      </div>
-                    </td>
-                    <td style={{ fontSize: 11.5 }}>
-                      <div style={{ fontWeight: 600 }}>
-                        {formatDate(a.start_at)} → {formatDate(a.actual_end_at || a.planned_end_at)}
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4 }}>
-                        <div style={{ flex: 1, minWidth: 64, height: 5, borderRadius: 999, background: 'var(--light-mauve)', overflow: 'hidden' }}>
-                          <div style={{ width: `${pct}%`, height: '100%', background: 'linear-gradient(90deg, var(--primary-mauve), var(--accent-coral))' }} />
-                        </div>
-                        <span style={{ fontSize: 10.5, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{doneDays}/{totalDays}d</span>
-                      </div>
-                      <div style={{ marginTop: 4, fontSize: 11 }}>
-                        Adv: <strong>{formatCurrency(a.advertiser_price_per_day)}/d</strong> ·{' '}
-                        <span style={{ color: 'var(--success)' }}>Driver: {formatCurrency(a.partner_daily_rate)}/d</span>
-                      </div>
-                    </td>
-                    <td>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-start' }}>
-                        <AssignmentStatusBadge status={a.status} />
-                        {a.physical_verified
-                          ? <span className="badge badge-green" style={{ fontSize: 10 }}>Cover Verified</span>
-                          : <span className="badge badge-amber" style={{ fontSize: 10 }}>Pending Photo</span>}
-                        <GpsFreshnessBadge freshness={a.gps_freshness} showTime={false} />
-                      </div>
-                    </td>
-                    <td>
+                      ))}
+                    </div>
+                  </td>
+                  <td style={{ fontSize: 12 }}>
+                    <div style={{ fontWeight: 600 }}>
+                      {formatDate(a.start_at)} → {formatDate(a.actual_end_at || a.planned_end_at)}
+                    </div>
+                  </td>
+                  <td>
+                    <AssignmentStatusBadge status={getEffectiveAssignmentStatus(a)} />
+                  </td>
+                  <td onClick={(e) => e.stopPropagation()}>
                       <ActionMenu
                         items={[
                           { key: 'history', icon: '📜', tone: 'purple', label: 'History', onClick: () => openHistoryPage(a) },
@@ -941,13 +986,84 @@ export default function AdminAssignments() {
                       />
                     </td>
                   </tr>
-                );
-              })
+                ))
             )}
           </tbody>
         </table>
       </div>
       )}
+
+      {detailModalRow && (() => {
+        const a = detailModalRow;
+        const totalDays = Number(a.total_valid_days || 0);
+        const doneDays = Number(a.completed_days || 0);
+        const pct = totalDays > 0 ? Math.min(100, Math.round((doneDays / totalDays) * 100)) : 0;
+        return (
+          <div className="modal-backdrop" onClick={() => setDetailModalRow(null)}>
+            <div className="modal-box" style={{ maxWidth: 620 }} onClick={(e) => e.stopPropagation()}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, gap: 10, flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <h3 style={{ margin: 0 }}>{a.assignment_code} — {a.client_name}</h3>
+                  <span className="badge badge-purple">{a.city || 'Lucknow'}</span>
+                  <AssignmentStatusBadge status={getEffectiveAssignmentStatus(a)} />
+                </div>
+                <button type="button" className="btn btn-sm" onClick={() => setDetailModalRow(null)}>Close</button>
+              </div>
+
+              <div className="grid-2" style={{ gap: 12, marginBottom: 14 }}>
+                <div style={{ padding: 12, borderRadius: 10, background: 'var(--surface-muted)', border: '1px solid var(--border)' }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Vehicle & Category</div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4, flexWrap: 'wrap' }}>
+                    <strong>{a.registration_number}</strong>
+                    <span className={`badge ${a.vehicle_category === 'TAXI_CAB' ? 'badge-blue' : 'badge-green'}`} style={{ fontSize: 10.5 }}>
+                      {a.vehicle_category === 'TAXI_CAB' ? 'Taxi/Cab' : 'E-Rickshaw'}
+                    </span>
+                  </div>
+                </div>
+                <div style={{ padding: 12, borderRadius: 10, background: 'var(--surface-muted)', border: '1px solid var(--border)' }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Driver Name</div>
+                  <div style={{ fontSize: 14, fontWeight: 700, marginTop: 4 }}>{a.partner_name || '—'}</div>
+                </div>
+                <div style={{ padding: 12, borderRadius: 10, background: 'var(--surface-muted)', border: '1px solid var(--border)' }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Schedule & Progress</div>
+                  <div style={{ fontSize: 13.5, fontWeight: 600, marginTop: 4 }}>
+                    {formatDate(a.start_at)} → {formatDate(a.actual_end_at || a.planned_end_at)}
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6 }}>
+                    <div style={{ flex: 1, height: 6, borderRadius: 999, background: 'var(--light-mauve)', overflow: 'hidden' }}>
+                      <div style={{ width: `${pct}%`, height: '100%', background: 'linear-gradient(90deg, var(--primary-mauve), var(--accent-coral))' }} />
+                    </div>
+                    <span style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 700 }}>{doneDays}/{totalDays}d</span>
+                  </div>
+                </div>
+                <div style={{ padding: 12, borderRadius: 10, background: 'var(--surface-muted)', border: '1px solid var(--border)' }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Rate Per Day</div>
+                  <div style={{ fontSize: 14, marginTop: 4 }}>
+                    <strong>{formatCurrency(a.advertiser_price_per_day)}/day</strong>
+                  </div>
+                </div>
+                <div style={{ padding: 12, borderRadius: 10, background: 'var(--surface-muted)', border: '1px solid var(--border)' }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Ad Spaces</div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 6 }}>
+                    {(a.ad_spaces || []).map((sp) => (
+                      <span key={sp} className="badge badge-blue" style={{ fontSize: 11 }}>{sp}</span>
+                    ))}
+                  </div>
+                </div>
+                <div style={{ padding: 12, borderRadius: 10, background: 'var(--surface-muted)', border: '1px solid var(--border)' }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Verification & GPS</div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6, alignItems: 'center' }}>
+                    {a.physical_verified
+                      ? <span className="badge badge-green">Cover Verified</span>
+                      : <span className="badge badge-amber">Pending Photo</span>}
+                    <GpsFreshnessBadge freshness={a.gps_freshness} showTime={false} />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {!loading && (
         <AdminLatestFooter total={totalAssignments} showAll={showAll} onToggle={() => setShowAll((s) => !s)} noun="assignments" />

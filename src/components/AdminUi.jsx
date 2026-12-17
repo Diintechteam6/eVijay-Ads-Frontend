@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { LATEST_LIMIT } from '../lib/adminHelpers';
 
 function SkeletonKpiRow({ count = 4 }) {
   return (
@@ -197,24 +196,8 @@ export function AdminLoader({ label = 'Fetching live data from server...', compa
   );
 }
 
-export function AdminLatestFooter({ total, limit = LATEST_LIMIT, showAll = false, onToggle, noun = 'records' }) {
-  if (total <= limit) return null;
-  const hiddenCount = Math.max(0, total - limit);
-  return (
-    <div className="admin-latest-bar">
-      <div className="admin-latest-info">
-        <span className="admin-latest-pill">Latest {showAll ? total : limit}</span>
-        <span>
-          {showAll
-            ? `Showing all ${total} ${noun}`
-            : `Showing latest ${limit} of ${total} ${noun} (${hiddenCount} older hidden)`}
-        </span>
-      </div>
-      <button type="button" className="btn btn-sm admin-latest-toggle" onClick={onToggle}>
-        {showAll ? `Show Latest ${limit} Only` : `Show All (${total})`}
-      </button>
-    </div>
-  );
+export function AdminLatestFooter() {
+  return null;
 }
 
 export function AdminSubPageHeader({ eyebrow = 'Detail Page', title, subtitle, backLabel = '← Back', onBack, badge, actions }) {

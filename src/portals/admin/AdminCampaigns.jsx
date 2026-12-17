@@ -35,10 +35,20 @@ function parseTargetGroups(cityText) {
 }
 
 export default function AdminCampaigns() {
-  const assignedCity = getStoredSession('ADMIN')?.user?.assigned_city || '';
+  const adminUser = getStoredSession('ADMIN')?.user;
+  const assignedState = adminUser?.assigned_state || '';
+  const assignedCity = adminUser?.assigned_city || '';
+  const stateCityOptions = assignedCity
+    ? [assignedCity]
+    : (assignedState
+      ? getCitiesForState(assignedState)
+      : Array.from(new Set(Object.values(INDIA_STATES_AND_CITIES).flat())).sort());
   const [campaigns, setCampaigns] = useState([]);
   const [clients, setClients] = useState([]);
   const [broadcasts, setBroadcasts] = useState([]);
+  const [vehicles, setVehicles] = useState([]);
+  const [assignments, setAssignments] = useState([]);
+  const [renderNowMs] = useState(() => Date.now());
   const [broadcastModal, setBroadcastModal] = useState(null); // null | { type: 'send' | 'schedule', broadcast }
   const [partnerRateInput, setPartnerRateInput] = useState('75');
   const [scheduleForm, setScheduleForm] = useState({
@@ -53,6 +63,7 @@ export default function AdminCampaigns() {
   const [showAll, setShowAll] = useState(false);
   const [actionPage, setActionPage] = useState(null); // null | { type: 'details' | 'delete', campaign, data?, detailLoading? }
   const [showCreate, setShowCreate] = useState(false);
+  const [selectedCampaignId, setSelectedCampaignId] = useState('');
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
 
@@ -60,7 +71,7 @@ export default function AdminCampaigns() {
     client_id: '',
     name: '',
     objective: '',
-    city: assignedCity || 'Lucknow',
+    city: assignedCity || (assignedState ? (getCitiesForState(assignedState)[0] || '') : 'Lucknow'),
     target_areas: '',
     start_date: '2026-12-01',
     end_date: '2026-12-31',
@@ -93,14 +104,18 @@ export default function AdminCampaigns() {
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [cm, cl, br] = await Promise.all([
+      const [cm, cl, br, vh, asn] = await Promise.all([
         apiRequest('ADMIN', '/api/admin/campaigns'),
         apiRequest('ADMIN', '/api/admin/clients'),
-        apiRequest('ADMIN', '/api/admin/broadcasts').catch(() => ({ broadcasts: [] }))
+        apiRequest('ADMIN', '/api/admin/broadcasts').catch(() => ({ broadcasts: [] })),
+        apiRequest('ADMIN', '/api/admin/vehicles').catch(() => ({ vehicles: [] })),
+        apiRequest('ADMIN', '/api/admin/assignments').catch(() => ({ assignments: [] }))
       ]);
       setCampaigns(cm.campaigns || []);
       setClients(cl.clients || []);
       setBroadcasts(br.broadcasts || []);
+      setVehicles(vh.vehicles || []);
+      setAssignments(asn.assignments || []);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -169,27 +184,14 @@ export default function AdminCampaigns() {
     }
   }
 
-  function handleCampaignVehiclePhoto(field, file) {
-    if (!file) return;
-    setForm((prev) => ({ ...prev, [field]: file }));
-  }
-
   async function handleCreateCampaign(e) {
     e.preventDefault();
     setError('');
     setMsg('');
-    if (!form.vehicle_photo_1 || !form.vehicle_photo_2) {
-      setError('Please upload both Vehicle Photo 1 and Vehicle Photo 2.');
-      return;
-    }
     try {
-      const [initialArtworkUrl, vehPhoto1Url, vehPhoto2Url] = await Promise.all([
-        form.creative_title && form.creative_artwork
-          ? uploadImageFile('ADMIN', form.creative_artwork, { category: 'creatives', prefix: form.creative_title || 'creative', maxSize: 1400 })
-          : Promise.resolve(undefined),
-        uploadImageFile('ADMIN', form.vehicle_photo_1, { category: 'vehicles', prefix: form.vehicle_number || 'campaign-veh-1', maxSize: 1080 }),
-        uploadImageFile('ADMIN', form.vehicle_photo_2, { category: 'vehicles', prefix: `${form.vehicle_number || 'campaign-veh'}-2`, maxSize: 1080 })
-      ]);
+      const initialArtworkUrl = form.creative_title && form.creative_artwork
+        ? await uploadImageFile('ADMIN', form.creative_artwork, { category: 'creatives', prefix: form.creative_title || 'creative', maxSize: 1400 })
+        : undefined;
       const payload = {
         client_id: form.client_id,
         name: form.name,
@@ -203,7 +205,6 @@ export default function AdminCampaigns() {
         billing_model: form.billing_model,
         default_partner_daily_rate: Number(form.default_partner_daily_rate),
         vehicle_number: form.vehicle_number || undefined,
-        vehicle_photos: [vehPhoto1Url, vehPhoto2Url].filter(Boolean),
         initial_creative: form.creative_title ? {
           title: form.creative_title,
           artwork: initialArtworkUrl || undefined,
@@ -215,7 +216,7 @@ export default function AdminCampaigns() {
       const res = await apiRequest('ADMIN', '/api/admin/campaigns', { method: 'POST', body: payload });
       setMsg(`Campaign ${res.campaign.campaign_code} created!`);
       setShowCreate(false);
-      setForm((prev) => ({ ...prev, vehicle_photo_1: null, vehicle_photo_2: null, vehicle_number: '' }));
+      setForm((prev) => ({ ...prev, vehicle_number: '' }));
       loadAll();
     } catch (err) {
       setError(err.message);
@@ -354,8 +355,6 @@ export default function AdminCampaigns() {
     setError('');
     setMsg('');
     const fullInstallLocation = [
-      scheduleForm.install_location,
-      scheduleForm.install_area,
       scheduleForm.install_city,
       scheduleForm.install_state
     ]
@@ -367,7 +366,6 @@ export default function AdminCampaigns() {
         method: 'POST',
         body: {
           partner_daily_rate: Number(partnerRateInput) || 75,
-          install_date_time: scheduleForm.install_date_time,
           install_location: fullInstallLocation,
           install_notes: scheduleForm.install_notes
         }
@@ -430,7 +428,12 @@ export default function AdminCampaigns() {
               </thead>
               <tbody>
                 {broadcasts.slice(0, 8).map((b) => (
-                  <tr key={b.id}>
+                  <tr
+                    key={b.id}
+                    style={{ cursor: 'pointer' }}
+                    title="Click to view full shop & request details"
+                    onClick={() => setBroadcastModal({ type: 'details', broadcast: b })}
+                  >
                     <td><strong>{b.broadcast_code}</strong></td>
                     <td>
                       <div style={{ fontWeight: 700 }}>{b.campaign_title}</div>
@@ -455,7 +458,10 @@ export default function AdminCampaigns() {
                                   type="button"
                                   className="btn btn-sm"
                                   style={{ padding: '2px 9px', fontSize: 11, fontWeight: 700, color: '#542B4B' }}
-                                  onClick={() => setBroadcastModal({ type: 'locations', broadcast: b })}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setBroadcastModal({ type: 'locations', broadcast: b });
+                                  }}
                                 >
                                   + {extraCount} more (View All {groups.length} States)
                                 </button>
@@ -476,7 +482,7 @@ export default function AdminCampaigns() {
                       </span>
                     </td>
                     <td>
-                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} onClick={(e) => e.stopPropagation()}>
                         {b.status === 'PENDING_BROADCAST' && (
                           <button
                             type="button"
@@ -579,28 +585,188 @@ export default function AdminCampaigns() {
         <AdminLatestFooter total={totalCampaigns} showAll={showAll} onToggle={() => setShowAll((s) => !s)} noun="campaigns" />
       )}
 
-      {showCreate && (
+      {showCreate && (() => {
+        const baseCityAreas = getAreasForCity(form.city);
+        const dynamicAreas = [
+          ...campaigns
+            .filter((c) => !form.city || String(c.city || '').trim().toLowerCase() === String(form.city).trim().toLowerCase())
+            .flatMap((c) => String(c.target_areas || '').split(/[,&/|]+/).map((s) => s.trim()).filter(Boolean)),
+          ...vehicles
+            .filter((v) => !form.city || String(v.city || '').trim().toLowerCase() === String(form.city).trim().toLowerCase())
+            .flatMap((v) => String(v.operating_zone || '').split(/[,&/|]+/).map((s) => s.trim()).filter(Boolean))
+        ];
+        const cityAreas = Array.from(new Set([...baseCityAreas, ...dynamicAreas]));
+        const areaTokens = String(form.target_areas || '')
+          .split(/[,&/|]+/)
+          .map((s) => s.trim().toLowerCase())
+          .filter(Boolean);
+        const activeAsnByVehicle = new Map();
+        for (const a of assignments) {
+          if (a.status === 'ACTIVE' && a.vehicle_id) {
+            const endMs = a.planned_end_at ? new Date(a.planned_end_at).getTime() : null;
+            const daysLeft = endMs ? Math.ceil((endMs - renderNowMs) / 86400000) : null;
+            activeAsnByVehicle.set(String(a.vehicle_id), { ...a, daysLeft });
+          }
+        }
+        const cityVehicles = vehicles
+          .filter((v) => {
+            if (v.approval_status !== 'APPROVED') return false;
+            if (form.city && String(v.city || '').trim().toLowerCase() !== String(form.city).trim().toLowerCase()) return false;
+            return true;
+          })
+          .map((v) => {
+            const activeAsn = activeAsnByVehicle.get(String(v.id)) || null;
+            const isFree = !activeAsn && v.ad_state !== 'RUNNING';
+            const daysLeft = activeAsn?.daysLeft ?? null;
+            const endingSoon = !isFree && daysLeft !== null && daysLeft <= 2;
+            const sortRank = isFree ? 0 : (endingSoon ? 1 : 2);
+            return { ...v, activeAsn, isFree, endingSoon, daysLeft, sortRank };
+          })
+          .sort((a, b) => a.sortRank - b.sortRank || (a.daysLeft ?? 999) - (b.daysLeft ?? 999));
+
+        const exactAreaVehicles = areaTokens.length > 0
+          ? cityVehicles.filter((v) => {
+              const vz = String(v.operating_zone || '').trim().toLowerCase();
+              return vz && areaTokens.some((tok) => vz.includes(tok) || tok.includes(vz));
+            })
+          : cityVehicles;
+        const showingCityFallback = areaTokens.length > 0 && exactAreaVehicles.length === 0 && cityVehicles.length > 0;
+        const areaVehicles = showingCityFallback ? cityVehicles : exactAreaVehicles;
+
+        const areaCampaigns = campaigns.filter((c) => {
+          if (form.city && String(c.city || '').trim().toLowerCase() !== String(form.city).trim().toLowerCase()) return false;
+          if (areaTokens.length > 0) {
+            const areaText = String(c.target_areas || c.city || '').toLowerCase();
+            return areaTokens.some((tok) => areaText.includes(tok));
+          }
+          return true;
+        });
+
+        return (
         <div className="modal-backdrop">
-          <div className="modal-box">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-              <h3 style={{ margin: 0 }}>Create Campaign</h3>
-              <button type="button" className="btn btn-sm" onClick={() => setShowCreate(false)}>Close</button>
+          <div className="modal-box" style={{ maxWidth: 740, padding: '18px 22px', overflowY: 'visible' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <h3 style={{ margin: 0, fontSize: 17 }}>Create Campaign</h3>
+              <button type="button" className="btn btn-sm" onClick={() => { setShowCreate(false); setSelectedCampaignId(''); }}>Close</button>
             </div>
             <form onSubmit={handleCreateCampaign}>
-              <div className="grid-2">
-                <div className="field">
+              <div className="grid-2" style={{ gap: '8px 14px' }}>
+                <div className="field" style={{ marginBottom: 0 }}>
+                  <label>1. City *</label>
+                  <select
+                    className="select"
+                    required
+                    disabled={Boolean(assignedCity)}
+                    value={form.city}
+                    onChange={(e) => {
+                      setSelectedCampaignId('');
+                      setForm({ ...form, city: e.target.value, target_areas: '', vehicle_number: '' });
+                    }}
+                  >
+                    <option value="">Select City</option>
+                    {stateCityOptions.map((ct) => <option key={ct} value={ct}>{ct}</option>)}
+                  </select>
+                </div>
+                <div className="field" style={{ marginBottom: 0 }}>
+                  <label>2. Select Area / Zone *</label>
+                  <select
+                    className="select"
+                    required
+                    value={form.target_areas}
+                    onChange={(e) => {
+                      setSelectedCampaignId('');
+                      setForm({ ...form, target_areas: e.target.value, vehicle_number: '' });
+                    }}
+                  >
+                    <option value="">Select Area / Zone</option>
+                    {cityAreas.map((ar) => <option key={ar} value={ar}>{ar}</option>)}
+                  </select>
+                </div>
+
+                <div className="field" style={{ marginBottom: 0 }}>
+                  <label>3. Select Campaign in Area</label>
+                  <select
+                    className="select"
+                    value={selectedCampaignId}
+                    onChange={(e) => {
+                      const campId = e.target.value;
+                      setSelectedCampaignId(campId);
+                      const selectedCamp = areaCampaigns.find((c) => String(c.id) === String(campId));
+                      if (!selectedCamp) return;
+                      const linkedAsn = assignments.find((a) => String(a.campaign_id) === String(selectedCamp.id) && a.registration_number);
+                      const objMatch = String(selectedCamp.objective || '').match(/Vehicle:\s*([A-Z0-9-]+)/i);
+                      const autoVehicle = linkedAsn?.registration_number || objMatch?.[1] || areaVehicles.find((v) => v.isFree)?.registration_number || areaVehicles[0]?.registration_number || form.vehicle_number || '';
+                      setForm((prev) => ({
+                        ...prev,
+                        client_id: selectedCamp.client_id ? String(selectedCamp.client_id) : prev.client_id,
+                        name: selectedCamp.name || prev.name,
+                        start_date: selectedCamp.start_date ? String(selectedCamp.start_date).slice(0, 10) : prev.start_date,
+                        end_date: selectedCamp.end_date ? String(selectedCamp.end_date).slice(0, 10) : prev.end_date,
+                        default_partner_daily_rate: selectedCamp.default_partner_daily_rate ?? prev.default_partner_daily_rate,
+                        vehicle_number: autoVehicle
+                      }));
+                    }}
+                  >
+                    <option value="">
+                      {areaCampaigns.length > 0
+                        ? `Select from ${areaCampaigns.length} campaign(s)...`
+                        : `No campaigns in ${form.target_areas || form.city || 'area'}`}
+                    </option>
+                    {areaCampaigns.map((c) => (
+                      <option key={c.id} value={c.id}>{c.name} ({c.campaign_code})</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="field" style={{ marginBottom: 0 }}>
+                  <label>4. Select Vehicle ({showingCityFallback ? form.city : 'Area'}: {areaVehicles.length})</label>
+                  <select
+                    className="select"
+                    value={form.vehicle_number}
+                    onChange={(e) => setForm((prev) => ({ ...prev, vehicle_number: e.target.value }))}
+                  >
+                    <option value="">
+                      {areaVehicles.length > 0
+                        ? 'Select vehicle (Free at top)...'
+                        : 'No approved vehicles in this city/area'}
+                    </option>
+                    {areaVehicles.map((v) => {
+                      const statusLabel = v.isFree
+                        ? 'Free'
+                        : v.endingSoon
+                          ? `Ends in ${Math.max(0, v.daysLeft)}d`
+                          : `Busy${v.activeAsn?.campaign_name ? ` (${v.activeAsn.campaign_name})` : ''}`;
+                      return (
+                        <option key={v.id} value={v.registration_number}>
+                          {v.registration_number} · {v.partner_name} [{statusLabel}]
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+
+                <div className="field" style={{ marginBottom: 0 }}>
                   <label>Client *</label>
                   <select className="select" required value={form.client_id} onChange={(e) => setForm({ ...form, client_id: e.target.value })}>
                     <option value="">Select client...</option>
                     {clients.map((cl) => <option key={cl.id} value={cl.id}>{cl.company_name} ({cl.client_code})</option>)}
                   </select>
                 </div>
-                <div className="field"><label>Campaign Name *</label><input className="input" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
-                <div className="field"><label>City *</label><input className="input" required readOnly={Boolean(assignedCity)} value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} /></div>
-                <div className="field"><label>Target Areas</label><input className="input" value={form.target_areas} onChange={(e) => setForm({ ...form, target_areas: e.target.value })} placeholder="Gomti Nagar, Hazratganj..." /></div>
-                <div className="field"><label>Start Date *</label><input className="input" type="date" required value={form.start_date} onChange={(e) => setForm({ ...form, start_date: e.target.value })} /></div>
-                <div className="field"><label>End Date *</label><input className="input" type="date" required value={form.end_date} onChange={(e) => setForm({ ...form, end_date: e.target.value })} /></div>
-                <div className="field">
+                <div className="field" style={{ marginBottom: 0 }}>
+                  <label>Campaign Name *</label>
+                  <input className="input" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+                </div>
+
+                <div className="field" style={{ marginBottom: 0 }}>
+                  <label>Start Date *</label>
+                  <input className="input" type="date" required value={form.start_date} onChange={(e) => setForm({ ...form, start_date: e.target.value })} />
+                </div>
+                <div className="field" style={{ marginBottom: 0 }}>
+                  <label>End Date *</label>
+                  <input className="input" type="date" required value={form.end_date} onChange={(e) => setForm({ ...form, end_date: e.target.value })} />
+                </div>
+
+                <div className="field" style={{ marginBottom: 0 }}>
                   <label>Client Billing Model</label>
                   <select className="select" value={form.billing_model} onChange={(e) => setForm({ ...form, billing_model: e.target.value })}>
                     <option value="PER_VEHICLE_PER_DAY">Per Vehicle Per Day</option>
@@ -608,27 +774,155 @@ export default function AdminCampaigns() {
                     <option value="NEGOTIATED">Negotiated Amount</option>
                   </select>
                 </div>
-                <div className="field"><label>Partner Rate Per Day (₹)</label><input className="input" type="number" value={form.default_partner_daily_rate} onChange={(e) => setForm({ ...form, default_partner_daily_rate: e.target.value })} /></div>
-                <div className="field"><label>Vehicle Photo 1 (Front) *</label><input className="input" type="file" accept="image/*" required onChange={(e) => handleCampaignVehiclePhoto('vehicle_photo_1', e.target.files?.[0])} /></div>
-                <div className="field"><label>Vehicle Photo 2 (Back) *</label><input className="input" type="file" accept="image/*" required onChange={(e) => handleCampaignVehiclePhoto('vehicle_photo_2', e.target.files?.[0])} /></div>
-              </div>
-              <div className="field">
-                <label>Vehicle Number</label>
-                <input
-                  className="input"
-                  value={form.vehicle_number}
-                  onChange={(e) => setForm({ ...form, vehicle_number: e.target.value.toUpperCase() })}
-                  placeholder="e.g. UP32ER9999"
-                />
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}>
-                <button type="button" className="btn" onClick={() => setShowCreate(false)}>Cancel</button>
-                <button type="submit" className="btn btn-primary">Save Campaign</button>
+                <div className="field" style={{ marginBottom: 0 }}>
+                  <label>Partner Rate Per Day (₹)</label>
+                  <input className="input" type="number" value={form.default_partner_daily_rate} onChange={(e) => setForm({ ...form, default_partner_daily_rate: e.target.value })} />
+                </div>
+
+                <div className="field" style={{ marginBottom: 0 }}>
+                  <label>Vehicle Number</label>
+                  <input
+                    className="input"
+                    value={form.vehicle_number}
+                    onChange={(e) => setForm({ ...form, vehicle_number: e.target.value.toUpperCase() })}
+                    placeholder="Auto-filled or type e.g. UP32ER9999"
+                  />
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'flex-end', gap: 8 }}>
+                  <button type="button" className="btn" onClick={() => { setShowCreate(false); setSelectedCampaignId(''); }}>Cancel</button>
+                  <button type="submit" className="btn btn-primary">Save Campaign</button>
+                </div>
               </div>
             </form>
           </div>
         </div>
-      )}
+        );
+      })()}
+
+      {broadcastModal?.type === 'details' && broadcastModal.broadcast && (() => {
+        const b = broadcastModal.broadcast;
+        const cl = b.client_details || {};
+        const groups = parseTargetGroups(b.city);
+        const adLocs = Array.isArray(b.ad_locations) ? b.ad_locations : [];
+        const acceptances = Array.isArray(b.acceptances) ? b.acceptances : [];
+        return (
+          <div className="modal-backdrop">
+            <div className="modal-box" style={{ maxWidth: 720, maxHeight: '88vh', overflowY: 'auto' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                <div>
+                  <h3 style={{ margin: 0 }}>Request & Shop Details ({b.broadcast_code})</h3>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                    {b.campaign_title} · Created {formatDate(b.createdAt || b.created_at)}
+                  </div>
+                </div>
+                <button type="button" className="btn btn-sm" onClick={() => setBroadcastModal(null)}>Close</button>
+              </div>
+
+              <div className="grid-2" style={{ gap: 12, marginBottom: 12 }}>
+                <div style={{ padding: 12, borderRadius: 12, background: 'var(--surface-muted)', border: '1px solid var(--border)' }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-strong)', marginBottom: 8 }}>Shop / Client Details</div>
+                  <div style={{ display: 'grid', gap: 5, fontSize: 12.5 }}>
+                    <div><strong>Shop / Company:</strong> {cl.company_name || b.client_name || '—'}</div>
+                    {cl.brand_name && <div><strong>Brand Name:</strong> {cl.brand_name}</div>}
+                    {cl.business_category && <div><strong>Category:</strong> {cl.business_category}</div>}
+                    <div><strong>Client Code:</strong> {cl.client_code || b.client_code || '—'}</div>
+                    <div><strong>Contact Person:</strong> {cl.contact_name || '—'}</div>
+                    <div><strong>Mobile:</strong> {cl.contact_mobile || '—'}</div>
+                    {cl.contact_email && <div><strong>Email:</strong> {cl.contact_email}</div>}
+                    <div><strong>Shop City:</strong> {cl.city || '—'}</div>
+                    <div><strong>Shop Address:</strong> {cl.address || '—'}</div>
+                    {cl.gstin && <div><strong>GSTIN:</strong> {cl.gstin}</div>}
+                  </div>
+                </div>
+
+                <div style={{ padding: 12, borderRadius: 12, background: 'var(--surface-muted)', border: '1px solid var(--border)' }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-strong)', marginBottom: 8 }}>Campaign Request Summary</div>
+                  <div style={{ display: 'grid', gap: 5, fontSize: 12.5 }}>
+                    <div><strong>Plan / Title:</strong> {b.campaign_title || '—'}</div>
+                    <div><strong>Package:</strong> {b.package_name || '—'}</div>
+                    <div><strong>Duration:</strong> {b.duration_days || 0} Days</div>
+                    <div><strong>E-Rickshaws Needed:</strong> {b.accepted_count || 0} / {b.vehicles_needed || 0} accepted ({b.slots_remaining || 0} left)</div>
+                    <div><strong>Credits Paid:</strong> {b.total_paid_credits || 0} Credits</div>
+                    <div><strong>Partner Rate:</strong> {formatCurrency(b.partner_daily_rate || 75)}/day</div>
+                    <div><strong>Status:</strong> <span className="badge badge-amber">{b.status}</span></div>
+                    {b.install_date_time && <div><strong>Install Schedule:</strong> {b.install_date_time}</div>}
+                    {b.install_location && <div><strong>Install Location:</strong> {b.install_location}</div>}
+                    {b.install_notes && <div><strong>Install Notes:</strong> {b.install_notes}</div>}
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ padding: 12, borderRadius: 12, background: 'var(--surface-muted)', border: '1px solid var(--border)', marginBottom: 12 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-strong)', marginBottom: 6 }}>Target State, Cities & Ad Areas</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {groups.map((grp, idx) => (
+                    <div key={`${grp.state}-${idx}`} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 12.5 }}>
+                      <span className="badge badge-purple">🏛️ {grp.state}</span>
+                      <strong>📍 {grp.cities}</strong>
+                    </div>
+                  ))}
+                  {adLocs.length > 0 && (
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+                      <strong>Selected Areas:</strong> {adLocs.join(', ')}
+                    </div>
+                  )}
+                  {(b.notes || b.campaign_objective) && (
+                    <div style={{ fontSize: 12.5, marginTop: 2 }}>
+                      <strong>Request Note:</strong> {b.notes || b.campaign_objective}
+                    </div>
+                  )}
+                  {b.design_artwork_url && (
+                    <div style={{ marginTop: 4 }}>
+                      <a href={apiUrl(b.design_artwork_url)} target="_blank" rel="noreferrer" className="btn btn-sm">
+                        View Uploaded Banner / Artwork
+                      </a>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {acceptances.length > 0 && (
+                <div style={{ padding: 12, borderRadius: 12, background: 'var(--surface-muted)', border: '1px solid var(--border)', marginBottom: 12 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-strong)', marginBottom: 6 }}>
+                    Accepted Partners ({acceptances.length})
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
+                    {acceptances.map((a) => (
+                      <div key={a.id}>
+                        <strong>{a.partner_name}</strong> ({a.partner_code}) · {a.registration_number || a.vehicle_code || '—'} · {a.partner_mobile || '—'}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                {b.status === 'PENDING_BROADCAST' && (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => {
+                      setPartnerRateInput(String(b.partner_daily_rate || 75));
+                      setScheduleForm({
+                        install_date_time: b.install_date_time || '',
+                        install_state: '',
+                        install_city: '',
+                        install_area: '',
+                        install_location: b.install_location || '',
+                        install_notes: b.install_notes || ''
+                      });
+                      setBroadcastModal({ type: 'send', broadcast: b });
+                    }}
+                  >
+                    Send to Partners
+                  </button>
+                )}
+                <button type="button" className="btn" onClick={() => setBroadcastModal(null)}>Close</button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {broadcastModal?.type === 'locations' && broadcastModal.broadcast && (
         <div className="modal-backdrop">
@@ -668,7 +962,6 @@ export default function AdminCampaigns() {
 
       {broadcastModal?.type === 'send' && broadcastModal.broadcast && (() => {
         const sendCities = scheduleForm.install_state ? getCitiesForState(scheduleForm.install_state) : [];
-        const sendAreas = scheduleForm.install_city ? getAreasForCity(scheduleForm.install_city) : [];
         return (
         <div className="modal-backdrop">
           <div className="modal-box" style={{ maxWidth: 560 }}>
@@ -680,21 +973,11 @@ export default function AdminCampaigns() {
               This will notify all verified Partner App drivers. First <strong>{broadcastModal.broadcast.vehicles_needed}</strong> drivers to accept will lock the slots for <strong>{broadcastModal.broadcast.city}</strong>.
             </p>
             <form onSubmit={handleSendBroadcast}>
+              <div className="field">
+                <label>Partner Daily Rate (₹/day) *</label>
+                <input className="input" type="number" min="1" required value={partnerRateInput} onChange={(e) => setPartnerRateInput(e.target.value)} />
+              </div>
               <div className="grid-2">
-                <div className="field">
-                  <label>Partner Daily Rate (₹/day) *</label>
-                  <input className="input" type="number" min="1" required value={partnerRateInput} onChange={(e) => setPartnerRateInput(e.target.value)} />
-                </div>
-                <div className="field">
-                  <label>Installation Date & Time *</label>
-                  <input
-                    className="input"
-                    required
-                    value={scheduleForm.install_date_time}
-                    onChange={(e) => setScheduleForm({ ...scheduleForm, install_date_time: e.target.value })}
-                    placeholder="e.g. 16 Dec 2026, 10:00 AM"
-                  />
-                </div>
                 <div className="field">
                   <label>State *</label>
                   <select
@@ -718,30 +1001,6 @@ export default function AdminCampaigns() {
                     <option value="">Select City</option>
                     {sendCities.map((ct) => <option key={ct} value={ct}>{ct}</option>)}
                   </select>
-                </div>
-                <div className="field">
-                  <label>Area / Zone *</label>
-                  <input
-                    className="input"
-                    required
-                    list="send-broadcast-area-options"
-                    value={scheduleForm.install_area}
-                    onChange={(e) => setScheduleForm({ ...scheduleForm, install_area: e.target.value })}
-                    placeholder="Select or type area"
-                  />
-                  <datalist id="send-broadcast-area-options">
-                    {sendAreas.map((ar) => <option key={ar} value={ar} />)}
-                  </datalist>
-                </div>
-                <div className="field">
-                  <label>Installation Location / Hub Address *</label>
-                  <input
-                    className="input"
-                    required
-                    value={scheduleForm.install_location}
-                    onChange={(e) => setScheduleForm({ ...scheduleForm, install_location: e.target.value })}
-                    placeholder="e.g. Near Town Hall Gate"
-                  />
                 </div>
               </div>
               <div className="field">

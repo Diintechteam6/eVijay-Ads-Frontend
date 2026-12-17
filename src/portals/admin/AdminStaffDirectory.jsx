@@ -236,7 +236,7 @@ export default function AdminStaffDirectory({ roleFilter = 'CITY_ADMIN', scopedC
       localStorage.setItem(storageKey, JSON.stringify(res));
       const targetUrl = isStateRole
         ? `/stateAdmin?handoff=${encodeURIComponent(handoffId)}`
-        : (isAreaRole ? `/areaManager?handoff=${encodeURIComponent(handoffId)}` : `/cityAdmin?handoff=${encodeURIComponent(handoffId)}`);
+        : (isAreaRole ? `/areaManager?handoff=${encodeURIComponent(handoffId)}` : `/admin?handoff=${encodeURIComponent(handoffId)}`);
       if (popup) {
         popup.location.replace(targetUrl);
       } else {

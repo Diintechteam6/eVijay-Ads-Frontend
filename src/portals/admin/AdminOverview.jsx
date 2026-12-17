@@ -101,7 +101,7 @@ export default function AdminOverview({ onNavigate }) {
         { id: 'pricing', label: 'City Pricing', icon: '💰', value: 'Rates', hint: 'Ad space pricing' },
         { id: 'assignments', label: 'Ad Assignments', icon: '📋', value: vs.active_ads, hint: 'Running ads' },
         { id: 'support', label: 'Support', icon: '🎫', value: alerts.unresolved_tickets, hint: 'Open tickets' },
-        { id: 'finance', label: 'Earnings & Billing', icon: '💳', value: formatCurrency(financials.campaign_revenue), hint: 'Invoices & payouts' },
+        { id: 'finance', label: 'Billing', icon: '💳', value: formatCurrency(financials.campaign_revenue), hint: 'Invoices & payouts' },
         { id: 'settings', label: 'Settings & Audit', icon: '⚙️', value: 'System', hint: 'Platform config' }
       ]
     : isStateAdmin
@@ -115,7 +115,7 @@ export default function AdminOverview({ onNavigate }) {
           { id: 'pricing', label: 'City Pricing', icon: '💰', value: 'Rates', hint: 'City ad pricing' },
           { id: 'assignments', label: 'Ad Assignments', icon: '📋', value: vs.active_ads, hint: 'Running ads' },
           { id: 'support', label: 'Support', icon: '🎫', value: alerts.unresolved_tickets, hint: 'Open tickets' },
-          { id: 'finance', label: 'Earnings & Billing', icon: '💳', value: formatCurrency(financials.campaign_revenue), hint: 'Billing & payouts' }
+          { id: 'finance', label: 'Billing', icon: '💳', value: formatCurrency(financials.campaign_revenue), hint: 'Billing & payouts' }
         ]
       : isCityAdmin
         ? [
@@ -136,7 +136,7 @@ export default function AdminOverview({ onNavigate }) {
             { id: 'pricing', label: 'City Pricing', icon: '💰', value: 'Rates', hint: 'Area rates' },
             { id: 'assignments', label: 'Ad Assignments', icon: '📋', value: vs.active_ads, hint: 'Running ads' },
             { id: 'support', label: 'Support', icon: '🎫', value: alerts.unresolved_tickets, hint: 'Open tickets' },
-            { id: 'finance', label: 'Earnings & Billing', icon: '💳', value: formatCurrency(financials.partner_payable), hint: 'Payouts & ledger' }
+            { id: 'finance', label: 'Billing', icon: '💳', value: formatCurrency(financials.partner_payable), hint: 'Payouts & ledger' }
           ];
 
   const welcomeTitle = isSuperAdmin
@@ -211,88 +211,130 @@ export default function AdminOverview({ onNavigate }) {
         </div>
       </div>
 
-      {/* Role-Specific Controls & Quick Access */}
-      <div className="card" style={{ padding: '12px 14px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-          <strong style={{ fontSize: 13, color: 'var(--text)' }}>Dashboard Controls ({controlCards.length})</strong>
-          <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Click any control to open</span>
-        </div>
-        <div className="admin-controls-grid">
-          {controlCards.map((ctrl) => (
-            <button
-              key={ctrl.id}
-              type="button"
-              onClick={() => onNavigate(ctrl.id)}
+      {/* Role-Specific Controls & Primary 4 KPI Strip */}
+      {(() => {
+        const controlsCard = (
+          <div
+            className="card"
+            style={
+              isAreaManager
+                ? { padding: '14px 16px', marginBottom: 0, display: 'flex', flexDirection: 'column', height: '100%' }
+                : { padding: '12px 14px' }
+            }
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <strong style={{ fontSize: 13, color: 'var(--text)' }}>Dashboard Controls ({controlCards.length})</strong>
+              <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Click any control to open</span>
+            </div>
+            <div
+              className="admin-controls-grid"
               style={{
-                textAlign: 'left',
-                padding: '10px 12px',
-                borderRadius: 12,
-                border: '1px solid var(--border)',
-                background: '#FFFFFF',
-                cursor: 'pointer',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 4,
-                transition: 'border-color 0.15s, transform 0.15s'
+                '--admin-cols':
+                  controlCards.length === 12 ? 6
+                  : controlCards.length === 10 ? 5
+                  : controlCards.length === 8 ? 4
+                  : controlCards.length === 6 ? 3
+                  : controlCards.length <= 5 ? Math.max(1, controlCards.length)
+                  : 6,
+                ...(isAreaManager ? { flex: 1, gridAutoRows: '1fr' } : {})
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>{ctrl.icon} {ctrl.label}</span>
-              </div>
-              <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--primary)' }}>{ctrl.value}</div>
-              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{ctrl.hint}</div>
-            </button>
-          ))}
-        </div>
-      </div>
+              {controlCards.map((ctrl) => (
+                <button
+                  key={ctrl.id}
+                  type="button"
+                  onClick={() => onNavigate(ctrl.id)}
+                  style={{
+                    textAlign: 'left',
+                    padding: isAreaManager ? '14px 12px' : '10px 12px',
+                    borderRadius: 12,
+                    border: '1px solid var(--border)',
+                    background: '#FFFFFF',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: isAreaManager ? 'center' : 'flex-start',
+                    gap: isAreaManager ? 6 : 4,
+                    height: isAreaManager ? '100%' : undefined,
+                    transition: 'border-color 0.15s, transform 0.15s'
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>{ctrl.icon} {ctrl.label}</span>
+                  </div>
+                  <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--primary)' }}>{ctrl.value}</div>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{ctrl.hint}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+        );
 
-      {/* Primary 4 KPI Strip */}
-      <div className="grid-4">
-        <div className="stat-card">
-          <div className="stat-card-head">
-            <div className="stat-label">Clients & Campaigns</div>
-            <span className="stat-icon" style={{ background: 'var(--primary-soft)', color: 'var(--primary)' }}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /></svg>
-            </span>
+        const kpiCards = (
+          <div className={isAreaManager ? 'grid-2' : 'grid-4'} style={isAreaManager ? { gap: 12, marginBottom: 0, height: '100%', gridAutoRows: '1fr' } : undefined}>
+            <div className="stat-card">
+              <div className="stat-card-head">
+                <div className="stat-label">Clients & Campaigns</div>
+                <span className="stat-icon" style={{ background: 'var(--primary-soft)', color: 'var(--primary)' }}>
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /></svg>
+                </span>
+              </div>
+              <div className="stat-value">{clients.total} / {campaigns.active}</div>
+              <div className="stat-sub">{clients.active} active shops · {campaigns.completed} completed · {campaigns.ending_soon.length} ending soon</div>
+            </div>
+            <div className="stat-card">
+              <div className="stat-card-head">
+                <div className="stat-label">Partners & Approved Fleet</div>
+                <span className="stat-icon" style={{ background: 'var(--info-bg)', color: 'var(--info-text)' }}>
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="1" y="3" width="15" height="13" rx="2" /><path d="M16 8h4l3 3v5h-7V8z" /><circle cx="5.5" cy="18.5" r="2.5" /><circle cx="18.5" cy="18.5" r="2.5" /></svg>
+                </span>
+              </div>
+              <div className="stat-value">{partners.total} / {vs.approved}</div>
+              <div className="stat-sub">{vs.total} total vehicles · {partners.pending_approvals} pending approvals</div>
+            </div>
+            <div className="stat-card">
+              <div className="stat-card-head">
+                <div className="stat-label">Running Vehicle Ads</div>
+                <span className="stat-icon" style={{ background: 'var(--success-bg)', color: 'var(--success)' }}>
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12" /></svg>
+                </span>
+              </div>
+              <div className="stat-value" style={{ color: 'var(--success)' }}>{vs.active_ads} Running</div>
+              <div className="stat-sub">{vs.gps_online} Live GPS · {vs.stopped_ads} paused/stopped · {vs.no_current_ad} free</div>
+            </div>
+            <div className="stat-card">
+              <div className="stat-card-head">
+                <div className="stat-label">Campaign Revenue</div>
+                <span className="stat-icon" style={{ background: 'var(--warning-bg)', color: 'var(--warning)' }}>
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="1" x2="12" y2="23" /><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg>
+                </span>
+              </div>
+              <div className="stat-value">{formatCurrency(financials.campaign_revenue)}</div>
+              <div className="stat-sub">Collected: {formatCurrency(financials.client_collected)}</div>
+            </div>
           </div>
-          <div className="stat-value">{clients.total} / {campaigns.active}</div>
-          <div className="stat-sub">{clients.active} active shops · {campaigns.completed} completed · {campaigns.ending_soon.length} ending soon</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-card-head">
-            <div className="stat-label">Partners & Approved Fleet</div>
-            <span className="stat-icon" style={{ background: 'var(--info-bg)', color: 'var(--info-text)' }}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="1" y="3" width="15" height="13" rx="2" /><path d="M16 8h4l3 3v5h-7V8z" /><circle cx="5.5" cy="18.5" r="2.5" /><circle cx="18.5" cy="18.5" r="2.5" /></svg>
-            </span>
-          </div>
-          <div className="stat-value">{partners.total} / {vs.approved}</div>
-          <div className="stat-sub">{vs.total} total vehicles · {partners.pending_approvals} pending approvals</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-card-head">
-            <div className="stat-label">Running Vehicle Ads</div>
-            <span className="stat-icon" style={{ background: 'var(--success-bg)', color: 'var(--success)' }}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12" /></svg>
-            </span>
-          </div>
-          <div className="stat-value" style={{ color: 'var(--success)' }}>{vs.active_ads} Running</div>
-          <div className="stat-sub">{vs.gps_online} Live GPS · {vs.stopped_ads} paused/stopped · {vs.no_current_ad} free</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-card-head">
-            <div className="stat-label">Campaign Revenue</div>
-            <span className="stat-icon" style={{ background: 'var(--warning-bg)', color: 'var(--warning)' }}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="1" x2="12" y2="23" /><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg>
-            </span>
-          </div>
-          <div className="stat-value">{formatCurrency(financials.campaign_revenue)}</div>
-          <div className="stat-sub">Collected: {formatCurrency(financials.client_collected)}</div>
-        </div>
-      </div>
+        );
+
+        if (isAreaManager) {
+          return (
+            <div className="area-overview-split">
+              {controlsCard}
+              {kpiCards}
+            </div>
+          );
+        }
+
+        return (
+          <>
+            {controlsCard}
+            {kpiCards}
+          </>
+        );
+      })()}
 
       {/* Asymmetric Split: Wide Google Map (Left) + Financial/GPS Health & Alerts (Right) */}
       <div className="dash-asymmetric-grid">
-        <div className="card">
+        <div className="card" style={{ display: 'flex', flexDirection: 'column', height: '100%', marginBottom: 0 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, gap: 8, flexWrap: 'wrap' }}>
             <div>
               <h3 className="card-title" style={{ margin: 0 }}>Live Fleet GPS Map ({filteredMapVehicles.length} Vehicles)</h3>
@@ -315,7 +357,7 @@ export default function AdminOverview({ onNavigate }) {
           <RouteMap
             vehicles={filteredMapVehicles}
             cityHint={cityFilter}
-            height={440}
+            height="100%"
             selectedVehicleId={selectedVehicle?.id}
             onSelectVehicle={(v) => setSelectedVehicle(v)}
           />

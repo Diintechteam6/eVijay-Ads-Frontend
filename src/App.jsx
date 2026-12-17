@@ -4,6 +4,7 @@ import ClientPortal from './portals/client/ClientPortal';
 import PartnerPortal from './portals/partner/PartnerPortal';
 import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
+import PartsApp from './pages/PartsApp';
 import { getStoredSession, saveStoredSession } from './lib/api';
 import { startSweetAlertBannerBridge } from './lib/swal';
 
@@ -43,7 +44,7 @@ function normalizePath(pathname) {
   if (lower.startsWith('/superadmin/login')) return '/superAdmin/login';
   if (lower.startsWith('/stateadmin/login')) return '/stateAdmin/login';
   if (lower.startsWith('/areamanager/login')) return '/areaManager/login';
-  if (lower.startsWith('/cityadmin/login')) return '/cityAdmin/login';
+  if (lower.startsWith('/admin/login')) return '/admin/login';
   if (lower.startsWith('/client/login')) return '/client/login';
   if (lower.startsWith('/partner/login')) return '/partner/login';
   if (lower.startsWith('/login')) return '/login';
@@ -53,12 +54,13 @@ function normalizePath(pathname) {
   if (statePartnerMatch) return `/stateAdmin/partners/${statePartnerMatch[1]}`;
   const areaPartnerMatch = raw.match(/^\/areamanager\/partners\/([^/?#]+)/i);
   if (areaPartnerMatch) return `/areaManager/partners/${areaPartnerMatch[1]}`;
-  const adminPartnerMatch = raw.match(/^\/cityadmin\/partners\/([^/?#]+)/i);
-  if (adminPartnerMatch) return `/cityAdmin/partners/${adminPartnerMatch[1]}`;
+  const adminPartnerMatch = raw.match(/^\/admin\/partners\/([^/?#]+)/i);
+  if (adminPartnerMatch) return `/admin/partners/${adminPartnerMatch[1]}`;
   if (lower.startsWith('/superadmin')) return '/superAdmin';
   if (lower.startsWith('/stateadmin')) return '/stateAdmin';
   if (lower.startsWith('/areamanager')) return '/areaManager';
-  if (lower.startsWith('/cityadmin')) return '/cityAdmin';
+  if (lower.startsWith('/admin')) return '/admin';
+  if (lower.startsWith('/parts')) return '/parts';
   if (lower.startsWith('/client')) return '/client';
   if (lower.startsWith('/partner')) return '/partner';
   return '/';
@@ -80,10 +82,10 @@ function getRequiredLoginRedirect(targetRoute) {
     if (!s?.access_token || s?.user?.role_code !== 'AREA_MANAGER') {
       return '/areaManager/login';
     }
-  } else if (targetRoute === '/cityAdmin' || targetRoute.startsWith('/cityAdmin/partners/')) {
+  } else if (targetRoute === '/admin' || targetRoute.startsWith('/admin/partners/')) {
     const s = getStoredSession('ADMIN');
     if (!s?.access_token || !s?.user || ['SUPER_ADMIN', 'STATE_ADMIN', 'AREA_MANAGER'].includes(s.user.role_code)) {
-      return '/cityAdmin/login';
+      return '/admin/login';
     }
   } else if (targetRoute === '/client') {
     const s = getStoredSession('CLIENT');
@@ -110,10 +112,10 @@ function getRequiredLoginRedirect(targetRoute) {
     if (s?.access_token && s?.user?.role_code === 'AREA_MANAGER') {
       return '/areaManager';
     }
-  } else if (targetRoute === '/cityAdmin/login') {
+  } else if (targetRoute === '/admin/login') {
     const s = getStoredSession('ADMIN');
     if (s?.access_token && s?.user && !['SUPER_ADMIN', 'STATE_ADMIN', 'AREA_MANAGER'].includes(s.user.role_code)) {
-      return '/cityAdmin';
+      return '/admin';
     }
   } else if (targetRoute === '/client/login') {
     const s = getStoredSession('CLIENT');
@@ -133,7 +135,7 @@ function getRequiredLoginRedirect(targetRoute) {
     const areaManager = getStoredSession('AREA_MANAGER');
     if (areaManager?.access_token && areaManager?.user?.role_code === 'AREA_MANAGER') return '/areaManager';
     const cityAdmin = getStoredSession('ADMIN');
-    if (cityAdmin?.access_token && cityAdmin?.user && !['SUPER_ADMIN', 'STATE_ADMIN', 'AREA_MANAGER'].includes(cityAdmin.user.role_code)) return '/cityAdmin';
+    if (cityAdmin?.access_token && cityAdmin?.user && !['SUPER_ADMIN', 'STATE_ADMIN', 'AREA_MANAGER'].includes(cityAdmin.user.role_code)) return '/admin';
     const client = getStoredSession('CLIENT');
     if (client?.access_token && client?.user) return '/client';
     const partner = getStoredSession('PARTNER');
@@ -171,7 +173,7 @@ export default function App() {
     const onAuthExpired = (e) => {
       const current = normalizePath(window.location.pathname);
       const portal = e?.detail?.portal;
-      let loginPath = '/cityAdmin/login';
+      let loginPath = '/admin/login';
       if (current.startsWith('/superAdmin') || portal === 'SUPER_ADMIN') {
         loginPath = '/superAdmin/login';
       } else if (current.startsWith('/stateAdmin') || portal === 'STATE_ADMIN') {
@@ -182,8 +184,8 @@ export default function App() {
         loginPath = '/client/login';
       } else if (current.startsWith('/partner') || portal === 'PARTNER') {
         loginPath = '/partner/login';
-      } else if (current.startsWith('/cityAdmin') || portal === 'ADMIN') {
-        loginPath = '/cityAdmin/login';
+      } else if (current.startsWith('/admin') || portal === 'ADMIN') {
+        loginPath = '/admin/login';
       }
       if (window.location.pathname !== loginPath) {
         window.history.replaceState({}, '', loginPath);
@@ -219,7 +221,7 @@ export default function App() {
   if (activeRoute === '/superAdmin/login') return <LoginPage onNavigate={navigate} fixedRole="superadmin" />;
   if (activeRoute === '/stateAdmin/login') return <LoginPage onNavigate={navigate} fixedRole="stateadmin" />;
   if (activeRoute === '/areaManager/login') return <LoginPage onNavigate={navigate} fixedRole="areamanager" />;
-  if (activeRoute === '/cityAdmin/login') return <LoginPage onNavigate={navigate} fixedRole="admin" />;
+  if (activeRoute === '/admin/login') return <LoginPage onNavigate={navigate} fixedRole="admin" />;
   if (activeRoute === '/client/login') return <LoginPage onNavigate={navigate} fixedRole="client" />;
   if (activeRoute === '/partner/login') return <LoginPage onNavigate={navigate} fixedRole="partner" />;
   if (activeRoute === '/login') return <LoginPage onNavigate={navigate} />;
@@ -235,14 +237,15 @@ export default function App() {
     const partnerId = activeRoute.slice('/areaManager/partners/'.length);
     return <AdminPortal key="areamanager" onSwitchPortal={navigate} portalMode="areamanager" partnerDetailId={partnerId} />;
   }
-  if (activeRoute.startsWith('/cityAdmin/partners/')) {
-    const partnerId = activeRoute.slice('/cityAdmin/partners/'.length);
+  if (activeRoute.startsWith('/admin/partners/')) {
+    const partnerId = activeRoute.slice('/admin/partners/'.length);
     return <AdminPortal key="admin" onSwitchPortal={navigate} portalMode="admin" partnerDetailId={partnerId} />;
   }
   if (activeRoute === '/superAdmin') return <AdminPortal key="superadmin" onSwitchPortal={navigate} portalMode="superadmin" />;
   if (activeRoute === '/stateAdmin') return <AdminPortal key="stateadmin" onSwitchPortal={navigate} portalMode="stateadmin" />;
   if (activeRoute === '/areaManager') return <AdminPortal key="areamanager" onSwitchPortal={navigate} portalMode="areamanager" />;
-  if (activeRoute === '/cityAdmin') return <AdminPortal key="admin" onSwitchPortal={navigate} portalMode="admin" />;
+  if (activeRoute === '/admin') return <AdminPortal key="admin" onSwitchPortal={navigate} portalMode="admin" />;
+  if (activeRoute === '/parts') return <PartsApp onNavigate={navigate} />;
   if (activeRoute === '/client') return <ClientPortal onSwitchPortal={navigate} />;
   if (activeRoute === '/partner') return <PartnerPortal onSwitchPortal={navigate} />;
 

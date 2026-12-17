@@ -26,10 +26,6 @@ export default function AdminPricing() {
     vehicle_category: 'E_RICKSHAW',
     ad_space: 'Back Side',
     advertiser_price_per_day: '50',
-    driver_payment_per_day: '30',
-    monthly_discount_pct: '0',
-    quarterly_discount_pct: '5',
-    half_yearly_discount_pct: '10',
     status: 'ACTIVE'
   });
 
@@ -101,10 +97,6 @@ export default function AdminPricing() {
       vehicle_category: defaultCat,
       ad_space: firstSpace?.name || 'Back Side',
       advertiser_price_per_day: String(firstSpace?.default_advertiser_price_per_day ?? 50),
-      driver_payment_per_day: String(firstSpace?.default_driver_payment_per_day ?? 30),
-      monthly_discount_pct: '0',
-      quarterly_discount_pct: '5',
-      half_yearly_discount_pct: '10',
       status: 'ACTIVE'
     });
     setShowPricingModal(true);
@@ -122,10 +114,6 @@ export default function AdminPricing() {
       vehicle_category: row.vehicle_category,
       ad_space: row.ad_space,
       advertiser_price_per_day: String(row.advertiser_price_per_day),
-      driver_payment_per_day: String(row.driver_payment_per_day),
-      monthly_discount_pct: String(row.monthly_discount_pct ?? 0),
-      quarterly_discount_pct: String(row.quarterly_discount_pct ?? 0),
-      half_yearly_discount_pct: String(row.half_yearly_discount_pct ?? 0),
       status: row.status || 'ACTIVE'
     });
     setActionPage({ type: 'edit-pricing', row });
@@ -142,10 +130,6 @@ export default function AdminPricing() {
           method: 'PUT',
           body: {
             advertiser_price_per_day: Number(pricingForm.advertiser_price_per_day),
-            driver_payment_per_day: Number(pricingForm.driver_payment_per_day),
-            monthly_discount_pct: Number(pricingForm.monthly_discount_pct || 0),
-            quarterly_discount_pct: Number(pricingForm.quarterly_discount_pct || 0),
-            half_yearly_discount_pct: Number(pricingForm.half_yearly_discount_pct || 0),
             status: pricingForm.status
           }
         });
@@ -158,10 +142,6 @@ export default function AdminPricing() {
             vehicle_category: pricingForm.vehicle_category,
             ad_space: pricingForm.ad_space,
             advertiser_price_per_day: Number(pricingForm.advertiser_price_per_day),
-            driver_payment_per_day: Number(pricingForm.driver_payment_per_day),
-            monthly_discount_pct: Number(pricingForm.monthly_discount_pct || 0),
-            quarterly_discount_pct: Number(pricingForm.quarterly_discount_pct || 0),
-            half_yearly_discount_pct: Number(pricingForm.half_yearly_discount_pct || 0),
             status: pricingForm.status
           }
         });
@@ -272,21 +252,12 @@ export default function AdminPricing() {
                 <input className="input" type="number" min="0" step="0.01" required value={pricingForm.advertiser_price_per_day} onChange={(e) => setPricingForm({ ...pricingForm, advertiser_price_per_day: e.target.value })} />
               </div>
               <div className="field">
-                <label>Driver Payment Per Day (₹) *</label>
-                <input className="input" type="number" min="0" step="0.01" required value={pricingForm.driver_payment_per_day} onChange={(e) => setPricingForm({ ...pricingForm, driver_payment_per_day: e.target.value })} />
+                <label>Status</label>
+                <select className="select" value={pricingForm.status} onChange={(e) => setPricingForm({ ...pricingForm, status: e.target.value })}>
+                  <option value="ACTIVE">ACTIVE</option>
+                  <option value="INACTIVE">INACTIVE</option>
+                </select>
               </div>
-            </div>
-            <div className="grid-3">
-              <div className="field"><label>Monthly Discount %</label><input className="input" type="number" min="0" max="100" value={pricingForm.monthly_discount_pct} onChange={(e) => setPricingForm({ ...pricingForm, monthly_discount_pct: e.target.value })} /></div>
-              <div className="field"><label>3-Month Discount %</label><input className="input" type="number" min="0" max="100" value={pricingForm.quarterly_discount_pct} onChange={(e) => setPricingForm({ ...pricingForm, quarterly_discount_pct: e.target.value })} /></div>
-              <div className="field"><label>6-Month Discount %</label><input className="input" type="number" min="0" max="100" value={pricingForm.half_yearly_discount_pct} onChange={(e) => setPricingForm({ ...pricingForm, half_yearly_discount_pct: e.target.value })} /></div>
-            </div>
-            <div className="field">
-              <label>Status</label>
-              <select className="select" value={pricingForm.status} onChange={(e) => setPricingForm({ ...pricingForm, status: e.target.value })}>
-                <option value="ACTIVE">ACTIVE</option>
-                <option value="INACTIVE">INACTIVE</option>
-              </select>
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
               <button type="button" className="btn" onClick={closeActionPage}>Cancel</button>
@@ -586,23 +557,12 @@ export default function AdminPricing() {
                   <input className="input" type="number" min="0" step="0.01" required value={pricingForm.advertiser_price_per_day} onChange={(e) => setPricingForm({ ...pricingForm, advertiser_price_per_day: e.target.value })} />
                 </div>
                 <div className="field">
-                  <label>Driver Payment Per Day (₹) *</label>
-                  <input className="input" type="number" min="0" step="0.01" required value={pricingForm.driver_payment_per_day} onChange={(e) => setPricingForm({ ...pricingForm, driver_payment_per_day: e.target.value })} />
+                  <label>Status</label>
+                  <select className="select" value={pricingForm.status} onChange={(e) => setPricingForm({ ...pricingForm, status: e.target.value })}>
+                    <option value="ACTIVE">ACTIVE</option>
+                    <option value="INACTIVE">INACTIVE</option>
+                  </select>
                 </div>
-              </div>
-
-              <div className="grid-3">
-                <div className="field"><label>Monthly Discount %</label><input className="input" type="number" min="0" max="100" value={pricingForm.monthly_discount_pct} onChange={(e) => setPricingForm({ ...pricingForm, monthly_discount_pct: e.target.value })} /></div>
-                <div className="field"><label>3-Month Discount %</label><input className="input" type="number" min="0" max="100" value={pricingForm.quarterly_discount_pct} onChange={(e) => setPricingForm({ ...pricingForm, quarterly_discount_pct: e.target.value })} /></div>
-                <div className="field"><label>6-Month Discount %</label><input className="input" type="number" min="0" max="100" value={pricingForm.half_yearly_discount_pct} onChange={(e) => setPricingForm({ ...pricingForm, half_yearly_discount_pct: e.target.value })} /></div>
-              </div>
-
-              <div className="field">
-                <label>Status</label>
-                <select className="select" value={pricingForm.status} onChange={(e) => setPricingForm({ ...pricingForm, status: e.target.value })}>
-                  <option value="ACTIVE">ACTIVE</option>
-                  <option value="INACTIVE">INACTIVE</option>
-                </select>
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>

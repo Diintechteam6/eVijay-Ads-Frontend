@@ -103,7 +103,7 @@ export function AdminSupport() {
           eyebrow="Delete Support Ticket"
           title={`Delete Ticket ${t.ticket_code}?`}
           subtitle={`${t.subject} · ${t.ticket_type}`}
-          backLabel="← Back to Support Queue"
+          backLabel="← Back"
           onBack={closeSupportPage}
           badge={<ApprovalBadge status={t.status} />}
           noticeTone="danger"
@@ -130,7 +130,7 @@ export function AdminSupport() {
           eyebrow="Support Ticket Action Page"
           title={`Update Ticket ${editing.ticket_code}`}
           subtitle={`${editing.subject} · ${editing.partner_name ? `${editing.partner_name} (${editing.partner_mobile})` : editing.client_name || '—'}`}
-          backLabel="← Back to Support Queue"
+          backLabel="← Back"
           onBack={closeSupportPage}
           badge={<ApprovalBadge status={editing.status} />}
         />
@@ -261,8 +261,6 @@ export function AdminFinance() {
   const [showAllWithdrawals, setShowAllWithdrawals] = useState(false);
   const [showAllPartners, setShowAllPartners] = useState(false);
   const [showAllPayouts, setShowAllPayouts] = useState(false);
-  const [showAllInvoices, setShowAllInvoices] = useState(false);
-  const [showAllReceipts, setShowAllReceipts] = useState(false);
   const [actionPage, setActionPage] = useState(null);
   const [earningsData, setEarningsData] = useState({ earnings: [], partner_summaries: [] });
   const [payouts, setPayouts] = useState([]);
@@ -274,7 +272,7 @@ export function AdminFinance() {
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
 
-  const [payoutForm, setPayoutForm] = useState({ payment_method: 'UPI', transaction_reference: '', batch_label: 'Weekly Cycle', notes: '' });
+  const [payoutForm, setPayoutForm] = useState({ amount: '', payment_method: 'UPI', transaction_reference: '', batch_label: '', notes: '' });
   const [withdrawPayForm, setWithdrawPayForm] = useState({ payment_method: 'UPI', transaction_id: '', notes: '' });
   const [payForm, setPayForm] = useState({ amount: '', payment_method: 'NEFT', transaction_reference: '', notes: '' });
   const [invForm, setInvForm] = useState({ client_id: '', campaign_id: '', subtotal_amount: '', tax_percent: '18', notes: '' });
@@ -328,8 +326,10 @@ export function AdminFinance() {
     return () => { active = false; };
   }, []);
 
-  function closeFinancePage() {
+  function closeFinancePage(keepMsg = false) {
     setActionPage(null);
+    setError('');
+    if (keepMsg !== true) setMsg('');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -339,7 +339,7 @@ export function AdminFinance() {
     try {
       await apiRequest('ADMIN', `/api/admin/finance/withdrawals/${w.id}`, { method: 'DELETE' });
       setMsg(`Deleted withdrawal ${w.withdrawal_code}`);
-      closeFinancePage();
+      closeFinancePage(true);
       loadAll();
     } catch (err) {
       setError(err.message);
@@ -391,12 +391,13 @@ export function AdminFinance() {
         method: 'POST',
         body: {
           partner_id: target.partner_id,
-          ...payoutForm
+          ...payoutForm,
+          amount: payoutForm.amount ? Number(payoutForm.amount) : undefined
         }
       });
       setMsg(`Payout ${res.payout.payout_code} recorded (${formatCurrency(res.payout.amount)})`);
-      closeFinancePage();
-      setPayoutForm({ payment_method: 'UPI', transaction_reference: '', batch_label: 'Weekly Cycle', notes: '' });
+      closeFinancePage(true);
+      setPayoutForm({ amount: '', payment_method: 'UPI', transaction_reference: '', batch_label: '', notes: '' });
       loadAll();
     } catch (err) {
       setError(err.message);
@@ -454,7 +455,7 @@ export function AdminFinance() {
         body: { action, rejection_reason }
       });
       setMsg(`Withdrawal ${w.withdrawal_code} marked ${action === 'APPROVE' ? 'APPROVED' : 'REJECTED'}`);
-      closeFinancePage();
+      closeFinancePage(true);
       loadAll();
     } catch (err) {
       setError(err.message);
@@ -477,7 +478,7 @@ export function AdminFinance() {
         }
       });
       setMsg(`Withdrawal ${target.withdrawal_code} marked PAID (${withdrawPayForm.transaction_id})`);
-      closeFinancePage();
+      closeFinancePage(true);
       setWithdrawPayForm({ payment_method: 'UPI', transaction_id: '', notes: '' });
       loadAll();
     } catch (err) {
@@ -497,7 +498,7 @@ export function AdminFinance() {
           eyebrow="Withdrawal Request Action"
           title={`${isReject ? 'Reject' : 'Approve'} Withdrawal ${w.withdrawal_code}`}
           subtitle={`Driver: ${w.partner_name} (${w.partner_code}) · ${formatCurrency(w.amount)}`}
-          backLabel="← Back to Finance"
+          backLabel="← Back"
           onBack={closeFinancePage}
           badge={<ApprovalBadge status={w.status} />}
           noticeTone={isReject ? 'danger' : 'success'}
@@ -530,7 +531,7 @@ export function AdminFinance() {
           eyebrow="Delete Withdrawal Request"
           title={`Delete ${w.withdrawal_code}?`}
           subtitle={`Driver: ${w.partner_name} (${w.partner_code}) · ${formatCurrency(w.amount)}`}
-          backLabel="← Back to Finance"
+          backLabel="← Back"
           onBack={closeFinancePage}
           badge={<ApprovalBadge status={w.status} />}
           noticeTone="danger"
@@ -549,6 +550,82 @@ export function AdminFinance() {
     );
   }
 
+  if (actionPage?.type === 'withdrawal-detail') {
+    const w = actionPage.withdrawal;
+    return (
+      <div className="admin-subpage-stack">
+        <AdminSubPageHeader
+          eyebrow="Driver Withdrawal Details"
+          title={`${w.partner_name} — ${w.withdrawal_code}`}
+          subtitle={`Partner Code: ${w.partner_code} · Mobile: ${w.partner_mobile || '—'}`}
+          backLabel="← Back"
+          onBack={closeFinancePage}
+          badge={<ApprovalBadge status={w.status} />}
+        />
+        <div className="card">
+          <div className="grid-2" style={{ gap: 12 }}>
+            <div style={{ padding: 12, borderRadius: 10, background: 'var(--surface-muted)', border: '1px solid var(--border)' }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Driver Name</div>
+              <div style={{ fontSize: 14.5, fontWeight: 700, marginTop: 4 }}>{w.partner_name}</div>
+            </div>
+            <div style={{ padding: 12, borderRadius: 10, background: 'var(--surface-muted)', border: '1px solid var(--border)' }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Partner Code</div>
+              <div style={{ fontSize: 14.5, fontWeight: 700, marginTop: 4 }}>{w.partner_code || '—'}</div>
+            </div>
+            <div style={{ padding: 12, borderRadius: 10, background: 'var(--surface-muted)', border: '1px solid var(--border)' }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Mobile Number</div>
+              <div style={{ fontSize: 14, fontWeight: 600, marginTop: 4 }}>{w.partner_mobile || '—'}</div>
+            </div>
+            <div style={{ padding: 12, borderRadius: 10, background: 'var(--surface-muted)', border: '1px solid var(--border)' }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Withdrawal Amount</div>
+              <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--primary)', marginTop: 4 }}>{formatCurrency(w.amount)}</div>
+            </div>
+            <div style={{ padding: 12, borderRadius: 10, background: 'var(--surface-muted)', border: '1px solid var(--border)' }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Payout Method & Account</div>
+              <div style={{ fontSize: 14, fontWeight: 600, marginTop: 4 }}>{w.payout_method || 'UPI'} · {w.payout_account || w.payout_masked || '—'}</div>
+            </div>
+            <div style={{ padding: 12, borderRadius: 10, background: 'var(--surface-muted)', border: '1px solid var(--border)' }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Requested At</div>
+              <div style={{ fontSize: 14, fontWeight: 600, marginTop: 4 }}>{formatDateTime(w.requested_at)}</div>
+            </div>
+            <div style={{ padding: 12, borderRadius: 10, background: 'var(--surface-muted)', border: '1px solid var(--border)' }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Payment / Txn ID</div>
+              <div style={{ fontSize: 14, fontWeight: 600, marginTop: 4 }}>{w.transaction_id || '—'}</div>
+            </div>
+            <div style={{ padding: 12, borderRadius: 10, background: 'var(--surface-muted)', border: '1px solid var(--border)' }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Processed / Notes</div>
+              <div style={{ fontSize: 14, fontWeight: 600, marginTop: 4 }}>
+                {w.paid_at ? `Paid: ${formatDateTime(w.paid_at)}` : (w.rejection_reason || w.notes || 'Pending settlement')}
+              </div>
+            </div>
+          </div>
+          {['PENDING', 'APPROVED'].includes(w.status) && (
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16, flexWrap: 'wrap' }}>
+              {w.status === 'PENDING' && (
+                <button type="button" className="btn btn-sm" onClick={() => setActionPage({ type: 'withdrawal-action', withdrawal: w, action: 'APPROVE' })}>
+                  ✅ Approve
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                onClick={() => {
+                  setWithdrawPayForm({ payment_method: w.payout_method || 'UPI', transaction_id: '', notes: '' });
+                  setActionPage({ type: 'withdrawal-pay', withdrawal: w });
+                }}
+              >
+                💸 Mark Paid
+              </button>
+              <button type="button" className="btn btn-sm btn-danger" onClick={() => setActionPage({ type: 'withdrawal-action', withdrawal: w, action: 'REJECT' })}>
+                ✖️ Reject
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   if (actionPage?.type === 'withdrawal-pay') {
     const w = actionPage.withdrawal;
     return (
@@ -558,11 +635,42 @@ export function AdminFinance() {
           eyebrow="Withdrawal Payment Page"
           title={`Mark Withdrawal Paid — ${w.withdrawal_code}`}
           subtitle={`Driver: ${w.partner_name} (${w.partner_code}) · Amount: ${formatCurrency(w.amount)} (${w.payout_masked})`}
-          backLabel="← Back to Finance"
+          backLabel="← Back"
           onBack={closeFinancePage}
           badge={<ApprovalBadge status={w.status} />}
         />
         <div className="card">
+          <div style={{ padding: 14, borderRadius: 12, background: 'var(--surface-muted)', border: '1px solid var(--border)', marginBottom: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+            <div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Step 1: Pay To Driver Account ({w.payout_method || 'UPI'})</div>
+              <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-strong)', marginTop: 3 }}>
+                {w.payout_account || w.payout_masked || 'Not provided'} · <span style={{ color: 'var(--primary)' }}>{formatCurrency(w.amount)}</span>
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>Driver Mobile: {w.partner_mobile || '—'}</div>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {(w.payout_account || w.payout_masked) && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(String(w.payout_account || w.payout_masked));
+                    setMsg(`Copied ${w.payout_account || w.payout_masked}`);
+                  }}
+                >
+                  📋 Copy Account
+                </button>
+              )}
+              {String(w.payout_account || '').includes('@') && (
+                <a
+                  href={`upi://pay?pa=${encodeURIComponent(w.payout_account.trim())}&pn=${encodeURIComponent(w.partner_name || 'Driver')}&am=${Number(w.amount || 0)}&cu=INR`}
+                  className="btn btn-sm btn-primary"
+                >
+                  💳 Pay via UPI App
+                </a>
+              )}
+            </div>
+          </div>
           <form onSubmit={handleConfirmWithdrawalPay}>
             <div className="grid-2">
               <div className="field">
@@ -587,30 +695,187 @@ export function AdminFinance() {
     );
   }
 
+  if (actionPage?.type === 'partner-history') {
+    const s = actionPage.partnerSummary;
+    const partnerPayouts = payouts.filter((p) => String(p.partner_id) === String(s.partner_id));
+    const partnerEarnings = (earningsData.earnings || []).filter((er) => String(er.partner_id) === String(s.partner_id));
+    const lastPayout = partnerPayouts[0] || null;
+    return (
+      <div className="admin-subpage-stack">
+        <AdminSubPageHeader
+          eyebrow="Partner Payment & Campaign History"
+          title={`${s.full_name} (${s.partner_code})`}
+          subtitle={`Mobile: ${s.mobile || '—'} · Payout Account: ${s.payout_account || s.payout_masked || '—'}`}
+          backLabel="← Back"
+          onBack={closeFinancePage}
+          actions={
+            s.pending_payout > 0 ? (
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                onClick={() => {
+                  setPayoutForm({ amount: String(s.pending_payout), payment_method: s.payout_method || 'UPI', transaction_reference: '', batch_label: '', notes: '' });
+                  setActionPage({ type: 'partner-payout', partnerSummary: s });
+                }}
+              >
+                💸 Pay Pending
+              </button>
+            ) : null
+          }
+        />
+
+        <div className="grid-4" style={{ gap: 12 }}>
+          <div className="stat-card">
+            <div className="stat-label">Gross Earned</div>
+            <div className="stat-value">{formatCurrency(s.gross_earned)}</div>
+          </div>
+          <div className="stat-card">
+            <div className="stat-label">Pending Payout</div>
+            <div className="stat-value" style={{ color: 'var(--warning-text)' }}>{formatCurrency(s.pending_payout)}</div>
+          </div>
+          <div className="stat-card">
+            <div className="stat-label">Total Paid</div>
+            <div className="stat-value" style={{ color: 'var(--success)' }}>{formatCurrency(s.paid_amount)}</div>
+          </div>
+          <div className="stat-card">
+            <div className="stat-label">Last Pay</div>
+            <div className="stat-value" style={{ color: 'var(--primary)' }}>{formatCurrency(lastPayout ? lastPayout.amount : 0)}</div>
+            <div className="stat-sub">{lastPayout ? formatDateTime(lastPayout.paid_at) : 'No payout yet'}</div>
+          </div>
+        </div>
+
+        <div className="card">
+          <h4 className="card-title">Payout Transactions ({partnerPayouts.length})</h4>
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr><th>Payout Code</th><th>Amount</th><th>Method</th><th>Transaction Ref / UTR</th><th>Remark</th><th>Date & Time</th></tr>
+              </thead>
+              <tbody>
+                {partnerPayouts.length === 0 ? (
+                  <tr><td colSpan={6} className="empty-state">No payouts recorded yet for this driver.</td></tr>
+                ) : (
+                  partnerPayouts.map((p) => (
+                    <tr key={p.id}>
+                      <td><strong>{p.payout_code}</strong></td>
+                      <td style={{ fontWeight: 800, color: 'var(--success)' }}>{formatCurrency(p.amount)}</td>
+                      <td>{p.payment_method}</td>
+                      <td>{p.transaction_reference}</td>
+                      <td style={{ fontSize: 12, color: 'var(--text-muted)' }}>{p.batch_label || p.notes || '—'}</td>
+                      <td style={{ fontSize: 12 }}>{formatDateTime(p.paid_at)}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="card">
+          <h4 className="card-title">Shop & Campaign Earnings Breakdown ({partnerEarnings.length})</h4>
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr><th>Code</th><th>Shop / Campaign</th><th>Vehicle</th><th>Earning Date</th><th>Amount</th><th>Status</th></tr>
+              </thead>
+              <tbody>
+                {partnerEarnings.length === 0 ? (
+                  <tr><td colSpan={6} className="empty-state">No campaign earning entries found.</td></tr>
+                ) : (
+                  partnerEarnings.map((er) => (
+                    <tr key={er.id}>
+                      <td><strong>{er.earning_code}</strong></td>
+                      <td>
+                        <strong>{er.shop_name || er.campaign_name || '—'}</strong>
+                        {er.campaign_name && er.shop_name && (
+                          <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{er.campaign_name}</div>
+                        )}
+                      </td>
+                      <td>{er.vehicle_code || '—'}</td>
+                      <td style={{ fontSize: 12 }}>{er.earning_date || '—'}</td>
+                      <td style={{ fontWeight: 700 }}>{formatCurrency(er.amount)}</td>
+                      <td><ApprovalBadge status={er.payout_status} /></td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (actionPage?.type === 'partner-payout') {
     const s = actionPage.partnerSummary;
+    const activePayAmount = Number(payoutForm.amount || s.pending_payout || 0);
     return (
       <div className="admin-subpage-stack">
         {error && <div className="alert-banner alert-error">{error}</div>}
         <AdminSubPageHeader
           eyebrow="Partner Payout Page"
           title={`Mark Partner Payout — ${s.full_name}`}
-          subtitle={`Pending Payout: ${formatCurrency(s.pending_payout)} · Account: ${s.payout_masked}`}
-          backLabel="← Back to Finance"
+          subtitle={`Pending Payout: ${formatCurrency(s.pending_payout)} · Account: ${s.payout_account || s.payout_masked}`}
+          backLabel="← Back"
           onBack={closeFinancePage}
         />
         <div className="card">
+          <div style={{ padding: 14, borderRadius: 12, background: 'var(--surface-muted)', border: '1px solid var(--border)', marginBottom: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+            <div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Step 1: Pay To Driver Account ({s.payout_method || 'UPI'})</div>
+              <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-strong)', marginTop: 3 }}>
+                {s.payout_account || s.payout_masked || 'Not provided'} · <span style={{ color: 'var(--primary)' }}>{formatCurrency(activePayAmount)}</span>
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>Driver Mobile: {s.mobile || '—'} · Total Due: {formatCurrency(s.pending_payout)}</div>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {(s.payout_account || s.payout_masked) && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(String(s.payout_account || s.payout_masked));
+                    setMsg(`Copied ${s.payout_account || s.payout_masked}`);
+                  }}
+                >
+                  📋 Copy Account
+                </button>
+              )}
+              {String(s.payout_account || '').includes('@') && (
+                <a
+                  href={`upi://pay?pa=${encodeURIComponent(s.payout_account.trim())}&pn=${encodeURIComponent(s.full_name || 'Driver')}&am=${activePayAmount}&cu=INR`}
+                  className="btn btn-sm btn-primary"
+                >
+                  💳 Pay {formatCurrency(activePayAmount)} via UPI
+                </a>
+              )}
+            </div>
+          </div>
           <form onSubmit={handleProcessPayout}>
-            <div className="grid-2">
+            <div className="grid-3">
+              <div className="field">
+                <label>Pay Amount (₹) * (Max: ₹{s.pending_payout})</label>
+                <input
+                  className="input"
+                  type="number"
+                  min="1"
+                  max={s.pending_payout}
+                  step="0.01"
+                  required
+                  value={payoutForm.amount}
+                  onChange={(e) => setPayoutForm({ ...payoutForm, amount: e.target.value })}
+                  placeholder={String(s.pending_payout)}
+                />
+              </div>
               <div className="field">
                 <label>Payment Method</label>
                 <select className="select" value={payoutForm.payment_method} onChange={(e) => setPayoutForm({ ...payoutForm, payment_method: e.target.value })}>
                   <option value="UPI">UPI</option><option value="IMPS">IMPS</option><option value="NEFT">NEFT</option><option value="BANK_TRANSFER">BANK_TRANSFER</option><option value="CASH">CASH</option>
                 </select>
               </div>
-              <div className="field"><label>Transaction Reference *</label><input className="input" required value={payoutForm.transaction_reference} onChange={(e) => setPayoutForm({ ...payoutForm, transaction_reference: e.target.value })} placeholder="UTR / UPI Ref" /></div>
+              <div className="field"><label>Transaction Reference *</label><input className="input" required value={payoutForm.transaction_reference} onChange={(e) => setPayoutForm({ ...payoutForm, transaction_reference: e.target.value })} placeholder="Paste UTR / UPI Ref here" /></div>
             </div>
-            <div className="field"><label>Batch Label</label><input className="input" value={payoutForm.batch_label} onChange={(e) => setPayoutForm({ ...payoutForm, batch_label: e.target.value })} /></div>
+            <div className="field"><label>Payment Note / Remark (Optional)</label><input className="input" value={payoutForm.batch_label} onChange={(e) => setPayoutForm({ ...payoutForm, batch_label: e.target.value })} placeholder="e.g. Partial payment, Advance, or Weekly settlement" /></div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
               <button type="button" className="btn" onClick={closeFinancePage}>Cancel</button>
               <button type="submit" className="btn btn-success">Confirm Payout</button>
@@ -630,7 +895,7 @@ export function AdminFinance() {
           eyebrow="Delete Partner Record"
           title={`Delete Partner ${s.full_name}?`}
           subtitle={`Partner Code: ${s.partner_code} · Account: ${s.payout_masked}`}
-          backLabel="← Back to Finance"
+          backLabel="← Back"
           onBack={closeFinancePage}
           noticeTone="danger"
           notice="This permanently deletes this partner and unengaged vehicle records if no active ads exist."
@@ -657,7 +922,7 @@ export function AdminFinance() {
           eyebrow="Client Receipt Page"
           title={`Record Client Receipt — ${inv.invoice_number}`}
           subtitle={`${inv.client_name} · ${inv.campaign_name} · Outstanding: ${formatCurrency(inv.outstanding_balance)}`}
-          backLabel="← Back to Finance"
+          backLabel="← Back"
           onBack={closeFinancePage}
           badge={<ApprovalBadge status={inv.status} />}
         />
@@ -687,7 +952,7 @@ export function AdminFinance() {
           eyebrow="Delete Client Invoice"
           title={`Delete Invoice ${inv.invoice_number}?`}
           subtitle={`${inv.client_name} · ${inv.campaign_name}`}
-          backLabel="← Back to Finance"
+          backLabel="← Back"
           onBack={closeFinancePage}
           badge={<ApprovalBadge status={inv.status} />}
           noticeTone="danger"
@@ -709,8 +974,6 @@ export function AdminFinance() {
   const { visible: visibleWithdrawals, total: totalWithdrawals } = getVisibleLatest(withdrawals, showAllWithdrawals);
   const { visible: visiblePartnerSummaries, total: totalPartnerSummaries } = getVisibleLatest(earningsData.partner_summaries, showAllPartners);
   const { visible: visiblePayouts, total: totalPayouts } = getVisibleLatest(payouts, showAllPayouts);
-  const { visible: visibleInvoices, total: totalInvoices } = getVisibleLatest(invoicesData.invoices, showAllInvoices);
-  const { visible: visibleReceipts, total: totalReceipts } = getVisibleLatest(invoicesData.receipts, showAllReceipts);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -723,13 +986,8 @@ export function AdminFinance() {
             Driver Withdrawals {pendingWithdrawalCount > 0 ? `(${pendingWithdrawalCount})` : ''}
           </button>
           <button type="button" className={`btn ${tab === 'partner' ? 'btn-primary' : ''}`} onClick={() => setTab('partner')}>Partner Earnings & Payouts</button>
-          <button type="button" className={`btn ${tab === 'client' ? 'btn-primary' : ''}`} onClick={() => setTab('client')}>Client Invoices & Receipts</button>
         </div>
-        {tab !== 'client' ? (
-          <button type="button" className="btn btn-mauve" onClick={handleSyncAccruals}>Run Daily Earnings Accrual</button>
-        ) : (
-          <button type="button" className="btn btn-primary" onClick={() => setShowInvoiceModal(true)}>+ Create Client Invoice</button>
-        )}
+        <button type="button" className="btn btn-mauve" onClick={handleSyncAccruals}>Run Daily Earnings Accrual</button>
       </div>
 
       {loading && (withdrawals.length > 0 || invoicesData.invoices.length > 0) && (
@@ -757,11 +1015,19 @@ export function AdminFinance() {
                 <tr><td colSpan={7} className="empty-state">No driver withdrawal requests yet.</td></tr>
               ) : (
                 visibleWithdrawals.map((w) => (
-                  <tr key={w.id}>
+                  <tr
+                    key={w.id}
+                    onClick={() => {
+                      setActionPage({ type: 'withdrawal-detail', withdrawal: w });
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    style={{ cursor: 'pointer' }}
+                    title="Click to view full withdrawal details"
+                  >
                     <td><strong>{w.withdrawal_code}</strong></td>
                     <td>
-                      <strong>{w.partner_name}</strong> ({w.partner_code})
-                      <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{w.partner_mobile} · {w.payout_masked}</div>
+                      <strong style={{ color: 'var(--primary-mauve)' }}>{w.partner_name}</strong>
+                      <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>{w.partner_mobile}</div>
                     </td>
                     <td style={{ fontWeight: 800 }}>{formatCurrency(w.amount)}</td>
                     <td style={{ fontSize: 12 }}>{formatDateTime(w.requested_at)}</td>
@@ -778,7 +1044,7 @@ export function AdminFinance() {
                       )}
                     </td>
                     <td><ApprovalBadge status={w.status} /></td>
-                    <td>
+                    <td onClick={(e) => e.stopPropagation()}>
                       <ActionMenu
                         items={[
                           w.status === 'PENDING' && { key: 'approve', icon: '✅', tone: 'success', label: 'Approve', onClick: () => { setActionPage({ type: 'withdrawal-action', withdrawal: w, action: 'APPROVE' }); window.scrollTo({ top: 0, behavior: 'smooth' }); } },
@@ -807,29 +1073,46 @@ export function AdminFinance() {
             <AdminLatestFooter total={totalWithdrawals} showAll={showAllWithdrawals} onToggle={() => setShowAllWithdrawals((s) => !s)} noun="withdrawals" />
           </div>
         </div>
-      ) : tab === 'partner' ? (
+      ) : (
         <>
           <div className="table-wrap">
             <table className="data-table">
-              <thead><tr><th>Partner</th><th>Payout Profile</th><th>Gross Earned</th><th>Pending</th><th>Paid</th><th>Action</th></tr></thead>
+              <thead><tr><th>Partner</th><th>Payout Profile</th><th>Gross Earned</th><th>Pending</th><th>Last Pay</th><th>Action</th></tr></thead>
               <tbody>
-                {visiblePartnerSummaries.map((s) => (
-                  <tr key={s.partner_id}>
-                    <td><strong>{s.full_name}</strong> ({s.partner_code})</td>
+                {visiblePartnerSummaries.map((s) => {
+                  const lastPayout = payouts.find((p) => String(p.partner_id) === String(s.partner_id));
+                  return (
+                  <tr
+                    key={s.partner_id}
+                    onClick={() => {
+                      setActionPage({ type: 'partner-history', partnerSummary: s });
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    style={{ cursor: 'pointer' }}
+                    title="Click to view full payment & shop history"
+                  >
+                    <td><strong style={{ color: 'var(--primary-mauve)' }}>{s.full_name}</strong> ({s.partner_code})</td>
                     <td>{s.payout_masked}</td>
                     <td>{formatCurrency(s.gross_earned)}</td>
                     <td style={{ fontWeight: 700, color: s.pending_payout > 0 ? 'var(--warning-text)' : 'var(--text-muted)' }}>{formatCurrency(s.pending_payout)}</td>
-                    <td style={{ color: 'var(--success)' }}>{formatCurrency(s.paid_amount)}</td>
-                    <td>
+                    <td style={{ color: 'var(--success)', fontWeight: 700 }}>
+                      {formatCurrency(lastPayout ? lastPayout.amount : 0)}
+                      {lastPayout?.paid_at && (
+                        <div style={{ fontSize: 10.5, color: 'var(--text-muted)', fontWeight: 500 }}>{formatDateTime(lastPayout.paid_at)}</div>
+                      )}
+                    </td>
+                    <td onClick={(e) => e.stopPropagation()}>
                       <ActionMenu
                         items={[
-                          { key: 'pay', icon: '💸', tone: 'success', label: 'Pay Pending', disabled: s.pending_payout <= 0, onClick: () => { setActionPage({ type: 'partner-payout', partnerSummary: s }); window.scrollTo({ top: 0, behavior: 'smooth' }); } },
+                          { key: 'history', icon: '📜', label: 'Payment History', onClick: () => { setActionPage({ type: 'partner-history', partnerSummary: s }); window.scrollTo({ top: 0, behavior: 'smooth' }); } },
+                          { key: 'pay', icon: '💸', tone: 'success', label: 'Pay Pending', disabled: s.pending_payout <= 0, onClick: () => { setPayoutForm({ amount: String(s.pending_payout), payment_method: s.payout_method || 'UPI', transaction_reference: '', batch_label: '', notes: '' }); setActionPage({ type: 'partner-payout', partnerSummary: s }); window.scrollTo({ top: 0, behavior: 'smooth' }); } },
                           { key: 'delete', icon: '🗑️', label: 'Delete Partner', danger: true, onClick: () => { setActionPage({ type: 'partner-delete', partnerSummary: s }); window.scrollTo({ top: 0, behavior: 'smooth' }); } }
                         ]}
                       />
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -856,67 +1139,6 @@ export function AdminFinance() {
             </div>
             <div style={{ marginTop: 10 }}>
               <AdminLatestFooter total={totalPayouts} showAll={showAllPayouts} onToggle={() => setShowAllPayouts((s) => !s)} noun="payout batches" />
-            </div>
-          </div>
-        </>
-      ) : (
-        <>
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead><tr><th>Invoice #</th><th>Client & Campaign</th><th>Subtotal + GST</th><th>Total</th><th>Paid</th><th>Outstanding</th><th>Status</th><th>Action</th></tr></thead>
-              <tbody>
-                {visibleInvoices.map((inv) => (
-                  <tr key={inv.id}>
-                    <td><strong>{inv.invoice_number}</strong></td>
-                    <td>{inv.client_name}<div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{inv.campaign_name}</div></td>
-                    <td>{formatCurrency(inv.subtotal_amount)} + {formatCurrency(inv.tax_amount)} ({inv.tax_percent}%)</td>
-                    <td><strong>{formatCurrency(inv.total_amount)}</strong></td>
-                    <td>{formatCurrency(inv.paid_amount)}</td>
-                    <td style={{ fontWeight: 700 }}>{formatCurrency(inv.outstanding_balance)}</td>
-                    <td><ApprovalBadge status={inv.status} /></td>
-                    <td>
-                      <ActionMenu
-                        items={[
-                          {
-                            key: 'receipt',
-                            icon: '🧾',
-                            tone: 'coral',
-                            label: 'Record Receipt',
-                            disabled: inv.outstanding_balance <= 0,
-                            onClick: () => {
-                              setPayForm({ amount: String(inv.outstanding_balance), payment_method: 'NEFT', transaction_reference: '', notes: '' });
-                              setActionPage({ type: 'invoice-receipt', invoice: inv });
-                              window.scrollTo({ top: 0, behavior: 'smooth' });
-                            }
-                          },
-                          { key: 'delete', icon: '🗑️', label: 'Delete Invoice', danger: true, onClick: () => { setActionPage({ type: 'invoice-delete', invoice: inv }); window.scrollTo({ top: 0, behavior: 'smooth' }); } }
-                        ]}
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <AdminLatestFooter total={totalInvoices} showAll={showAllInvoices} onToggle={() => setShowAllInvoices((s) => !s)} noun="invoices" />
-
-          <div className="card">
-            <h4 className="card-title">Client Payment Receipts ({invoicesData.receipts.length})</h4>
-            <div className="table-wrap">
-              <table className="data-table">
-                <thead><tr><th>Receipt #</th><th>Client</th><th>Invoice #</th><th>Amount</th><th>Method</th><th>Ref</th><th>Date</th></tr></thead>
-                <tbody>
-                  {visibleReceipts.map((r) => (
-                    <tr key={r.id}>
-                      <td><strong>{r.receipt_number}</strong></td><td>{r.client_name}</td><td>{r.invoice_number}</td>
-                      <td>{formatCurrency(r.amount)}</td><td>{r.payment_method}</td><td>{r.transaction_reference}</td><td>{formatDateTime(r.received_at)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div style={{ marginTop: 10 }}>
-              <AdminLatestFooter total={totalReceipts} showAll={showAllReceipts} onToggle={() => setShowAllReceipts((s) => !s)} noun="receipts" />
             </div>
           </div>
         </>

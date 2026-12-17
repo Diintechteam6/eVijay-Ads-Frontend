@@ -529,8 +529,39 @@ export default function AdminClients() {
                 <tr key={c.id}>
                   <td><strong>{c.client_code}</strong></td>
                   <td>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      {c.logo_url && <img src={apiUrl(c.logo_url)} alt="" style={{ width: 28, height: 28, borderRadius: 6, objectFit: 'cover' }} />}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      {c.logo_url ? (
+                        <img
+                          src={apiUrl(c.logo_url)}
+                          alt={c.company_name}
+                          style={{ width: 32, height: 32, borderRadius: 8, objectFit: 'cover', border: '1px solid var(--border)', flexShrink: 0 }}
+                        />
+                      ) : (
+                        <div
+                          style={{
+                            width: 32,
+                            height: 32,
+                            borderRadius: 8,
+                            background: 'linear-gradient(135deg, #542B4B 0%, #E66E51 100%)',
+                            color: '#FFFFFF',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontWeight: 800,
+                            fontSize: 11.5,
+                            flexShrink: 0,
+                            letterSpacing: '0.03em'
+                          }}
+                        >
+                          {String(c.company_name || 'CL')
+                            .split(/\s+/)
+                            .filter(Boolean)
+                            .slice(0, 2)
+                            .map((w) => w[0])
+                            .join('')
+                            .toUpperCase()}
+                        </div>
+                      )}
                       <div>
                         <div style={{ fontWeight: 700 }}>{c.company_name}</div>
                         <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{c.mobile || '—'}</div>

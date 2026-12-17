@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { apiRequest, clearStoredSession, formatDateTime, getStoredSession } from '../../lib/api';
+import { apiRequest, apiUrl, clearStoredSession, compressImageToDataUrl, formatDateTime, getStoredSession, saveStoredSession } from '../../lib/api';
 import AdminOverview from './AdminOverview';
 import AdminClients from './AdminClients';
 import AdminCampaigns from './AdminCampaigns';
@@ -24,12 +24,17 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
   const [pendingBroadcastCount, setPendingBroadcastCount] = useState(0);
   const [notifOpen, setNotifOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [profileEditing, setProfileEditing] = useState(false);
+  const [profileForm, setProfileForm] = useState({ name: '', email: '', mobile: '', password: '', avatar_url: '' });
+  const [profileBusy, setProfileBusy] = useState(false);
+  const [profileErr, setProfileErr] = useState('');
+  const [profileMsg, setProfileMsg] = useState('');
   const basePortalPath = isSuperAdminPortal
     ? '/superAdmin'
-    : (isStateAdminPortal ? '/stateAdmin' : (isAreaManagerPortal ? '/areaManager' : '/cityAdmin'));
+    : (isStateAdminPortal ? '/stateAdmin' : (isAreaManagerPortal ? '/areaManager' : '/admin'));
   const loginPortalPath = isSuperAdminPortal
     ? '/superAdmin/login'
-    : (isStateAdminPortal ? '/stateAdmin/login' : (isAreaManagerPortal ? '/areaManager/login' : '/cityAdmin/login'));
+    : (isStateAdminPortal ? '/stateAdmin/login' : (isAreaManagerPortal ? '/areaManager/login' : '/admin/login'));
   const sessionMatchesPortal = Boolean(
     session?.access_token &&
     session?.user && (
@@ -113,6 +118,51 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
     }
   }
 
+  function startProfileEdit() {
+    const cleanName = String(user?.name || '').replace(/\s*\([^)]*\)\s*/g, ' ').trim();
+    setProfileForm({
+      name: cleanName,
+      email: user?.email || '',
+      mobile: user?.mobile || '',
+      password: '',
+      avatar_url: user?.avatar_url || ''
+    });
+    setProfileErr('');
+    setProfileMsg('');
+    setProfileEditing(true);
+  }
+
+  async function handleSaveOwnProfile(e) {
+    e.preventDefault();
+    setProfileBusy(true);
+    setProfileErr('');
+    setProfileMsg('');
+    try {
+      const payload = {
+        name: profileForm.name,
+        email: profileForm.email,
+        mobile: profileForm.mobile,
+        avatar_url: profileForm.avatar_url || null
+      };
+      if (profileForm.password.trim()) {
+        payload.password = profileForm.password.trim();
+      }
+      const res = await apiRequest('ADMIN', '/api/admin/profile', {
+        method: 'PATCH',
+        body: payload
+      });
+      const updatedSession = { ...(session || {}), user: res.user };
+      saveStoredSession('ADMIN', updatedSession);
+      setSession(updatedSession);
+      setProfileEditing(false);
+      setProfileMsg('Profile updated successfully!');
+    } catch (err) {
+      setProfileErr(err.message);
+    } finally {
+      setProfileBusy(false);
+    }
+  }
+
   async function handleLogout() {
     try {
       await apiRequest('ADMIN', '/api/auth/logout', { method: 'POST' });
@@ -135,7 +185,7 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
 
   const navItems = isCityAdminPortal
     ? [
-        { id: 'city-dashboard', section: 'City Operations', label: 'City Dashboard', show: true },
+        { id: 'city-dashboard', section: 'City Operations', label: 'Dashboard', show: true },
         { id: 'area-manager', section: 'City Operations', label: 'Area Manager', show: true },
         { id: 'areas', section: 'City Operations', label: 'Areas', show: true },
         { id: 'campaigns', section: 'City Operations', label: 'Campaigns', show: true },
@@ -147,7 +197,7 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
       ]
     : isStateAdminPortal
       ? [
-          { id: 'overview', section: 'State Operations', label: 'State Dashboard', show: true },
+          { id: 'overview', section: 'State Operations', label: 'Dashboard', show: true },
           { id: 'city-admins', section: 'State Operations', label: 'City Admins', show: true },
           { id: 'area-admins', section: 'State Operations', label: 'Area Managers', show: true },
           { id: 'clients', section: 'State Operations', label: 'Clients', show: true },
@@ -157,7 +207,7 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
           { id: 'pricing', section: '', label: 'City Pricing', show: true },
           { id: 'assignments', section: '', label: 'Ad Assignments', show: true },
           { id: 'support', section: 'Finance & Support', label: 'Support', show: true },
-          { id: 'finance', section: 'Finance & Support', label: 'Earnings & Billing', show: true }
+          { id: 'finance', section: 'Finance & Support', label: 'Billing', show: true }
         ]
       : [
           { id: 'overview', section: 'Core Operations', label: 'Overview', show: can('admin:overview') },
@@ -171,7 +221,7 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
           { id: 'pricing', section: '', label: 'City Pricing', show: can('campaigns:read') },
           { id: 'assignments', section: '', label: 'Ad Assignments', show: can('assignments:read') },
           { id: 'support', section: 'Finance & Admin', label: 'Support', show: can('support:read') },
-          { id: 'finance', section: 'Finance & Admin', label: 'Earnings & Billing', show: can('finance:read') },
+          { id: 'finance', section: 'Finance & Admin', label: 'Billing', show: can('finance:read') },
           { id: 'settings', section: 'Finance & Admin', label: 'Staff, Settings & Audit', show: isSuper }
         ].filter((n) => n.show);
 
@@ -340,19 +390,68 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
           })}
         </div>
         <div className="sidebar-footer">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-            <div style={{ width: 32, height: 32, borderRadius: '50%', background: 'var(--accent-coral)', border: '1px solid rgba(255,255,255,0.25)', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 11, flexShrink: 0 }}>
-              {String(user?.name || 'AD').split(' ').slice(0, 2).map((p) => p[0]).join('').toUpperCase()}
-            </div>
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontWeight: 700, color: '#FFFFFF', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user?.name}</div>
-              <div style={{ color: 'var(--secondary-peach)', fontSize: 11 }}>{user?.role_display_name}</div>
-            </div>
-          </div>
-          <div style={{ display: 'flex', gap: 6 }}>
-            <button type="button" className="btn btn-sm" style={{ flex: 1 }} onClick={() => onSwitchPortal('/')}>Home</button>
-            <button type="button" className="btn btn-sm btn-danger" style={{ flex: 1 }} onClick={handleLogout}>Logout</button>
-          </div>
+          {(() => {
+            const cleanUserName = String(user?.name || 'Admin').replace(/\s*\([^)]*\)\s*/g, ' ').trim();
+            const userInitials = cleanUserName.split(' ').filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || 'AD';
+            return (
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => { setActiveTab('my-profile'); setMobileNavOpen(false); }}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { setActiveTab('my-profile'); setMobileNavOpen(false); } }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  marginBottom: 10,
+                  cursor: 'pointer',
+                  padding: '9px 10px',
+                  borderRadius: 12,
+                  border: activeTab === 'my-profile' ? '1px solid rgba(245, 162, 143, 0.55)' : '1px solid rgba(255,255,255,0.12)',
+                  background: activeTab === 'my-profile' ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.06)',
+                  transition: 'background 0.15s ease, border-color 0.15s ease'
+                }}
+                title="View Profile"
+              >
+                <div style={{ width: 34, height: 34, borderRadius: '50%', overflow: 'hidden', background: 'linear-gradient(135deg, #E66E51 0%, #D95338 100%)', border: '1.5px solid rgba(255,255,255,0.35)', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 12, flexShrink: 0, boxShadow: '0 2px 8px rgba(0,0,0,0.2)' }}>
+                  {user?.avatar_url ? (
+                    <img src={apiUrl(user.avatar_url)} alt={cleanUserName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  ) : userInitials}
+                </div>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ fontWeight: 700, fontSize: 13.5, color: '#FFFFFF', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1.2 }}>{cleanUserName}</div>
+                  <div style={{ color: 'var(--secondary-peach)', fontSize: 11, marginTop: 2 }}>{user?.role_display_name}</div>
+                </div>
+                <span style={{ color: 'rgba(255,255,255,0.6)', fontSize: 16, fontWeight: 700, lineHeight: 1, flexShrink: 0 }}>›</span>
+              </div>
+            );
+          })()}
+          <button
+            type="button"
+            onClick={handleLogout}
+            style={{
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+              padding: '8px 12px',
+              borderRadius: 10,
+              border: '1px solid rgba(248, 113, 113, 0.4)',
+              background: 'rgba(239, 68, 68, 0.18)',
+              color: '#FEE2E2',
+              fontSize: 12.5,
+              fontWeight: 700,
+              cursor: 'pointer'
+            }}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
+            <span>Logout</span>
+          </button>
         </div>
       </aside>
 
@@ -370,21 +469,12 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
             <strong style={{ fontSize: 16, color: 'var(--text)' }}>
               {partnerDetailId
                 ? 'Partner Profile & Support Requests'
-                : navItems.find((i) => i.id === activeTab)?.label || 'Admin Dashboard'}
+                : activeTab === 'my-profile'
+                  ? 'My Profile'
+                  : navItems.find((i) => i.id === activeTab)?.label || 'Admin Dashboard'}
             </strong>
-            <span className="admin-topbar-tagline" style={{ fontSize: 12, color: 'var(--text-muted)' }}>Every Ride, A Moving Advertisement.</span>
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', position: 'relative' }}>
-            {user?.assigned_state && (
-              <span className="badge badge-purple">🏛️ State: {user.assigned_state}</span>
-            )}
-            {user?.assigned_city && (
-              <span className="badge badge-purple">📍 City: {user.assigned_city}</span>
-            )}
-            {user?.assigned_zone && (
-              <span className="badge badge-green">📌 Area: {user.assigned_zone}</span>
-            )}
-            <span className="badge badge-blue">{user?.role_code}</span>
             <button
               type="button"
               className="btn btn-sm"
@@ -563,6 +653,274 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
               {activeTab === 'support' && <AdminSupport />}
               {activeTab === 'finance' && <AdminFinance />}
               {activeTab === 'settings' && <AdminSettingsAudit />}
+              {activeTab === 'my-profile' && (() => {
+                const cleanUserName = String(user?.name || 'Admin').replace(/\s*\([^)]*\)\s*/g, ' ').trim();
+                const userInitials = cleanUserName.split(' ').filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || 'AD';
+                return (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 16, width: '100%' }}>
+                    <div
+                      style={{
+                        background: 'linear-gradient(135deg, #3D1D35 0%, #542B4B 60%, #6E3963 100%)',
+                        borderRadius: 18,
+                        padding: '22px 24px',
+                        color: '#FFFFFF',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: 14,
+                        boxShadow: '0 10px 26px rgba(61, 29, 53, 0.16)'
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                        <div
+                          style={{
+                            width: 60,
+                            height: 60,
+                            borderRadius: '50%',
+                            overflow: 'hidden',
+                            background: 'linear-gradient(135deg, #E66E51 0%, #D95338 100%)',
+                            border: '2.5px solid rgba(255,255,255,0.45)',
+                            color: '#FFFFFF',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontWeight: 800,
+                            fontSize: 20,
+                            flexShrink: 0,
+                            boxShadow: '0 4px 14px rgba(0,0,0,0.22)'
+                          }}
+                        >
+                          {(profileEditing ? profileForm.avatar_url : user?.avatar_url) ? (
+                            <img
+                              src={apiUrl(profileEditing ? profileForm.avatar_url : user.avatar_url)}
+                              alt={cleanUserName}
+                              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                            />
+                          ) : userInitials}
+                        </div>
+                        <div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                            <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: '#FFFFFF' }}>{cleanUserName}</h2>
+                            <span style={{ background: 'rgba(245, 162, 143, 0.22)', border: '1px solid rgba(245, 162, 143, 0.45)', color: '#F5A28F', borderRadius: 999, padding: '3px 10px', fontSize: 11, fontWeight: 700 }}>
+                              {user?.role_display_name || user?.role_code}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: 13, color: '#E0D3DD', marginTop: 4 }}>
+                            {user?.email || '—'} · {user?.mobile || '—'}
+                          </div>
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                        {!profileEditing ? (
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            style={{ background: '#E66E51', borderColor: '#E66E51', color: '#FFFFFF', fontWeight: 700 }}
+                            onClick={startProfileEdit}
+                          >
+                            ✏️ Edit Profile
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            style={{ background: 'rgba(255,255,255,0.14)', borderColor: 'rgba(255,255,255,0.3)', color: '#FFFFFF' }}
+                            onClick={() => { setProfileEditing(false); setProfileErr(''); }}
+                          >
+                            Cancel Edit
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          style={{ background: 'rgba(255,255,255,0.12)', borderColor: 'rgba(255,255,255,0.28)', color: '#FFFFFF', display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                          onClick={() => setActiveTab(isCityAdminPortal ? 'city-dashboard' : 'overview')}
+                        >
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <line x1="19" y1="12" x2="5" y2="12" />
+                            <polyline points="12 19 5 12 12 5" />
+                          </svg>
+                          <span>Back</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {profileErr && <div className="alert-banner alert-error">{profileErr}</div>}
+                    {profileMsg && <div className="alert-banner alert-success">{profileMsg}</div>}
+
+                    <div className="grid-2" style={{ gap: 16, alignItems: 'start' }}>
+                      <div className="card" style={{ marginBottom: 0 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+                          <div>
+                            <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: 'var(--text-strong)' }}>Personal Details</h3>
+                            <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>Update your name, contact info, or password</div>
+                          </div>
+                          {!profileEditing && (
+                            <button type="button" className="btn btn-sm" onClick={startProfileEdit}>✏️ Edit</button>
+                          )}
+                        </div>
+
+                        {profileEditing ? (
+                          <form onSubmit={handleSaveOwnProfile} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                            <div className="field" style={{ marginBottom: 0 }}>
+                              <label>Profile Photo</label>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                                <div style={{ width: 48, height: 48, borderRadius: '50%', overflow: 'hidden', background: 'linear-gradient(135deg, #E66E51 0%, #D95338 100%)', border: '2px solid var(--border)', color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 15, flexShrink: 0 }}>
+                                  {profileForm.avatar_url ? (
+                                    <img src={apiUrl(profileForm.avatar_url)} alt="Preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                  ) : userInitials}
+                                </div>
+                                <input
+                                  className="input"
+                                  style={{ flex: 1, minWidth: 180 }}
+                                  type="file"
+                                  accept="image/*"
+                                  onChange={async (e) => {
+                                    const file = e.target.files?.[0];
+                                    if (!file) return;
+                                    try {
+                                      const dataUrl = await compressImageToDataUrl(file, 400, 0.85);
+                                      setProfileForm((prev) => ({ ...prev, avatar_url: dataUrl }));
+                                    } catch {
+                                      setProfileErr('Failed to read selected photo');
+                                    }
+                                  }}
+                                />
+                                {profileForm.avatar_url && (
+                                  <button
+                                    type="button"
+                                    className="btn btn-sm"
+                                    onClick={() => setProfileForm((prev) => ({ ...prev, avatar_url: '' }))}
+                                  >
+                                    Remove
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                            <div className="field" style={{ marginBottom: 0 }}>
+                              <label>Full Name *</label>
+                              <input
+                                className="input"
+                                required
+                                value={profileForm.name}
+                                onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
+                                placeholder="Enter full name"
+                              />
+                            </div>
+                            <div className="field" style={{ marginBottom: 0 }}>
+                              <label>Email Address</label>
+                              <input
+                                className="input"
+                                type="email"
+                                value={profileForm.email}
+                                onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
+                                placeholder="admin@evijayads.in"
+                              />
+                            </div>
+                            <div className="field" style={{ marginBottom: 0 }}>
+                              <label>Mobile Number</label>
+                              <input
+                                className="input"
+                                type="tel"
+                                value={profileForm.mobile}
+                                onChange={(e) => setProfileForm({ ...profileForm, mobile: e.target.value })}
+                                placeholder="98XXXXXXXX"
+                              />
+                            </div>
+                            <div className="field" style={{ marginBottom: 0 }}>
+                              <label>New Password (Optional)</label>
+                              <input
+                                className="input"
+                                type="password"
+                                minLength={6}
+                                value={profileForm.password}
+                                onChange={(e) => setProfileForm({ ...profileForm, password: e.target.value })}
+                                placeholder="Leave blank to keep current password"
+                              />
+                            </div>
+                            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
+                              <button type="button" className="btn" onClick={() => { setProfileEditing(false); setProfileErr(''); }}>Cancel</button>
+                              <button type="submit" className="btn btn-primary" disabled={profileBusy}>
+                                {profileBusy ? 'Saving...' : 'Save Changes'}
+                              </button>
+                            </div>
+                          </form>
+                        ) : (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                            <div style={{ padding: '12px 14px', borderRadius: 12, background: 'var(--surface-muted)', border: '1px solid var(--border)' }}>
+                              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Full Name</div>
+                              <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--text-strong)', marginTop: 3 }}>{cleanUserName}</div>
+                            </div>
+                            <div style={{ padding: '12px 14px', borderRadius: 12, background: 'var(--surface-muted)', border: '1px solid var(--border)' }}>
+                              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Email Address</div>
+                              <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', marginTop: 3 }}>{user?.email || '—'}</div>
+                            </div>
+                            <div style={{ padding: '12px 14px', borderRadius: 12, background: 'var(--surface-muted)', border: '1px solid var(--border)' }}>
+                              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Mobile Number</div>
+                              <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', marginTop: 3 }}>{user?.mobile || '—'}</div>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="card" style={{ marginBottom: 0 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, gap: 8, flexWrap: 'wrap' }}>
+                          <div>
+                            <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: 'var(--text-strong)' }}>Role & Assigned Jurisdiction</h3>
+                            <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>Managed by Super Admin (read-only)</div>
+                          </div>
+                          <span className="badge badge-gray">🔒 Locked</span>
+                        </div>
+
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                          <div style={{ padding: '12px 14px', borderRadius: 12, background: 'var(--surface-muted)', border: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <div>
+                              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Role</div>
+                              <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--text-strong)', marginTop: 3 }}>{user?.role_display_name || user?.role_code}</div>
+                            </div>
+                            <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>🔒</span>
+                          </div>
+                          {user?.assigned_state && (
+                            <div style={{ padding: '12px 14px', borderRadius: 12, background: 'var(--surface-muted)', border: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                              <div>
+                                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Assigned State</div>
+                                <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', marginTop: 3 }}>{user.assigned_state}</div>
+                              </div>
+                              <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>🔒</span>
+                            </div>
+                          )}
+                          {user?.assigned_city && (
+                            <div style={{ padding: '12px 14px', borderRadius: 12, background: 'var(--surface-muted)', border: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                              <div>
+                                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Assigned City</div>
+                                <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', marginTop: 3 }}>{user.assigned_city}</div>
+                              </div>
+                              <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>🔒</span>
+                            </div>
+                          )}
+                          {user?.assigned_zone && (
+                            <div style={{ padding: '12px 14px', borderRadius: 12, background: 'var(--surface-muted)', border: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                              <div>
+                                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Assigned Area</div>
+                                <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', marginTop: 3 }}>{user.assigned_zone}</div>
+                              </div>
+                              <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>🔒</span>
+                            </div>
+                          )}
+                          <div style={{ padding: '12px 14px', borderRadius: 12, background: 'var(--surface-muted)', border: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <div>
+                              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Account Status</div>
+                              <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--success)', marginTop: 3 }}>{user?.status || 'ACTIVE'}</div>
+                            </div>
+                            <span className="badge badge-green">Verified</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
             </>
           )}
         </div>

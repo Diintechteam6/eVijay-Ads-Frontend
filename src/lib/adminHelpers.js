@@ -1,11 +1,10 @@
 export const LATEST_LIMIT = 5;
 
-export function getVisibleLatest(items = [], showAll = false, limit = LATEST_LIMIT) {
+export function getVisibleLatest(items = []) {
   const safe = Array.isArray(items) ? items : [];
-  const visible = showAll ? safe : safe.slice(0, limit);
   return {
-    visible,
+    visible: safe,
     total: safe.length,
-    hiddenCount: Math.max(0, safe.length - limit)
+    hiddenCount: 0
   };
 }

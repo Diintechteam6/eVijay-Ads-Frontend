@@ -26,6 +26,7 @@ export function AssignmentStatusBadge({ status }) {
   const map = {
     ACTIVE: ['badge-green', 'RUNNING'],
     RUNNING: ['badge-green', 'RUNNING'],
+    PENDING: ['badge-amber', 'PENDING'],
     PAUSED: ['badge-amber', 'PAUSED'],
     STOPPED: ['badge-red', 'STOPPED'],
     COMPLETED: ['badge-blue', 'COMPLETED'],

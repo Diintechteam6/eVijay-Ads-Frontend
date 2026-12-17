@@ -386,7 +386,7 @@ export default function RouteMap({
   });
 
   return (
-    <div style={{ position: 'relative', borderRadius: 12, overflow: 'hidden', border: '1px solid var(--border)', background: 'var(--surface-muted)' }}>
+    <div style={{ position: 'relative', borderRadius: 12, overflow: 'hidden', border: '1px solid var(--border)', background: 'var(--surface-muted)', display: 'flex', flexDirection: 'column', ...(height === '100%' ? { flex: 1, height: '100%' } : {}) }}>
       <div className="route-map-legend" style={{
         padding: '8px 12px',
         background: 'var(--surface)',
@@ -490,22 +490,7 @@ export default function RouteMap({
           </div>
         </div>
       ) : (
-        <div ref={containerRef} className="route-map-canvas" style={{ width: '100%', height }} />
-      )}
-
-      {unavailableVehicles.length > 0 && !loadError && (
-        <div style={{ background: 'var(--surface)', borderTop: '1px solid var(--border)', padding: '8px 12px', fontSize: 11.5, color: 'var(--text-muted)' }}>
-          <strong>GPS Unavailable / Offline ({unavailableVehicles.length}):</strong>{' '}
-          {unavailableVehicles.slice(0, 6).map((v, i) => (
-            <span key={v.id || v.vehicle_id || i}>
-              {i > 0 ? ' • ' : ''}
-              {v.registration_number || v.masked_identifier || v.vehicle_code}
-              {v.partner_name ? ` (${v.partner_name})` : ''}
-              {' '}— {formatRelativeTime(v.last_gps_at)}
-            </span>
-          ))}
-          {unavailableVehicles.length > 6 ? ` +${unavailableVehicles.length - 6} more` : ''}
-        </div>
+        <div ref={containerRef} className="route-map-canvas" style={{ width: '100%', height: height === '100%' ? '100%' : height, ...(height === '100%' ? { flex: 1, minHeight: 460 } : {}) }} />
       )}
 
       {gaps.length > 0 && (

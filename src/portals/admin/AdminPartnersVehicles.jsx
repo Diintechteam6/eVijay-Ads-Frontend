@@ -15,7 +15,10 @@ function createHandoffId() {
 }
 
 export default function AdminPartnersVehicles({ mode = 'partners', onOpenPartner }) {
-  const assignedCity = getStoredSession('ADMIN')?.user?.assigned_city || '';
+  const adminUser = getStoredSession('ADMIN')?.user;
+  const assignedState = adminUser?.assigned_state || '';
+  const assignedCity = adminUser?.assigned_city || '';
+  const assignedZone = adminUser?.assigned_zone || '';
   const [partners, setPartners] = useState([]);
   const [vehicles, setVehicles] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -25,6 +28,14 @@ export default function AdminPartnersVehicles({ mode = 'partners', onOpenPartner
   const [gpsDateFilter, setGpsDateFilter] = useState('');
   const [selectedMapVehicle, setSelectedMapVehicle] = useState(null);
   const [showAddPartner, setShowAddPartner] = useState(false);
+  const [showNotifyModal, setShowNotifyModal] = useState(false);
+  const [notifyForm, setNotifyForm] = useState({
+    title: '',
+    message: '',
+    target_city: assignedCity || '',
+    target_area: assignedZone || ''
+  });
+  const [notifySending, setNotifySending] = useState(false);
   const [filterStatus, setFilterStatus] = useState('');
   const [cityFilter, setCityFilter] = useState('');
   const [driverFilter, setDriverFilter] = useState('');
@@ -120,6 +131,31 @@ export default function AdminPartnersVehicles({ mode = 'partners', onOpenPartner
       socket.disconnect();
     };
   }, []);
+
+  async function handleSendPartnerNotification(e) {
+    e.preventDefault();
+    setNotifySending(true);
+    setError('');
+    setMsg('');
+    try {
+      const res = await apiRequest('ADMIN', '/api/admin/partners/notify', {
+        method: 'POST',
+        body: JSON.stringify(notifyForm)
+      });
+      setShowNotifyModal(false);
+      setNotifyForm({
+        title: '',
+        message: '',
+        target_city: assignedCity || '',
+        target_area: assignedZone || ''
+      });
+      setMsg(`Notification sent to ${res.sent_count || 0} partner(s) in your assigned range.`);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setNotifySending(false);
+    }
+  }
 
   function closeActionPage() {
     setActionPage(null);
@@ -644,7 +680,14 @@ export default function AdminPartnersVehicles({ mode = 'partners', onOpenPartner
             </>
           )}
         </div>
-        <button type="button" className="btn btn-primary" onClick={() => setShowAddPartner(true)}>+ Onboard Partner & Vehicle</button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {mode === 'partners' && (
+            <button type="button" className="btn" onClick={() => setShowNotifyModal(true)}>
+              Send Notification
+            </button>
+          )}
+          <button type="button" className="btn btn-primary" onClick={() => setShowAddPartner(true)}>+ Onboard Partner & Vehicle</button>
+        </div>
       </div>
 
       {mode === 'vehicles' && (
@@ -704,8 +747,13 @@ export default function AdminPartnersVehicles({ mode = 'partners', onOpenPartner
                 {visiblePartners.map((p) => {
                   const initials = String(p.full_name || 'PT').split(' ').slice(0, 2).map((part) => part[0]).join('').toUpperCase();
                   return (
-                  <tr key={p.id}>
-                    <td><strong>{p.partner_code}</strong></td>
+                  <tr
+                    key={p.id}
+                    onClick={() => openPartnerPage(p)}
+                    style={{ cursor: 'pointer' }}
+                    title="Click to view full partner details"
+                  >
+                    <td><strong style={{ color: 'var(--primary-mauve)' }}>{p.partner_code}</strong></td>
                     <td>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                         {p.driver_photo_url ? (
@@ -728,16 +776,16 @@ export default function AdminPartnersVehicles({ mode = 'partners', onOpenPartner
                     <td>{p.city}</td>
                     <td><strong>{p.primary_registration || '—'}</strong></td>
                     <td><ApprovalBadge status={p.approval_status} /></td>
-                    <td>
+                    <td onClick={(e) => e.stopPropagation()}>
                       <ActionMenu
                         items={[
-                          { key: 'login-as', icon: '🔑', tone: 'coral', label: 'Partner Login', onClick: () => handleLoginAsPartner(p) },
-                          { key: 'view', icon: '👁️', tone: 'purple', label: 'View Details', onClick: () => openPartnerPage(p) },
+                          { key: 'login-as', icon: '🔑', tone: 'coral', label: 'Login', onClick: () => handleLoginAsPartner(p) },
+                          { key: 'view', icon: '👁️', tone: 'purple', label: 'View', onClick: () => openPartnerPage(p) },
                           p.approval_status === 'PENDING' && { key: 'approve', icon: '✅', tone: 'success', label: 'Approve', onClick: () => { setActionPage({ type: 'partner-approval', partner: p, nextStatus: 'APPROVED' }); window.scrollTo({ top: 0, behavior: 'smooth' }); } },
                           p.approval_status === 'PENDING' && { key: 'reject', icon: '✖️', tone: 'warning', label: 'Reject', onClick: () => { setActionPage({ type: 'partner-approval', partner: p, nextStatus: 'REJECTED' }); window.scrollTo({ top: 0, behavior: 'smooth' }); } },
                           p.approval_status === 'APPROVED' && { key: 'suspend', icon: '⏸️', tone: 'warning', label: 'Suspend', onClick: () => { setActionPage({ type: 'partner-approval', partner: p, nextStatus: 'SUSPENDED' }); window.scrollTo({ top: 0, behavior: 'smooth' }); } },
                           p.approval_status === 'SUSPENDED' && { key: 'reactivate', icon: '🔄', tone: 'success', label: 'Reactivate', onClick: () => { setActionPage({ type: 'partner-approval', partner: p, nextStatus: 'APPROVED' }); window.scrollTo({ top: 0, behavior: 'smooth' }); } },
-                          { key: 'delete', icon: '🗑️', label: 'Delete Partner', danger: true, onClick: () => { setActionPage({ type: 'partner-delete', partner: p }); window.scrollTo({ top: 0, behavior: 'smooth' }); } }
+                          { key: 'delete', icon: '🗑️', label: 'Delete', danger: true, onClick: () => { setActionPage({ type: 'partner-delete', partner: p }); window.scrollTo({ top: 0, behavior: 'smooth' }); } }
                         ]}
                       />
                     </td>
@@ -925,6 +973,84 @@ export default function AdminPartnersVehicles({ mode = 'partners', onOpenPartner
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 12 }}>
                 <button type="button" className="btn" onClick={() => setShowAddPartner(false)}>Cancel</button>
                 <button type="submit" className="btn btn-primary">Onboard Partner</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {showNotifyModal && (
+        <div className="modal-backdrop">
+          <div className="modal-box" style={{ maxWidth: 520 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <h3 style={{ margin: 0 }}>Send Notification to Partners</h3>
+              <button type="button" className="btn btn-sm" onClick={() => setShowNotifyModal(false)}>Close</button>
+            </div>
+            <div className="alert-banner alert-info" data-static-banner="1" style={{ marginBottom: 12, fontSize: 12 }}>
+              Scope:{' '}
+              <strong>
+                {assignedZone
+                  ? `${assignedZone} (${assignedCity})`
+                  : (assignedCity || assignedState || 'All India')}
+              </strong>
+              {' '}— Notification sirf aapke assigned area/city/state ke approved partners ko jayega.
+            </div>
+            <form onSubmit={handleSendPartnerNotification}>
+              {!assignedCity && (
+                <div className="field">
+                  <label>Filter by City (Optional)</label>
+                  <select
+                    className="select"
+                    value={notifyForm.target_city}
+                    onChange={(e) => setNotifyForm({ ...notifyForm, target_city: e.target.value, target_area: '' })}
+                  >
+                    <option value="">All Cities in {assignedState || 'India'}</option>
+                    {(assignedState ? getCitiesForState(assignedState) : Array.from(new Set(partners.map((p) => p.city).filter(Boolean)))).map((ct) => (
+                      <option key={ct} value={ct}>{ct}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              {!assignedZone && (notifyForm.target_city || assignedCity) && (
+                <div className="field">
+                  <label>Filter by Area / Zone (Optional)</label>
+                  <select
+                    className="select"
+                    value={notifyForm.target_area}
+                    onChange={(e) => setNotifyForm({ ...notifyForm, target_area: e.target.value })}
+                  >
+                    <option value="">All Areas in {notifyForm.target_city || assignedCity}</option>
+                    {getAreasForCity(notifyForm.target_city || assignedCity).map((ar) => (
+                      <option key={ar} value={ar}>{ar}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              <div className="field">
+                <label>Notification Title *</label>
+                <input
+                  className="input"
+                  required
+                  value={notifyForm.title}
+                  onChange={(e) => setNotifyForm({ ...notifyForm, title: e.target.value })}
+                  placeholder="e.g. New Poster Installation Update"
+                />
+              </div>
+              <div className="field">
+                <label>Message *</label>
+                <textarea
+                  className="textarea"
+                  rows={3}
+                  required
+                  value={notifyForm.message}
+                  onChange={(e) => setNotifyForm({ ...notifyForm, message: e.target.value })}
+                  placeholder="Write message for partners in your area..."
+                />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 12 }}>
+                <button type="button" className="btn" onClick={() => setShowNotifyModal(false)}>Cancel</button>
+                <button type="submit" className="btn btn-primary" disabled={notifySending}>
+                  {notifySending ? 'Sending...' : 'Send Notification'}
+                </button>
               </div>
             </form>
           </div>

@@ -2,20 +2,19 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   apiRequest,
   apiUrl,
+  compressImageToDataUrl,
   formatCurrency,
   formatDate,
   formatDateTime,
   formatRelativeTime
 } from '../../lib/api';
 import { ApprovalBadge, AssignmentStatusBadge, GpsFreshnessBadge } from '../../components/Badges';
+import { promptReasonAlert } from '../../lib/swal';
 import ActionDropdown from '../../components/ActionDropdown';
 import { AdminLoader } from '../../components/AdminUi';
 import RouteMap from '../../components/RouteMap';
 
-/**
- * Dedicated full-page Partner Profile, Vehicles, Support & Ad Requests, Assignments, and Earnings view.
- * Mounted at /superAdmin/partners/:partnerId and /admin/partners/:partnerId.
- */
+
 export default function AdminPartnerDetail({ partnerId, onBack }) {
   const [data, setData] = useState(null);
   const [staff, setStaff] = useState([]);
@@ -31,6 +30,14 @@ export default function AdminPartnerDetail({ partnerId, onBack }) {
     description: ''
   });
   const [selectedVehicleGps, setSelectedVehicleGps] = useState(null);
+  const [kycEditing, setKycEditing] = useState(false);
+  const [kycBusy, setKycBusy] = useState(false);
+  const [kycForm, setKycForm] = useState({
+    identity_doc_type: 'AADHAAR',
+    identity_doc_number: '',
+    identity_doc_url: '',
+    kyc_notes: ''
+  });
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
 
@@ -52,6 +59,49 @@ export default function AdminPartnerDetail({ partnerId, onBack }) {
       setLoading(false);
     }
   }, [partnerId]);
+
+  function startKycEdit() {
+    const p = data?.partner;
+    if (!p) return;
+    setKycForm({
+      identity_doc_type: p.identity_doc_type || 'AADHAAR',
+      identity_doc_number: p.identity_doc_number || '',
+      identity_doc_url: p.identity_doc_url || '',
+      kyc_notes: p.kyc_notes || ''
+    });
+    setKycEditing(true);
+  }
+
+  async function handleKycSubmit(nextStatus) {
+    if (!partnerId) return;
+    setKycBusy(true);
+    setError('');
+    setMsg('');
+    try {
+      const payload = {
+        identity_doc_type: kycForm.identity_doc_type,
+        identity_doc_number: kycForm.identity_doc_number,
+        kyc_status: nextStatus,
+        kyc_notes: kycForm.kyc_notes
+      };
+      if (kycForm.identity_doc_url && kycForm.identity_doc_url.startsWith('data:')) {
+        payload.identity_doc_url = kycForm.identity_doc_url;
+      } else if (!kycForm.identity_doc_url) {
+        payload.identity_doc_url = '';
+      }
+      await apiRequest('ADMIN', `/api/admin/partners/${partnerId}/kyc`, {
+        method: 'PATCH',
+        body: payload
+      });
+      setMsg(`Partner KYC marked ${nextStatus}`);
+      setKycEditing(false);
+      await loadDetail();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setKycBusy(false);
+    }
+  }
 
   useEffect(() => {
     if (!partnerId) return undefined;
@@ -84,7 +134,11 @@ export default function AdminPartnerDetail({ partnerId, onBack }) {
     if (!data?.partner) return;
     let reason = '';
     if (status === 'REJECTED' || status === 'SUSPENDED') {
-      reason = window.prompt(`Enter reason for ${status.toLowerCase()} partner ${data.partner.partner_code}:`);
+      reason = await promptReasonAlert({
+        title: `${status === 'SUSPENDED' ? 'Suspend' : 'Reject'} Partner ${data.partner.partner_code}`,
+        text: `Please enter a reason for ${status.toLowerCase()} ${data.partner.full_name}.`,
+        placeholder: 'Enter reason...'
+      });
       if (!reason) return;
     }
     try {
@@ -103,7 +157,11 @@ export default function AdminPartnerDetail({ partnerId, onBack }) {
   async function handleVehicleStatus(v, status) {
     let reason = '';
     if (status === 'SUSPENDED' || status === 'REJECTED') {
-      reason = window.prompt(`Reason for ${status.toLowerCase()} vehicle ${v.vehicle_code}:`);
+      reason = await promptReasonAlert({
+        title: `${status === 'SUSPENDED' ? 'Suspend' : 'Reject'} Vehicle ${v.vehicle_code}`,
+        text: `Please enter a reason for ${status.toLowerCase()} vehicle ${v.registration_number || v.vehicle_code}.`,
+        placeholder: 'Enter reason...'
+      });
       if (!reason) return;
     }
     try {
@@ -205,7 +263,7 @@ export default function AdminPartnerDetail({ partnerId, onBack }) {
       <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 14 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
           <button type="button" className="btn btn-sm" onClick={onBack}>
-            ← Back to Partners
+            ← Back
           </button>
           {partner.driver_photo_url ? (
             <img
@@ -238,8 +296,7 @@ export default function AdminPartnerDetail({ partnerId, onBack }) {
             </div>
             <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 4 }}>
               📞 {partner.mobile}{partner.alternate_mobile ? ` / ${partner.alternate_mobile}` : ''} · 📍 {partner.city}
-              {partner.operating_zone ? ` (${partner.operating_zone})` : ''} ·{' '}
-              {partner.gps_consent_given ? 'GPS Consented' : 'No GPS Consent'}
+              {partner.operating_zone ? ` (${partner.operating_zone})` : ''}
             </div>
           </div>
         </div>
@@ -261,60 +318,193 @@ export default function AdminPartnerDetail({ partnerId, onBack }) {
         </div>
       </div>
 
-      {/* Identity, Payout & Quick Summary */}
-      <div className="grid-3">
-        <div className="card" style={{ padding: 16 }}>
-          <h4 className="card-title" style={{ marginBottom: 8 }}>Identity & Onboarding</h4>
-          <div style={{ fontSize: 13, display: 'flex', flexDirection: 'column', gap: 5 }}>
-            <div><strong>Partner ID:</strong> {partner.partner_code}</div>
-            <div><strong>Mobile:</strong> {partner.mobile}</div>
-            <div><strong>City:</strong> {partner.city}</div>
-            <div><strong>Approval Status:</strong> <ApprovalBadge status={partner.approval_status} /></div>
-            {partner.approval_reason && <div><strong>Status Note:</strong> {partner.approval_reason}</div>}
-            <div><strong>Registered On:</strong> {formatDateTime(partner.created_at)}</div>
+      {/* Compact Key Info Strip */}
+      <div className="grid-4" style={{ gap: 12 }}>
+        <div className="stat-card">
+          <div className="stat-label">Payout Account ({partner.payout_method || 'UPI'})</div>
+          <div className="stat-value" style={{ fontSize: 15 }}>
+            {partner.payout_details
+              ? (partner.payout_details.upi_id || `${partner.payout_details.bank_account_number || ''} (${partner.payout_details.bank_ifsc || ''})`)
+              : (partner.payout_masked || 'Not configured')}
           </div>
         </div>
+        <div className="stat-card">
+          <div className="stat-label">Total Earned</div>
+          <div className="stat-value" style={{ color: 'var(--success)' }}>{formatCurrency(totalEarned)}</div>
+          <div className="stat-sub">{payouts.length} payout(s) recorded</div>
+        </div>
+        <div className="stat-card">
+          <div className="stat-label">Vehicles & Active Ads</div>
+          <div className="stat-value">{vehicles.length} / {assignments.length}</div>
+          <div className="stat-sub">{tickets.filter((t) => ['OPEN', 'IN_PROGRESS', 'SCHEDULED'].includes(t.status)).length} open request(s)</div>
+        </div>
+        <div className="stat-card">
+          <div className="stat-label">Registered On</div>
+          <div className="stat-value" style={{ fontSize: 15 }}>{formatDateTime(partner.created_at)}</div>
+          {partner.approval_reason && <div className="stat-sub">{partner.approval_reason}</div>}
+        </div>
+      </div>
 
-        <div className="card" style={{ padding: 16 }}>
-          <h4 className="card-title" style={{ marginBottom: 8 }}>Payout & Wallet Summary</h4>
-          <div style={{ fontSize: 13, display: 'flex', flexDirection: 'column', gap: 5 }}>
-            <div><strong>Payout Method:</strong> {partner.payout_method || 'UPI'}</div>
-            <div><strong>Masked Account:</strong> {partner.payout_masked || 'Not configured'}</div>
-            {partner.payout_details ? (
-              <div style={{ color: 'var(--primary-mauve)', fontWeight: 600, fontSize: 12.5 }}>
-                Authorized View:{' '}
-                {partner.payout_details.upi_id ||
-                  `${partner.payout_details.bank_account_number || ''} (${partner.payout_details.bank_ifsc || ''})`}
-              </div>
+      {/* Partner KYC Verification Section */}
+      <div className="card">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <h3 className="card-title" style={{ margin: 0 }}>Partner KYC Verification</h3>
+            {partner.kyc_status === 'REJECTED' ? (
+              <ApprovalBadge status="REJECTED" />
+            ) : (partner.identity_doc_type && partner.identity_doc_number && partner.identity_doc_url) ? (
+              <span className="badge badge-green">✓ KYC Complete</span>
             ) : (
-              <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Full payout details restricted to Super Admin / Finance</div>
+              <span className="badge badge-amber">Pending KYC</span>
             )}
-            <div style={{ marginTop: 4 }}><strong>Total Earned:</strong> {formatCurrency(totalEarned)}</div>
-            <div><strong>Payouts Recorded:</strong> {payouts.length}</div>
           </div>
+          {!kycEditing ? (
+            <button type="button" className="btn btn-sm btn-primary" onClick={startKycEdit}>
+              🪪 Verify KYC
+            </button>
+          ) : (
+            <button type="button" className="btn btn-sm" onClick={() => setKycEditing(false)}>
+              Cancel
+            </button>
+          )}
         </div>
 
-        <div className="card" style={{ padding: 16 }}>
-          <h4 className="card-title" style={{ marginBottom: 8 }}>Support & Campaign Activity</h4>
-          <div style={{ fontSize: 13, display: 'flex', flexDirection: 'column', gap: 5 }}>
-            <div><strong>Registered Vehicles:</strong> {vehicles.length}</div>
-            <div><strong>Ad Assignments:</strong> {assignments.length}</div>
-            <div>
-              <strong>Red-Button Ad Requests:</strong>{' '}
-              {tickets.filter((t) => t.ticket_type === 'AD_REQUEST').length}
+        {kycEditing ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="grid-2" style={{ gap: 12 }}>
+              <div className="field" style={{ marginBottom: 0 }}>
+                <label>Document Type *</label>
+                <select
+                  className="select"
+                  value={kycForm.identity_doc_type}
+                  onChange={(e) => setKycForm({ ...kycForm, identity_doc_type: e.target.value })}
+                >
+                  <option value="AADHAAR">Aadhaar Card</option>
+                  <option value="PAN">PAN Card</option>
+                  <option value="DRIVING_LICENSE">Driving License</option>
+                  <option value="VOTER_ID">Voter ID</option>
+                </select>
+              </div>
+              <div className="field" style={{ marginBottom: 0 }}>
+                <label>Document Number *</label>
+                <input
+                  className="input"
+                  value={kycForm.identity_doc_number}
+                  onChange={(e) => setKycForm({ ...kycForm, identity_doc_number: e.target.value.toUpperCase() })}
+                  placeholder="Enter Aadhaar / PAN / DL Number"
+                />
+              </div>
             </div>
-            <div>
-              <strong>Support Tickets:</strong>{' '}
-              {tickets.filter((t) => t.ticket_type !== 'AD_REQUEST').length}
+
+            <div className="grid-2" style={{ gap: 12 }}>
+              <div className="field" style={{ marginBottom: 0 }}>
+                <label>KYC Document Photo</label>
+                <input
+                  className="input"
+                  type="file"
+                  accept="image/*"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    try {
+                      const dataUrl = await compressImageToDataUrl(file, 960, 0.85);
+                      setKycForm((prev) => ({ ...prev, identity_doc_url: dataUrl }));
+                    } catch {
+                      setError('Failed to read KYC document image');
+                    }
+                  }}
+                />
+              </div>
+              <div className="field" style={{ marginBottom: 0 }}>
+                <label>KYC Verification Notes</label>
+                <input
+                  className="input"
+                  value={kycForm.kyc_notes}
+                  onChange={(e) => setKycForm({ ...kycForm, kyc_notes: e.target.value })}
+                  placeholder="Optional verification or rejection remark"
+                />
+              </div>
             </div>
-            <div>
-              <strong>Open / Active Requests:</strong>{' '}
-              <span className="badge badge-blue">
-                {tickets.filter((t) => ['OPEN', 'IN_PROGRESS', 'SCHEDULED'].includes(t.status)).length}
-              </span>
+
+            {kycForm.identity_doc_url && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <img
+                  src={apiUrl(kycForm.identity_doc_url)}
+                  alt="KYC Document Preview"
+                  style={{ width: 140, height: 88, objectFit: 'cover', borderRadius: 10, border: '1px solid var(--border)' }}
+                />
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => setKycForm((prev) => ({ ...prev, identity_doc_url: '' }))}
+                >
+                  Remove Photo
+                </button>
+              </div>
+            )}
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap', paddingTop: 6, borderTop: '1px solid var(--border)' }}>
+              <button type="button" className="btn btn-sm" disabled={kycBusy} onClick={() => handleKycSubmit('PENDING')}>
+                Save Draft
+              </button>
+              <button type="button" className="btn btn-sm btn-danger" disabled={kycBusy} onClick={() => handleKycSubmit('REJECTED')}>
+                ✕ Reject KYC
+              </button>
+              <button type="button" className="btn btn-sm btn-primary" disabled={kycBusy} onClick={() => handleKycSubmit('VERIFIED')}>
+                {kycBusy ? 'Saving...' : '✓ Save & Verify KYC'}
+              </button>
             </div>
           </div>
-        </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {partner.kyc_status !== 'REJECTED' && partner.identity_doc_type && partner.identity_doc_number && partner.identity_doc_url && (
+              <div
+                style={{
+                  padding: '10px 14px',
+                  borderRadius: 10,
+                  background: 'var(--success-bg)',
+                  border: '1px solid rgba(46, 139, 87, 0.35)',
+                  color: 'var(--success)',
+                  fontSize: 13,
+                  fontWeight: 700
+                }}
+              >
+                ✓ Partner KYC is complete — all documents are verified and saved.
+              </div>
+            )}
+            <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12, flex: 1 }}>
+              <div style={{ padding: '10px 12px', borderRadius: 10, background: 'var(--surface-muted)', border: '1px solid var(--border)' }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Document Type</div>
+                <div style={{ fontSize: 13.5, fontWeight: 700, marginTop: 3 }}>{partner.identity_doc_type || 'AADHAAR'}</div>
+              </div>
+              <div style={{ padding: '10px 12px', borderRadius: 10, background: 'var(--surface-muted)', border: '1px solid var(--border)' }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Document Number</div>
+                <div style={{ fontSize: 13.5, fontWeight: 700, marginTop: 3 }}>{partner.identity_doc_number || 'Not submitted'}</div>
+              </div>
+              <div style={{ padding: '10px 12px', borderRadius: 10, background: 'var(--surface-muted)', border: '1px solid var(--border)' }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Verification Note</div>
+                <div style={{ fontSize: 13, fontWeight: 600, marginTop: 3 }}>
+                  {partner.kyc_notes || (partner.kyc_verified_at ? `Verified on ${formatDateTime(partner.kyc_verified_at)}` : 'Awaiting verification')}
+                </div>
+              </div>
+            </div>
+            {partner.identity_doc_url ? (
+              <a href={apiUrl(partner.identity_doc_url)} target="_blank" rel="noreferrer" title="Open full KYC document">
+                <img
+                  src={apiUrl(partner.identity_doc_url)}
+                  alt="KYC Document"
+                  style={{ width: 124, height: 78, objectFit: 'cover', borderRadius: 10, border: '1px solid var(--border)', display: 'block' }}
+                />
+              </a>
+            ) : (
+              <div style={{ width: 124, height: 78, borderRadius: 10, border: '1px dashed var(--border)', background: 'var(--surface-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11.5, color: 'var(--text-muted)', textAlign: 'center', padding: 6 }}>
+                No KYC Photo
+              </div>
+            )}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* SUPPORT & AD REQUESTS SECTION (Moved here per Partner) */}
@@ -346,7 +536,6 @@ export default function AdminPartnerDetail({ partnerId, onBack }) {
                 <th>Type & Category</th>
                 <th>Subject & Notes</th>
                 <th>Vehicle</th>
-                <th>Priority</th>
                 <th>Status</th>
                 <th>Updated</th>
                 <th>Action</th>
@@ -355,7 +544,7 @@ export default function AdminPartnerDetail({ partnerId, onBack }) {
             <tbody>
               {filteredTickets.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="empty-state">No support tickets or ad requests for this partner.</td>
+                  <td colSpan={7} className="empty-state">No support tickets or ad requests for this partner.</td>
                 </tr>
               ) : (
                 filteredTickets.map((t) => (
@@ -380,7 +569,6 @@ export default function AdminPartnerDetail({ partnerId, onBack }) {
                         </>
                       ) : '—'}
                     </td>
-                    <td><ApprovalBadge status={t.priority === 'HIGH' || t.priority === 'URGENT' ? 'OPEN' : 'IN_PROGRESS'} /></td>
                     <td><ApprovalBadge status={t.status} /></td>
                     <td style={{ fontSize: 12 }}>{formatDateTime(t.updated_at)}</td>
                     <td>

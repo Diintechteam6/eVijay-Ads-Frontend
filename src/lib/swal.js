@@ -46,6 +46,27 @@ export function showInfoAlert(message, title = 'Info') {
   });
 }
 
+export async function promptReasonAlert({ title = 'Enter Reason', text = '', placeholder = 'Enter reason...' } = {}) {
+  const result = await Swal.fire({
+    icon: 'warning',
+    title,
+    text,
+    input: 'text',
+    inputPlaceholder: placeholder,
+    showCancelButton: true,
+    confirmButtonColor: '#DC2626',
+    cancelButtonColor: '#64748B',
+    confirmButtonText: 'Confirm',
+    cancelButtonText: 'Cancel',
+    inputValidator: (val) => (!String(val || '').trim() ? 'Please enter a reason' : undefined),
+    customClass: {
+      popup: 'evijay-swal-popup',
+      confirmButton: 'evijay-swal-confirm'
+    }
+  });
+  return result.isConfirmed ? String(result.value || '').trim() : null;
+}
+
 export function showScanningAlert(title = 'Scanning Number Plate...', text = 'Detecting vehicle number from uploaded photo...') {
   return Swal.fire({
     title,

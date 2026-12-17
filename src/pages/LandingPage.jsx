@@ -1,7 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import AOS from 'aos';
+import 'aos/dist/aos.css';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { LANDING_CONTENT } from './landingContent';
 
+gsap.registerPlugin(ScrollTrigger);
+
 export default function LandingPage() {
+  const shellRef = useRef(null);
+  const [loadPct, setLoadPct] = useState(0);
+  const [preloaderDone, setPreloaderDone] = useState(false);
+  const [preloaderHidden, setPreloaderHidden] = useState(false);
   const [lang, setLang] = useState('en'); // 'en' | 'hi'
   const [activeNav, setActiveNav] = useState('home');
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -62,6 +72,105 @@ export default function LandingPage() {
   }
 
   useEffect(() => {
+    let pct = 0;
+    const stepTimer = setInterval(() => {
+      pct = Math.min(100, pct + 1);
+      setLoadPct(pct);
+      if (pct >= 100) {
+        clearInterval(stepTimer);
+        setTimeout(() => setPreloaderDone(true), 200);
+        setTimeout(() => setPreloaderHidden(true), 680);
+      }
+    }, 16);
+    return () => clearInterval(stepTimer);
+  }, []);
+
+  useEffect(() => {
+    AOS.init({
+      duration: 750,
+      easing: 'ease-out-cubic',
+      once: false,
+      mirror: true,
+      offset: 50
+    });
+  }, []);
+
+  useEffect(() => {
+    AOS.refresh();
+  }, [lang, activeFormatId, howMode]);
+
+  useEffect(() => {
+    const ctx = gsap.context(() => {
+      gsap.from('.lp-hero-copy > *', {
+        y: 22,
+        opacity: 0,
+        duration: 0.65,
+        stagger: 0.08,
+        ease: 'power3.out',
+        clearProps: 'transform,opacity'
+      });
+
+      gsap.to('.lp-float-top', {
+        y: -7,
+        duration: 2.4,
+        repeat: -1,
+        yoyo: true,
+        ease: 'sine.inOut'
+      });
+
+      gsap.to('.lp-float-bottom', {
+        y: 7,
+        duration: 2.8,
+        repeat: -1,
+        yoyo: true,
+        ease: 'sine.inOut'
+      });
+
+      gsap.from('.lp-fleet-left', {
+        x: -60,
+        opacity: 0,
+        duration: 0.8,
+        ease: 'power3.out',
+        clearProps: 'transform,opacity',
+        scrollTrigger: {
+          trigger: '.lp-fleet-showcase',
+          start: 'top 85%',
+          toggleActions: 'play none none reverse'
+        }
+      });
+
+      gsap.from('.lp-fleet-center', {
+        y: 40,
+        scale: 0.88,
+        opacity: 0,
+        duration: 0.85,
+        ease: 'back.out(1.4)',
+        clearProps: 'transform,opacity',
+        scrollTrigger: {
+          trigger: '.lp-fleet-showcase',
+          start: 'top 85%',
+          toggleActions: 'play none none reverse'
+        }
+      });
+
+      gsap.from('.lp-fleet-right', {
+        x: 60,
+        opacity: 0,
+        duration: 0.8,
+        ease: 'power3.out',
+        clearProps: 'transform,opacity',
+        scrollTrigger: {
+          trigger: '.lp-fleet-showcase',
+          start: 'top 85%',
+          toggleActions: 'play none none reverse'
+        }
+      });
+    }, shellRef);
+
+    return () => ctx.revert();
+  }, []);
+
+  useEffect(() => {
     const nodes = Array.from(document.querySelectorAll('[data-reveal]'));
     if (!nodes.length) return undefined;
 
@@ -110,7 +219,24 @@ export default function LandingPage() {
   }
 
   return (
-    <div className="lp-shell">
+    <div className="lp-shell" ref={shellRef}>
+      {!preloaderHidden && (
+        <div className={`lp-preloader ${preloaderDone ? 'is-done' : ''}`} aria-hidden={preloaderDone}>
+          <div className="lp-preloader-ring r1" />
+          <div className="lp-preloader-ring r2" />
+          <div className="lp-preloader-logo-box">
+            <img src="/images/evijay-logo.jpg" alt={t.brandName} />
+          </div>
+          <div className="lp-preloader-tagline">{t.brandTagline}</div>
+          <div className="lp-preloader-progress-wrap">
+            <div className="lp-preloader-track">
+              <div className="lp-preloader-fill" style={{ width: `${loadPct}%` }} />
+            </div>
+            <span className="lp-preloader-pct">{loadPct}</span>
+          </div>
+        </div>
+      )}
+
       {/* Top Fixed Navbar */}
       <header className="lp-nav">
         {/* Desktop Header */}
@@ -365,6 +491,23 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* 3-Angle E-Rickshaw Fleet Visual Showcase (GSAP Scroll-Animated) */}
+      <section className="lp-fleet-showcase" aria-label="eVijay E-Rickshaw Fleet Showcase">
+        <div className="lp-container">
+          <div className="lp-fleet-trio">
+            <div className="lp-fleet-trio-card lp-fleet-left">
+              <img src="/images/erickshaw-left.jpg" alt="eVijay Ads E-Rickshaw Left Side Banner" loading="lazy" />
+            </div>
+            <div className="lp-fleet-trio-card center lp-fleet-center">
+              <img src="/images/erickshaw-front.jpg" alt="eVijay Ads E-Rickshaw Front View" loading="lazy" />
+            </div>
+            <div className="lp-fleet-trio-card lp-fleet-right">
+              <img src="/images/erickshaw-right.jpg" alt="eVijay Ads E-Rickshaw Rear & Side Panel" loading="lazy" />
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* Ad Formats & Visual Showcase with Real Pictures */}
       <section id="formats" className="lp-section">
         <div className="lp-container">
@@ -390,7 +533,27 @@ export default function LandingPage() {
 
           <div key={activeFormat.id} className="lp-format-card lp-animate-switch">
             <div className="lp-format-media-wrap">
-              <img src={activeFormat.image} alt={activeFormat.imageAlt} className="lp-format-img" />
+              {activeFormat.id === 'stepney' ? (
+                <div className="lp-format-mosaic">
+                  {[
+                    { src: '/images/erickshaw-left.jpg', alt: 'E-Rickshaw Left Side Branding' },
+                    { src: '/images/erickshaw-front.jpg', alt: 'E-Rickshaw Front Branding' },
+                    { src: '/images/erickshaw-right.jpg', alt: 'E-Rickshaw Rear & Side Panel' },
+                    { src: activeFormat.image, alt: activeFormat.imageAlt }
+                  ].map((photo, idx) => (
+                    <div
+                      key={photo.src}
+                      className="lp-format-mosaic-tile"
+                      data-aos="zoom-in"
+                      data-aos-delay={idx * 90}
+                    >
+                      <img src={photo.src} alt={photo.alt} loading="lazy" />
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <img src={activeFormat.image} alt={activeFormat.imageAlt} className="lp-format-img" />
+              )}
               <div className="lp-format-mobile-aside">
                 <span className="badge badge-blue" style={{ marginBottom: 6, whiteSpace: 'normal', textAlign: 'left' }}>{activeFormat.badge}</span>
                 <h3 style={{ margin: '0 0 6px', fontSize: 17, fontWeight: 800, color: 'var(--text-strong)', lineHeight: 1.25 }}>
@@ -454,7 +617,7 @@ export default function LandingPage() {
           </div>
 
           {/* Live Fleet Video Showcase */}
-          <div className="lp-video-card lp-reveal" data-reveal="up">
+          <div className="lp-video-card" data-aos="fade-up">
             <div className="lp-video-frame">
               <div className="lp-video-live-badge">
                 <span className="lp-pulse-dot" style={{ width: 7, height: 7, borderRadius: '50%', background: '#F5A28F', display: 'inline-block' }} />
@@ -501,7 +664,7 @@ export default function LandingPage() {
       {/* Interactive Campaign Reach & Budget Estimator */}
       <section id="estimator" className="lp-section lp-section-alt">
         <div className="lp-container">
-          <div className="lp-calc-box lp-reveal" data-reveal="up">
+          <div className="lp-calc-box" data-aos="fade-up">
             <div>
               <span className="badge" style={{ background: 'rgba(245, 162, 143, 0.2)', color: '#F5A28F', border: '1px solid rgba(245, 162, 143, 0.4)', marginBottom: 10 }}>
                 {t.estimator.kicker}
@@ -635,7 +798,7 @@ export default function LandingPage() {
       {/* How It Works: Advertisers vs Partners */}
       <section id="how-it-works" className="lp-section">
         <div className="lp-container">
-          <div className="lp-section-head lp-reveal" data-reveal="up">
+          <div className="lp-section-head" data-aos="fade-up">
             <span className="lp-section-kicker">{t.howSection.kicker}</span>
             <h2 className="lp-section-title">{t.howSection.title}</h2>
             <p className="lp-section-sub">{t.howSection.subtitle}</p>
@@ -664,6 +827,8 @@ export default function LandingPage() {
               <div
                 key={item.step}
                 className="card lp-step-card"
+                data-aos="fade-up"
+                data-aos-delay={idx * 90}
                 style={{
                   '--stagger': idx,
                   borderTop: `4px solid ${howMode === 'advertiser' ? 'var(--accent-coral)' : 'var(--primary-mauve)'}`
@@ -683,14 +848,14 @@ export default function LandingPage() {
       {/* Fleet Gallery & Impact Stories */}
       <section id="stories" className="lp-section lp-section-alt">
         <div className="lp-container">
-          <div className="lp-section-head lp-reveal" data-reveal="up">
+          <div className="lp-section-head" data-aos="fade-up">
             <span className="lp-section-kicker">{t.storiesSection.kicker}</span>
             <h2 className="lp-section-title">{t.storiesSection.title}</h2>
             <p className="lp-section-sub">{t.storiesSection.subtitle}</p>
           </div>
           <div className="grid-2" style={{ gap: 16 }}>
             {t.storiesSection.items.map((st, idx) => (
-              <div key={st.author} className="card lp-story-card lp-reveal" data-reveal="up" style={{ '--stagger': idx }}>
+              <div key={st.author} className="card lp-story-card" data-aos="fade-up" data-aos-delay={idx * 100}>
                 <img
                   src={st.image}
                   alt={st.alt}
@@ -713,7 +878,7 @@ export default function LandingPage() {
       {/* FAQ Accordion */}
       <section id="faq" className="lp-section">
         <div className="lp-container" style={{ maxWidth: 860 }}>
-          <div className="lp-section-head lp-reveal" data-reveal="up">
+          <div className="lp-section-head" data-aos="fade-up">
             <span className="lp-section-kicker">{t.faqSection.kicker}</span>
             <h2 className="lp-section-title">{t.faqSection.title}</h2>
           </div>
@@ -722,7 +887,7 @@ export default function LandingPage() {
             {t.faqSection.items.map((item, idx) => {
               const isOpen = openFaq === idx;
               return (
-                <div key={item.q} className={`lp-faq-item lp-reveal ${isOpen ? 'open' : ''}`} data-reveal="up" style={{ '--stagger': idx }}>
+                <div key={item.q} className={`lp-faq-item ${isOpen ? 'open' : ''}`} data-aos="fade-up" data-aos-delay={idx * 70}>
                   <button
                     type="button"
                     className="lp-faq-btn"
