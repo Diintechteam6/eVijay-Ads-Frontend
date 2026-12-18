@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import PasswordInput from '../../components/PasswordInput';
 import { apiRequest, apiUrl, clearStoredSession, compressImageToDataUrl, formatDateTime, getStoredSession, saveStoredSession } from '../../lib/api';
 import AdminOverview from './AdminOverview';
 import AdminClients from './AdminClients';
@@ -9,7 +10,7 @@ import AdminAssignments from './AdminAssignments';
 import AdminPricing from './AdminPricing';
 import AdminStaffDirectory from './AdminStaffDirectory';
 import { CityAreasView, CityReportsView, CityServiceView, CitySettingsView } from './AdminCityWorkspace';
-import { AdminFinance, AdminSettingsAudit, AdminSupport } from './AdminFinanceSupport';
+import { AdminFinance, AdminSupport } from './AdminFinanceSupport';
 
 export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', partnerDetailId = null }) {
   const [session, setSession] = useState(() => getStoredSession('ADMIN'));
@@ -188,6 +189,7 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
         { id: 'city-dashboard', section: 'City Operations', label: 'Dashboard', show: true },
         { id: 'area-manager', section: 'City Operations', label: 'Area Manager', show: true },
         { id: 'areas', section: 'City Operations', label: 'Areas', show: true },
+        { id: 'partners', section: 'City Operations', label: 'Partner', show: true },
         { id: 'campaigns', section: 'City Operations', label: 'Campaigns', show: true },
         { id: 'rides', section: 'City Operations', label: 'Rides', show: true },
         { id: 'service', section: 'Management', label: 'Service', show: true },
@@ -221,8 +223,7 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
           { id: 'pricing', section: '', label: 'City Pricing', show: can('campaigns:read') },
           { id: 'assignments', section: '', label: 'Ad Assignments', show: can('assignments:read') },
           { id: 'support', section: 'Finance & Admin', label: 'Support', show: can('support:read') },
-          { id: 'finance', section: 'Finance & Admin', label: 'Billing', show: can('finance:read') },
-          { id: 'settings', section: 'Finance & Admin', label: 'Staff, Settings & Audit', show: isSuper }
+          { id: 'finance', section: 'Finance & Admin', label: 'Billing', show: can('finance:read') }
         ].filter((n) => n.show);
 
   const navIcons = {
@@ -420,7 +421,6 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
                 </div>
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <div style={{ fontWeight: 700, fontSize: 13.5, color: '#FFFFFF', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1.2 }}>{cleanUserName}</div>
-                  <div style={{ color: 'var(--secondary-peach)', fontSize: 11, marginTop: 2 }}>{user?.role_display_name}</div>
                 </div>
                 <span style={{ color: 'rgba(255,255,255,0.6)', fontSize: 16, fontWeight: 700, lineHeight: 1, flexShrink: 0 }}>›</span>
               </div>
@@ -652,7 +652,6 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
               {activeTab === 'assignments' && <AdminAssignments />}
               {activeTab === 'support' && <AdminSupport />}
               {activeTab === 'finance' && <AdminFinance />}
-              {activeTab === 'settings' && <AdminSettingsAudit />}
               {activeTab === 'my-profile' && (() => {
                 const cleanUserName = String(user?.name || 'Admin').replace(/\s*\([^)]*\)\s*/g, ' ').trim();
                 const userInitials = cleanUserName.split(' ').filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || 'AD';
@@ -830,9 +829,7 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
                             </div>
                             <div className="field" style={{ marginBottom: 0 }}>
                               <label>New Password (Optional)</label>
-                              <input
-                                className="input"
-                                type="password"
+                              <PasswordInput
                                 minLength={6}
                                 value={profileForm.password}
                                 onChange={(e) => setProfileForm({ ...profileForm, password: e.target.value })}

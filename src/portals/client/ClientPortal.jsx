@@ -17,6 +17,7 @@ import { ClientHomeSkeleton } from '../../components/AdminUi';
 import RouteMap from '../../components/RouteMap';
 import ClientBookCampaign from './ClientBookCampaign';
 import { CLIENT_I18N } from './clientI18n';
+import { startClientCashfreePayment } from '../../utils/cashfree';
 
 export default function ClientPortal({ onSwitchPortal }) {
   const [session, setSession] = useState(() => getStoredSession('CLIENT'));
@@ -41,7 +42,7 @@ export default function ClientPortal({ onSwitchPortal }) {
   const [tickets, setTickets] = useState([]);
   const [creditData, setCreditData] = useState({ wallet_amount: 0, credit_balance: 0, credit_per_day_rate: 100, conversion_rate: 1, transactions: [] });
   const [addAmt, setAddAmt] = useState('5000');
-  const [addPayMethod, setAddPayMethod] = useState('UPI');
+  const [addPayMethod, setAddPayMethod] = useState('CASHFREE');
   const [convertAmt, setConvertAmt] = useState('');
   const [creditBusy, setCreditBusy] = useState(false);
   const [selectedVehicle, setSelectedVehicle] = useState(null);
@@ -231,15 +232,40 @@ export default function ClientPortal({ onSwitchPortal }) {
     setMsg('');
     setCreditBusy(true);
     try {
-      const res = await apiRequest('CLIENT', '/api/client/credits/add', {
-        method: 'POST',
-        body: { amount: Number(addAmt), payment_method: addPayMethod }
+      const res = await startClientCashfreePayment({
+        purpose: 'WALLET_ADD',
+        amount: Number(addAmt),
+        title: lang === 'hi' ? 'Cashfree से वॉलेट में पैसे जोड़ें' : 'Add Money via Cashfree'
       });
       setConvertAmt(String(res.wallet_amount));
-      setMsg(`Added ${formatCurrency(addAmt)} to wallet! Now convert it into Ad Credits.`);
+      setMsg(
+        lang === 'hi'
+          ? `Cashfree से ${formatCurrency(addAmt)} वॉलेट में जुड़ गए! अब इन्हें Ad Credits में बदलें।`
+          : `Paid ${formatCurrency(addAmt)} via Cashfree! Added to wallet — now convert into Ad Credits.`
+      );
       loadClientWorkspace();
     } catch (err) {
-      setError(err.message);
+      if (err.message !== 'Cashfree payment cancelled') setError(err.message);
+    } finally {
+      setCreditBusy(false);
+    }
+  }
+
+  async function handlePayInvoiceCashfree(inv) {
+    setError('');
+    setMsg('');
+    setCreditBusy(true);
+    try {
+      await startClientCashfreePayment({
+        purpose: 'INVOICE_PAY',
+        amount: Number(inv.outstanding_balance || inv.total_amount),
+        invoice_id: inv.id,
+        title: `Pay Invoice ${inv.invoice_number} via Cashfree`
+      });
+      setMsg(`Invoice ${inv.invoice_number} paid successfully via Cashfree!`);
+      loadClientWorkspace();
+    } catch (err) {
+      if (err.message !== 'Cashfree payment cancelled') setError(err.message);
     } finally {
       setCreditBusy(false);
     }
@@ -539,11 +565,9 @@ export default function ClientPortal({ onSwitchPortal }) {
             )}
             <div style={{ minWidth: 0, flex: 1 }}>
               <div style={{ fontWeight: 700, color: '#FFFFFF', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user?.name}</div>
-              <div style={{ color: 'var(--secondary-peach)', fontSize: 11 }}>{user?.client_role} · {ct.profile.title}</div>
             </div>
           </div>
           <div style={{ display: 'flex', gap: 6 }}>
-            <button type="button" className="btn btn-sm" style={{ flex: 1 }} onClick={() => onSwitchPortal('/')}>{ct.home}</button>
             <button type="button" className="btn btn-sm btn-danger" style={{ flex: 1 }} onClick={handleLogout}>{ct.logout}</button>
           </div>
         </div>
@@ -687,16 +711,14 @@ export default function ClientPortal({ onSwitchPortal }) {
                         <input ref={addMoneyInputRef} className="input" type="number" min="1" step="1" required value={addAmt} onChange={(e) => setAddAmt(e.target.value)} />
                       </div>
                       <div className="field">
-                        <label>{lang === 'hi' ? 'भुगतान माध्यम' : 'Payment Method'}</label>
+                        <label>{lang === 'hi' ? 'भुगतान माध्यम' : 'Payment Gateway'}</label>
                         <select className="select" value={addPayMethod} onChange={(e) => setAddPayMethod(e.target.value)}>
-                          <option value="UPI">UPI</option>
-                          <option value="BANK_TRANSFER">Bank Transfer / NEFT</option>
-                          <option value="CARD">Debit / Credit Card</option>
+                          <option value="CASHFREE">Cashfree (UPI / Cards / NetBanking)</option>
                         </select>
                       </div>
                     </div>
                     <button type="submit" className="btn btn-mauve" style={{ width: '100%' }} disabled={creditBusy}>
-                      {creditBusy ? (lang === 'hi' ? 'प्रोसेस हो रहा है...' : 'Processing...') : (lang === 'hi' ? 'पैसे जोड़ें (Add Money) →' : 'Add Money →')}
+                      {creditBusy ? (lang === 'hi' ? 'प्रोसेस हो रहा है...' : 'Processing...') : (lang === 'hi' ? 'Cashfree से पैसे जोड़ें →' : 'Pay via Cashfree →')}
                     </button>
                   </form>
                 </div>
@@ -1908,7 +1930,21 @@ export default function ClientPortal({ onSwitchPortal }) {
                           <td>{formatCurrency(inv.paid_amount)}</td>
                           <td><strong>{formatCurrency(inv.outstanding_balance)}</strong></td>
                           <td><ApprovalBadge status={inv.status} /></td>
-                          <td><button type="button" className="btn btn-sm" onClick={() => triggerDownload(`/api/client/invoices/${inv.id}/download`)}>Invoice HTML</button></td>
+                          <td>
+                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                              {inv.status !== 'PAID' && inv.status !== 'VOID' && Number(inv.outstanding_balance || 0) > 0 && (
+                                <button
+                                  type="button"
+                                  className="btn btn-sm btn-primary"
+                                  disabled={creditBusy}
+                                  onClick={() => handlePayInvoiceCashfree(inv)}
+                                >
+                                  💳 Pay via Cashfree
+                                </button>
+                              )}
+                              <button type="button" className="btn btn-sm" onClick={() => triggerDownload(`/api/client/invoices/${inv.id}/download`)}>Invoice HTML</button>
+                            </div>
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -2162,7 +2198,6 @@ export default function ClientPortal({ onSwitchPortal }) {
               </div>
 
               <div className="client-drawer-mobile-only" style={{ display: 'flex', gap: 8, paddingTop: 8, borderTop: '1px solid var(--border)' }}>
-                <button type="button" className="btn btn-sm" style={{ flex: 1 }} onClick={() => onSwitchPortal('/')}>{ct.landingHome}</button>
                 <button type="button" className="btn btn-sm btn-danger" style={{ flex: 1 }} onClick={handleLogout}>{ct.logout}</button>
               </div>
             </div>

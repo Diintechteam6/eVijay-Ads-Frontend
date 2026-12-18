@@ -773,7 +773,12 @@ export default function AdminPartnersVehicles({ mode = 'partners', onOpenPartner
                         </div>
                       </div>
                     </td>
-                    <td>{p.city}</td>
+                    <td>
+                      {p.city}
+                      {p.operating_zone && (
+                        <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{p.operating_zone}</div>
+                      )}
+                    </td>
                     <td><strong>{p.primary_registration || '—'}</strong></td>
                     <td><ApprovalBadge status={p.approval_status} /></td>
                     <td onClick={(e) => e.stopPropagation()}>

@@ -4,6 +4,8 @@ import 'aos/dist/aos.css';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { LANDING_CONTENT } from './landingContent';
+import { apiRequest } from '../lib/api';
+import { INDIA_STATES_AND_CITIES } from '../lib/indiaLocations';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -29,6 +31,14 @@ export default function LandingPage() {
   const [calcVehicle, setCalcVehicle] = useState('E_RICKSHAW');
   const [calcCount, setCalcCount] = useState(25);
   const [calcDays, setCalcDays] = useState(30);
+  const [estimatorCity, setEstimatorCity] = useState('');
+  const [publicPricing, setPublicPricing] = useState({
+    city_pricing: [],
+    ad_spaces: [],
+    city_stats: [],
+    total_approved_vehicles: 0,
+    credit_per_day_rate: 100
+  });
 
   const t = LANDING_CONTENT[lang];
   const typedPhrases = t.hero.typedPhrases || [t.hero.titleHighlight];
@@ -54,12 +64,48 @@ export default function LandingPage() {
   }, [currentPhrase, typedChars, isDeleting, typedPhrases.length]);
   const cities = t.citiesSection.items;
   const selectedCity = cities[selectedCityIdx] || cities[0];
+  const backendTopCity = [...(publicPricing.city_stats || [])]
+    .sort((a, b) => (b.total_vehicles || 0) - (a.total_vehicles || 0))[0]?.city
+    || publicPricing.city_pricing[0]?.city
+    || '';
+  const activeEstimatorCity = estimatorCity || backendTopCity || selectedCity.name;
+  const estimatorCityOptions = Array.from(
+    new Set([
+      activeEstimatorCity,
+      ...publicPricing.city_stats.map((s) => s.city).filter(Boolean),
+      ...publicPricing.city_pricing.map((p) => p.city).filter(Boolean),
+      ...cities.map((c) => c.name).filter(Boolean),
+      ...Object.values(INDIA_STATES_AND_CITIES).flat()
+    ].filter(Boolean))
+  ).sort();
+  const activeCityStats = publicPricing.city_stats.find(
+    (s) => String(s.city || '').trim().toLowerCase() === String(activeEstimatorCity || '').trim().toLowerCase()
+  ) || null;
+
+  const resolveCategoryRate = (category) => {
+    const cityLower = String(activeEstimatorCity || '').trim().toLowerCase();
+    const cityRows = publicPricing.city_pricing.filter(
+      (p) => String(p.city || '').trim().toLowerCase() === cityLower && p.vehicle_category === category && Number(p.advertiser_price_per_day) > 0
+    );
+    if (cityRows.length > 0) {
+      return Math.round(cityRows[0].advertiser_price_per_day);
+    }
+    const spaceRow = publicPricing.ad_spaces.find(
+      (s) => s.vehicle_category === category && Number(s.default_advertiser_price_per_day) > 0
+    );
+    if (spaceRow) return Math.round(spaceRow.default_advertiser_price_per_day);
+    return category === 'TAXI_CAB' ? 350 : (publicPricing.credit_per_day_rate || 100);
+  };
+
+  const eRickshawRate = resolveCategoryRate('E_RICKSHAW');
+  const cabRate = resolveCategoryRate('TAXI_CAB');
+
   const formats = t.formatsSection.items;
   const activeFormat = formats.find((f) => f.id === activeFormatId) || formats[0];
 
   // Calculator math
   const dailyImpressionsPerVehicle = calcVehicle === 'TAXI_CAB' ? 7200 : 4500;
-  const dailyRatePerVehicle = calcVehicle === 'TAXI_CAB' ? 350 : 180;
+  const dailyRatePerVehicle = calcVehicle === 'TAXI_CAB' ? cabRate : eRickshawRate;
   const dailyKmPerVehicle = calcVehicle === 'TAXI_CAB' ? 110 : 62;
   const totalImpressions = calcCount * calcDays * dailyImpressionsPerVehicle;
   const totalKm = calcCount * calcDays * dailyKmPerVehicle;
@@ -70,6 +116,62 @@ export default function LandingPage() {
     setLang((prev) => (prev === 'en' ? 'hi' : 'en'));
     setPlanSavedMsg('');
   }
+
+  useEffect(() => {
+    let active = true;
+    apiRequest(null, '/api/public/pricing', { skipAuth: true })
+      .then((res) => {
+        if (active && res) {
+          setPublicPricing({
+            city_pricing: res.city_pricing || [],
+            ad_spaces: res.ad_spaces || [],
+            city_stats: res.city_stats || [],
+            total_approved_vehicles: res.total_approved_vehicles || 0,
+            credit_per_day_rate: res.credit_per_day_rate || 100
+          });
+        }
+      })
+      .catch(() => {});
+
+    if (typeof navigator !== 'undefined' && navigator.geolocation) {
+      const detectVisitorCity = () => {
+        navigator.geolocation.getCurrentPosition(
+          async (pos) => {
+            if (!active) return;
+            try {
+              const { latitude, longitude } = pos.coords;
+              const geoRes = await fetch(
+                `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}&accept-language=en`
+              );
+              if (geoRes.ok) {
+                const geoData = await geoRes.json();
+                const addr = geoData?.address || {};
+                const detected = addr.city || addr.town || addr.state_district || '';
+                if (active && detected) {
+                  setEstimatorCity((prev) => prev || detected);
+                }
+              }
+            } catch {
+              /* ignore reverse-geocode failure */
+            }
+          },
+          () => { /* keep backend top city if permission denied */ },
+          { enableHighAccuracy: false, timeout: 6000, maximumAge: 300000 }
+        );
+      };
+      if (navigator.permissions?.query) {
+        navigator.permissions.query({ name: 'geolocation' })
+          .then((perm) => {
+            if (active && perm.state !== 'denied') detectVisitorCity();
+          })
+          .catch(() => { if (active) detectVisitorCity(); });
+      } else {
+        detectVisitorCity();
+      }
+    }
+
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     let pct = 0;
@@ -672,9 +774,33 @@ export default function LandingPage() {
               <h2 style={{ margin: '0 0 8px', fontSize: 'clamp(22px, 3vw, 34px)', fontWeight: 800, color: '#FFFFFF' }}>
                 {t.estimator.title}
               </h2>
-              <p style={{ margin: '0 0 18px', fontSize: 13.5, color: '#E0D3DD', lineHeight: 1.55 }}>
-                {t.estimator.subtitlePrefix} {selectedCity.name} {t.estimator.subtitleSuffix}
+              <p style={{ margin: '0 0 14px', fontSize: 13.5, color: '#E0D3DD', lineHeight: 1.55 }}>
+                {t.estimator.subtitlePrefix} {activeEstimatorCity} {t.estimator.subtitleSuffix}
               </p>
+
+              <div style={{ marginBottom: 14 }}>
+                <label style={{ display: 'block', fontSize: 12, color: '#E0D3DD', marginBottom: 5, fontWeight: 600 }}>
+                  {lang === 'hi' ? 'शहर चुनें (Location)' : 'Select City / Location'}
+                </label>
+                <select
+                  className="select"
+                  value={activeEstimatorCity}
+                  onChange={(e) => {
+                    setEstimatorCity(e.target.value);
+                    setPlanSavedMsg('');
+                  }}
+                  style={{
+                    background: 'rgba(255,255,255,0.12)',
+                    borderColor: 'rgba(224,211,221,0.35)',
+                    color: '#FFFFFF',
+                    fontWeight: 700
+                  }}
+                >
+                  {estimatorCityOptions.map((ct) => (
+                    <option key={ct} value={ct} style={{ color: '#0F172A' }}>{ct}</option>
+                  ))}
+                </select>
+              </div>
 
               <div className="lp-calc-toggles">
                 <button
@@ -687,7 +813,7 @@ export default function LandingPage() {
                   }}
                   onClick={() => { setCalcVehicle('E_RICKSHAW'); setPlanSavedMsg(''); }}
                 >
-                  {t.estimator.eRickshawBtn}
+                  {lang === 'hi' ? `ई-रिक्शा (₹${eRickshawRate}/दिन)` : `E-Rickshaw (₹${eRickshawRate}/d)`}
                 </button>
                 <button
                   type="button"
@@ -699,13 +825,13 @@ export default function LandingPage() {
                   }}
                   onClick={() => { setCalcVehicle('TAXI_CAB'); setPlanSavedMsg(''); }}
                 >
-                  {t.estimator.cabBtn}
+                  {lang === 'hi' ? `टैक्सी / कैब (₹${cabRate}/दिन)` : `Taxi / Cab (₹${cabRate}/d)`}
                 </button>
               </div>
 
               <div style={{ marginBottom: 16 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 6 }}>
-                  <span style={{ color: '#E0D3DD' }}>{t.estimator.fleetSizeLabel} {selectedCity.name}</span>
+                  <span style={{ color: '#E0D3DD' }}>{t.estimator.fleetSizeLabel} {activeEstimatorCity}</span>
                   <strong style={{ color: '#F5A28F' }}>{calcCount} {t.estimator.vehiclesUnit}</strong>
                 </div>
                 <input
@@ -737,8 +863,17 @@ export default function LandingPage() {
             </div>
 
             <div className="lp-calc-result">
-              <div style={{ fontSize: 11.5, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#F5A28F', fontWeight: 700, marginBottom: 10 }}>
-                {t.estimator.projectionHeader}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+                <div style={{ fontSize: 11.5, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#F5A28F', fontWeight: 700 }}>
+                  {t.estimator.projectionHeader}
+                </div>
+                {(activeCityStats || publicPricing.total_approved_vehicles > 0) && (
+                  <span style={{ fontSize: 11, color: '#E6F4EC', background: 'rgba(46, 139, 87, 0.25)', border: '1px solid rgba(46, 139, 87, 0.5)', borderRadius: 999, padding: '2px 8px', fontWeight: 700 }}>
+                    {activeCityStats
+                      ? `${activeCityStats.total_vehicles} Live Vehicles · ${activeCityStats.active_campaigns} Campaigns`
+                      : `${publicPricing.total_approved_vehicles} Total Live Vehicles`}
+                  </span>
+                )}
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12, marginBottom: 16 }}>
                 <div>
@@ -775,7 +910,7 @@ export default function LandingPage() {
                     t.estimator.summaryText(
                       calcCount,
                       t.estimator.vehicleNames[calcVehicle],
-                      selectedCity.name,
+                      activeEstimatorCity,
                       calcDays,
                       estimatedBudget.toLocaleString('en-IN'),
                       impressionsLakhs

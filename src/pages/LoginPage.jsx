@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import GoogleSignInButton from '../components/GoogleSignInButton';
 import PartnerInstallPopup from '../components/PartnerInstallPopup';
+import PasswordInput from '../components/PasswordInput';
 import { apiRequest, saveStoredSession, uploadImageFile } from '../lib/api';
 import { savePartnerLang } from '../portals/partner/partnerI18n';
 
@@ -14,7 +15,7 @@ const ROLE_META_BY_LANG = {
       title: 'Super Admin Control Portal',
       subtitle: 'Full platform governance: staff accounts, system settings, audit trail & financial controls.',
       image: '/images/hero-transit-ads.jpg',
-      imageAlt: 'eVijay Ads Super Admin command center',
+      imageAlt: 'eVijay Ads Super Admin dashboard',
       badge: 'Platform Super Admin',
       bullets: [
         'Create & manage City Admins, Operations, Finance & Support staff',
@@ -29,7 +30,7 @@ const ROLE_META_BY_LANG = {
       heading: 'City Admin Sign In',
       formDesc: 'Sign in to manage campaigns, partners, vehicles & pricing in your assigned city.',
       title: 'City Admin Operations Portal',
-      subtitle: 'Dedicated city-level command center for City Admins & Operations teams.',
+      subtitle: 'Dedicated city-level operations portal for City Admins & Operations teams.',
       image: '/images/hero-transit-ads.jpg',
       imageAlt: 'eVijay Ads city fleet operations command',
       badge: 'City Admin Panel',
@@ -63,7 +64,7 @@ const ROLE_META_BY_LANG = {
       heading: 'Area Manager Sign In',
       formDesc: 'Sign in to manage fleet onboarding, ad installations, GPS routes & support in your area.',
       title: 'Area Manager Operations Portal',
-      subtitle: 'Field & zone command center for Area Managers across Muzaffarpur and partner cities.',
+      subtitle: 'Field & zone operations portal for Area Managers across Muzaffarpur and partner cities.',
       image: '/images/hero-transit-ads.jpg',
       imageAlt: 'eVijay Ads area manager field operations',
       badge: 'Area Manager Panel',
@@ -732,10 +733,8 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
                     </div>
                     <div className="field">
                       <label>{ui.passwordLbl}</label>
-                      <input
-                        className="input"
+                      <PasswordInput
                         name={`admin-pw-${activeRole}`}
-                        type="password"
                         autoComplete="new-password"
                         readOnly
                         onFocus={(e) => e.currentTarget.removeAttribute('readonly')}
@@ -805,9 +804,7 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
                   </div>
                   <div className="field">
                     <label>{ui.passwordLbl}</label>
-                    <input
-                      className="input"
-                      type="password"
+                    <PasswordInput
                       required
                       placeholder={ui.passwordPh}
                       value={password}
@@ -903,10 +900,8 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
 
                       <div className="field">
                         <label>{ui.partnerPinLbl}</label>
-                        <input
-                          className="input"
+                        <PasswordInput
                           name="partner-login-password"
-                          type="password"
                           autoComplete="new-password"
                           readOnly
                           onFocus={(e) => e.currentTarget.removeAttribute('readonly')}

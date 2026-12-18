@@ -260,7 +260,7 @@ export function getPartnerStrings(lang = 'hi') {
       demoOtpLbl: 'Demo OTP:',
       otpLbl: '6-Digit OTP',
       enterOtpPh: 'Enter 6-digit OTP',
-      loginBtn: 'Login to eVijay Partner',
+      loginBtn: 'Login',
       orDivider: 'or',
       googleLoginBtn: 'Continue with Google',
       googleSigningIn: 'Signing in with Google...',

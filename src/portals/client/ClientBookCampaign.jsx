@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { apiRequest, formatCurrency } from '../../lib/api';
+import { formatCurrency } from '../../lib/api';
 import { getCitiesForState, INDIA_STATES } from '../../lib/indiaLocations';
+import { startClientCashfreePayment } from '../../utils/cashfree';
 
 const PLANS = [
   {
@@ -167,14 +168,6 @@ export default function ClientBookCampaign({
   }
 
   function handleOpenTargetModal() {
-    if (!hasEnoughCredits) {
-      setErrMsg(
-        isHi
-          ? `कैंपेन बुक करने के लिए पर्याप्त क्रेडिट्स नहीं हैं (उपलब्ध: ${availableCredits.toLocaleString('en-IN')}, आवश्यक: ${requiredCredits.toLocaleString('en-IN')})। कृपया पहले पैसे जोड़ें।`
-          : `Insufficient Ad Credits (Available: ${availableCredits.toLocaleString('en-IN')}, Required: ${requiredCredits.toLocaleString('en-IN')}). Please add money first.`
-      );
-      return;
-    }
     setErrMsg('');
     setModalErr('');
     if (stateGroups.length === 0) {
@@ -230,23 +223,16 @@ export default function ClientBookCampaign({
     setStateGroups((prev) => (prev.length > 1 ? prev.filter((g) => g.id !== groupId) : prev));
   }
 
-  async function handleBookSubmit() {
-    if (!hasEnoughCredits) {
-      setErrMsg(
-        isHi
-          ? `कैंपेन बुक करने के लिए पर्याप्त क्रेडिट्स नहीं हैं (उपलब्ध: ${availableCredits.toLocaleString('en-IN')}, आवश्यक: ${requiredCredits.toLocaleString('en-IN')})। कृपया पहले पैसे जोड़ें।`
-          : `Insufficient Ad Credits (Available: ${availableCredits.toLocaleString('en-IN')}, Required: ${requiredCredits.toLocaleString('en-IN')}). Please add money first.`
-      );
-      return;
-    }
-
-    const resolvedGroups = stateGroups.map((g) => {
-      const mergedCities = [...g.cities];
-      if (g.cityInput && !mergedCities.includes(g.cityInput)) {
-        mergedCities.push(g.cityInput);
-      }
-      return { state: g.state, cities: mergedCities };
-    });
+  async function handleCashfreeBookSubmit() {
+    const resolvedGroups = stateGroups
+      .map((g) => {
+        const pendingCity = String(g.cityInput || '').trim();
+        const mergedCities = pendingCity && !g.cities.includes(pendingCity)
+          ? [...g.cities, pendingCity]
+          : g.cities;
+        return { state: g.state, cities: mergedCities };
+      })
+      .filter((g) => g.state || g.cities.length > 0);
 
     if (resolvedGroups.length === 0 || resolvedGroups.some((g) => !g.state || g.cities.length === 0)) {
       setModalErr(
@@ -273,7 +259,7 @@ export default function ClientBookCampaign({
 
       if (mode === 'plan') {
         subject = `[Paid Campaign · ${bookingCityLabel}] ${titleTag}${activePlan.name} Plan (${activePlan.vehicles} E-Rickshaws × ${activePlan.days} Days)`;
-        description = `Mode: Plan Mode | Plan: ${activePlan.name} | Target Locations: ${bookingCityLabel} | Vehicles: ${activePlan.vehicles} | Duration: ${activePlan.days} Days | Ad Spaces: ${activePlan.locationsLabel} | Paid Credits: ${activePlan.price}`;
+        description = `Mode: Plan Mode | Plan: ${activePlan.name} | Target Locations: ${bookingCityLabel} | Vehicles: ${activePlan.vehicles} | Duration: ${activePlan.days} Days | Ad Spaces: ${activePlan.locationsLabel} | Paid via Cashfree: ₹${activePlan.price}`;
       } else {
         const locSummary = customLineItems
           .map((item) => `${item.summaryLabel}: ${formatCurrency(item.dailyRate)} × ${vehiclesCount} × ${daysCount} = ${formatCurrency(item.subtotal)}`)
@@ -283,12 +269,14 @@ export default function ClientBookCampaign({
         adLocations = customLineItems.map((item) => item.summaryLabel);
         totalCost = customTotal;
         subject = `[Paid Campaign · ${bookingCityLabel}] ${titleTag}Custom Plan (${vehiclesCount} E-Rickshaws × ${daysCount} Days)`;
-        description = `Mode: Custom Mode | Target Locations: ${bookingCityLabel} | Vehicles: ${vehiclesCount} | Duration: ${daysCount} Days | Breakdown: ${locSummary} | Paid Credits: ${customTotal}`;
+        description = `Mode: Custom Mode | Target Locations: ${bookingCityLabel} | Vehicles: ${vehiclesCount} | Duration: ${daysCount} Days | Breakdown: ${locSummary} | Paid via Cashfree: ₹${customTotal}`;
       }
 
-      const res = await apiRequest('CLIENT', '/api/client/book-campaign', {
-        method: 'POST',
-        body: {
+      const res = await startClientCashfreePayment({
+        purpose: 'CAMPAIGN_BOOK',
+        amount: totalCost,
+        title: isHi ? 'Cashfree से कैंपेन पेमेंट' : 'Pay for Campaign via Cashfree',
+        booking_payload: {
           city: bookingCityLabel,
           campaign_title: campaignTitle.trim() || `${mode === 'plan' ? activePlan.name : 'Custom'} Plan (${vehiclesNeeded} E-Rickshaws)`,
           vehicles_needed: vehiclesNeeded,
@@ -302,16 +290,18 @@ export default function ClientBookCampaign({
 
       setFeedback(
         isHi
-          ? `कैंपेन पेमेंट सफल (${totalCost} Credits) और अनुरोध (${res.broadcast?.broadcast_code || 'OK'}) Super Admin को भेज दिया गया है!`
-          : `Payment successful (${totalCost} Credits) & campaign request (${res.broadcast?.broadcast_code || 'Submitted'}) sent to Super Admin!`
+          ? `Cashfree पेमेंट सफल (₹${totalCost}) और अनुरोध (${res.broadcast?.broadcast_code || 'OK'}) Super Admin को भेज दिया गया है!`
+          : `Cashfree payment successful (₹${totalCost}) & campaign request (${res.broadcast?.broadcast_code || 'Submitted'}) sent to Super Admin!`
       );
       setCampaignTitle('');
       setShowTargetModal(false);
       setStateGroups([{ id: nextStateGroupId++, state: '', cityInput: '', cities: [] }]);
       onBooked?.();
     } catch (err) {
-      setModalErr(err.message);
-      setErrMsg(err.message);
+      if (err.message !== 'Cashfree payment cancelled') {
+        setModalErr(err.message);
+        setErrMsg(err.message);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -800,10 +790,10 @@ export default function ClientBookCampaign({
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
-              <div style={{ fontSize: 12.5 }}>
-                <strong>{requiredCredits.toLocaleString('en-IN')} Credits</strong>
+              <div style={{ fontSize: 13 }}>
+                <strong>₹{requiredCredits.toLocaleString('en-IN')}</strong>
               </div>
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                 <button type="button" className="btn" onClick={() => setShowTargetModal(false)}>
                   {isHi ? 'रद्द करें' : 'Cancel'}
                 </button>
@@ -811,11 +801,11 @@ export default function ClientBookCampaign({
                   type="button"
                   className="btn btn-primary"
                   disabled={submitting}
-                  onClick={handleBookSubmit}
+                  onClick={handleCashfreeBookSubmit}
                 >
                   {submitting
-                    ? (isHi ? 'भेजा जा रहा है...' : 'Sending...')
-                    : (isHi ? 'Super Admin को भेजें →' : 'Send to Super Admin →')}
+                    ? (isHi ? 'प्रोसेस हो रहा है...' : 'Processing...')
+                    : (isHi ? `💳 Cashfree से ₹${requiredCredits.toLocaleString('en-IN')} भरें` : `💳 Pay ₹${requiredCredits.toLocaleString('en-IN')} via Cashfree`)}
                 </button>
               </div>
             </div>

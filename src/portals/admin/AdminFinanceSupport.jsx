@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import Swal from 'sweetalert2';
 import { apiRequest, formatCurrency, formatDateTime } from '../../lib/api';
 import { ApprovalBadge } from '../../components/Badges';
 import { ActionMenu, AdminConfirmPage, AdminLatestFooter, AdminLoader, AdminSubPageHeader } from '../../components/AdminUi';
@@ -272,9 +273,9 @@ export function AdminFinance() {
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
 
-  const [payoutForm, setPayoutForm] = useState({ amount: '', payment_method: 'UPI', transaction_reference: '', batch_label: '', notes: '' });
-  const [withdrawPayForm, setWithdrawPayForm] = useState({ payment_method: 'UPI', transaction_id: '', notes: '' });
-  const [payForm, setPayForm] = useState({ amount: '', payment_method: 'NEFT', transaction_reference: '', notes: '' });
+  const [payoutForm, setPayoutForm] = useState({ amount: '', payment_method: 'CASHFREE', transaction_reference: '', batch_label: '', notes: '' });
+  const [withdrawPayForm, setWithdrawPayForm] = useState({ payment_method: 'CASHFREE', transaction_id: '', notes: '' });
+  const [payForm, setPayForm] = useState({ amount: '', payment_method: 'CASHFREE', transaction_reference: '', notes: '' });
   const [invForm, setInvForm] = useState({ client_id: '', campaign_id: '', subtotal_amount: '', tax_percent: '18', notes: '' });
 
   const loadAll = useCallback(async () => {
@@ -486,6 +487,67 @@ export function AdminFinance() {
     }
   }
 
+  async function handleCashfreeWithdrawalPayout(w) {
+    if (!w) return;
+    const confirmed = await Swal.fire({
+      title: `Cashfree Payout — ${w.withdrawal_code}`,
+      text: `Send ${formatCurrency(w.amount)} to ${w.partner_name} (${w.payout_masked}) via Cashfree Payout?`,
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'Send via Cashfree',
+      confirmButtonColor: '#5B21B6'
+    });
+    if (!confirmed.isConfirmed) return;
+    try {
+      setError('');
+      const res = await apiRequest('ADMIN', `/api/admin/finance/withdrawals/${w.id}/cashfree-payout`, {
+        method: 'POST',
+        body: { notes: withdrawPayForm.notes }
+      });
+      setMsg(`Withdrawal ${w.withdrawal_code} paid via Cashfree (${res.cashfree_payout?.utr || res.cashfree_payout?.reference_id})`);
+      closeFinancePage(true);
+      setWithdrawPayForm({ payment_method: 'UPI', transaction_id: '', notes: '' });
+      loadAll();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function handleCashfreeDirectPayout(s) {
+    const activePayAmount = Number(payoutForm.amount || s.pending_payout || 0);
+    if (!Number.isFinite(activePayAmount) || activePayAmount <= 0) {
+      setError('Please enter a valid payout amount');
+      return;
+    }
+    const confirmed = await Swal.fire({
+      title: `Cashfree Payout — ${s.full_name}`,
+      text: `Send ${formatCurrency(activePayAmount)} to ${s.full_name} (${s.payout_masked}) via Cashfree Payout?`,
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'Send via Cashfree',
+      confirmButtonColor: '#5B21B6'
+    });
+    if (!confirmed.isConfirmed) return;
+    try {
+      setError('');
+      const res = await apiRequest('ADMIN', '/api/admin/finance/payouts/cashfree', {
+        method: 'POST',
+        body: {
+          partner_id: s.partner_id,
+          amount: activePayAmount,
+          batch_label: payoutForm.batch_label,
+          notes: payoutForm.notes
+        }
+      });
+      setMsg(`Cashfree Payout ${res.payout?.payout_code} sent (${formatCurrency(activePayAmount)})`);
+      closeFinancePage(true);
+      setPayoutForm({ amount: '', payment_method: 'UPI', transaction_reference: '', batch_label: '', notes: '' });
+      loadAll();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
   const pendingWithdrawalCount = withdrawals.filter((w) => w.status === 'PENDING' || w.status === 'APPROVED').length;
 
   if (actionPage?.type === 'withdrawal-action') {
@@ -661,6 +723,13 @@ export function AdminFinance() {
                   📋 Copy Account
                 </button>
               )}
+              <button
+                type="button"
+                className="btn btn-sm btn-mauve"
+                onClick={() => handleCashfreeWithdrawalPayout(w)}
+              >
+                ⚡ Pay via Cashfree Payout
+              </button>
               {String(w.payout_account || '').includes('@') && (
                 <a
                   href={`upi://pay?pa=${encodeURIComponent(w.payout_account.trim())}&pn=${encodeURIComponent(w.partner_name || 'Driver')}&am=${Number(w.amount || 0)}&cu=INR`}
@@ -676,7 +745,7 @@ export function AdminFinance() {
               <div className="field">
                 <label>Payment Method *</label>
                 <select className="select" value={withdrawPayForm.payment_method} onChange={(e) => setWithdrawPayForm({ ...withdrawPayForm, payment_method: e.target.value })}>
-                  <option value="UPI">UPI</option><option value="IMPS">IMPS</option><option value="NEFT">NEFT</option><option value="BANK">BANK</option>
+                  <option value="CASHFREE">CASHFREE</option><option value="UPI">UPI</option><option value="IMPS">IMPS</option><option value="NEFT">NEFT</option><option value="BANK">BANK</option>
                 </select>
               </div>
               <div className="field">
@@ -714,7 +783,7 @@ export function AdminFinance() {
                 type="button"
                 className="btn btn-sm btn-primary"
                 onClick={() => {
-                  setPayoutForm({ amount: String(s.pending_payout), payment_method: s.payout_method || 'UPI', transaction_reference: '', batch_label: '', notes: '' });
+                  setPayoutForm({ amount: String(s.pending_payout), payment_method: 'CASHFREE', transaction_reference: '', batch_label: '', notes: '' });
                   setActionPage({ type: 'partner-payout', partnerSummary: s });
                 }}
               >
@@ -841,6 +910,13 @@ export function AdminFinance() {
                   📋 Copy Account
                 </button>
               )}
+              <button
+                type="button"
+                className="btn btn-sm btn-mauve"
+                onClick={() => handleCashfreeDirectPayout(s)}
+              >
+                ⚡ Pay {formatCurrency(activePayAmount)} via Cashfree Payout
+              </button>
               {String(s.payout_account || '').includes('@') && (
                 <a
                   href={`upi://pay?pa=${encodeURIComponent(s.payout_account.trim())}&pn=${encodeURIComponent(s.full_name || 'Driver')}&am=${activePayAmount}&cu=INR`}
@@ -870,7 +946,7 @@ export function AdminFinance() {
               <div className="field">
                 <label>Payment Method</label>
                 <select className="select" value={payoutForm.payment_method} onChange={(e) => setPayoutForm({ ...payoutForm, payment_method: e.target.value })}>
-                  <option value="UPI">UPI</option><option value="IMPS">IMPS</option><option value="NEFT">NEFT</option><option value="BANK_TRANSFER">BANK_TRANSFER</option><option value="CASH">CASH</option>
+                  <option value="CASHFREE">CASHFREE</option><option value="UPI">UPI</option><option value="IMPS">IMPS</option><option value="NEFT">NEFT</option><option value="BANK_TRANSFER">BANK_TRANSFER</option><option value="CASH">CASH</option>
                 </select>
               </div>
               <div className="field"><label>Transaction Reference *</label><input className="input" required value={payoutForm.transaction_reference} onChange={(e) => setPayoutForm({ ...payoutForm, transaction_reference: e.target.value })} placeholder="Paste UTR / UPI Ref here" /></div>
@@ -1049,12 +1125,19 @@ export function AdminFinance() {
                         items={[
                           w.status === 'PENDING' && { key: 'approve', icon: '✅', tone: 'success', label: 'Approve', onClick: () => { setActionPage({ type: 'withdrawal-action', withdrawal: w, action: 'APPROVE' }); window.scrollTo({ top: 0, behavior: 'smooth' }); } },
                           ['PENDING', 'APPROVED'].includes(w.status) && {
+                            key: 'cashfree-pay',
+                            icon: '⚡',
+                            tone: 'success',
+                            label: 'Pay via Cashfree',
+                            onClick: () => handleCashfreeWithdrawalPayout(w)
+                          },
+                          ['PENDING', 'APPROVED'].includes(w.status) && {
                             key: 'paid',
                             icon: '💸',
                             tone: 'success',
                             label: 'Mark Paid',
                             onClick: () => {
-                              setWithdrawPayForm({ payment_method: w.payout_method || 'UPI', transaction_id: '', notes: '' });
+                              setWithdrawPayForm({ payment_method: 'CASHFREE', transaction_id: '', notes: '' });
                               setActionPage({ type: 'withdrawal-pay', withdrawal: w });
                               window.scrollTo({ top: 0, behavior: 'smooth' });
                             }
@@ -1105,7 +1188,7 @@ export function AdminFinance() {
                       <ActionMenu
                         items={[
                           { key: 'history', icon: '📜', label: 'Payment History', onClick: () => { setActionPage({ type: 'partner-history', partnerSummary: s }); window.scrollTo({ top: 0, behavior: 'smooth' }); } },
-                          { key: 'pay', icon: '💸', tone: 'success', label: 'Pay Pending', disabled: s.pending_payout <= 0, onClick: () => { setPayoutForm({ amount: String(s.pending_payout), payment_method: s.payout_method || 'UPI', transaction_reference: '', batch_label: '', notes: '' }); setActionPage({ type: 'partner-payout', partnerSummary: s }); window.scrollTo({ top: 0, behavior: 'smooth' }); } },
+                          { key: 'pay', icon: '💸', tone: 'success', label: 'Pay Pending (Cashfree)', disabled: s.pending_payout <= 0, onClick: () => { setPayoutForm({ amount: String(s.pending_payout), payment_method: 'CASHFREE', transaction_reference: '', batch_label: '', notes: '' }); setActionPage({ type: 'partner-payout', partnerSummary: s }); window.scrollTo({ top: 0, behavior: 'smooth' }); } },
                           { key: 'delete', icon: '🗑️', label: 'Delete Partner', danger: true, onClick: () => { setActionPage({ type: 'partner-delete', partnerSummary: s }); window.scrollTo({ top: 0, behavior: 'smooth' }); } }
                         ]}
                       />

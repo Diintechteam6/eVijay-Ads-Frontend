@@ -140,12 +140,12 @@ export default function AdminOverview({ onNavigate }) {
           ];
 
   const welcomeTitle = isSuperAdmin
-    ? 'Super Admin Command Center'
+    ? 'Super Admin Dashboard'
     : isStateAdmin
-      ? `State Command Center · ${currentUser?.assigned_state || 'State'}`
+      ? `State Dashboard · ${currentUser?.assigned_state || 'State'}`
       : isCityAdmin
-        ? `City Command Center · ${currentUser?.assigned_city || 'City'}`
-        : `Area Command Center · ${currentUser?.assigned_zone || currentUser?.assigned_city || 'Area'}`;
+        ? `City Dashboard · ${currentUser?.assigned_city || 'City'}`
+        : `Area Dashboard · ${currentUser?.assigned_zone || currentUser?.assigned_city || 'Area'}`;
 
   const welcomeSub = isSuperAdmin
     ? 'Full platform governance: State/City/Area admins, clients, fleet GPS, pricing & financials.'

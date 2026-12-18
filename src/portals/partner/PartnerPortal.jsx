@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import PartnerInstallPopup from '../../components/PartnerInstallPopup';
+import PasswordInput from '../../components/PasswordInput';
 import {
   apiRequest,
   apiUrl,
@@ -12,6 +13,8 @@ import {
   saveStoredSession
 } from '../../lib/api';
 import { APP_ENV } from '../../lib/env';
+import { createPortalSocket } from '../../lib/socket';
+import { INDIA_STATES_AND_CITIES, getAreasForCity } from '../../lib/indiaLocations';
 import {
   INITIAL_MARKETPLACE,
   getAdSpaceLabel,
@@ -212,6 +215,19 @@ export default function PartnerPortal({ onSwitchPortal }) {
   const [adSubTab, setAdSubTab] = useState('campaigns'); // earnings | campaigns | requests
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [detectedLocation, setDetectedLocation] = useState('');
+  const [detectingLocation, setDetectingLocation] = useState(false);
+  const [locationModalOpen, setLocationModalOpen] = useState(false);
+  const [locationForm, setLocationForm] = useState({ city: '', operating_zone: '' });
+  const [savingLocation, setSavingLocation] = useState(false);
+  const [payoutKycOpen, setPayoutKycOpen] = useState(false);
+  const [payoutKycForm, setPayoutKycForm] = useState({
+    upi_id: '',
+    bank_account_name: '',
+    bank_account_number: '',
+    bank_ifsc: ''
+  });
+  const [savingPayoutKyc, setSavingPayoutKyc] = useState(false);
+  const [payoutKycMode, setPayoutKycMode] = useState('UPI'); // 'UPI' | 'BANK' | 'BOTH'
 
   const [adsData, setAdsData] = useState(null);
   const [earningsData, setEarningsData] = useState(null);
@@ -330,12 +346,22 @@ export default function PartnerPortal({ onSwitchPortal }) {
     }).catch((err) => {
       if (active) setError(err.message);
     });
+    let consecutiveMisses = 0;
     const notifTimer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (consecutiveMisses > 0) {
+        consecutiveMisses -= 1;
+        return;
+      }
       Promise.all([
         apiRequest('PARTNER', '/api/notifications').catch(() => null),
         apiRequest('PARTNER', '/api/partner/broadcasts').catch(() => null)
       ]).then(([nt, br]) => {
         if (!active) return;
+        if (!nt && !br) {
+          consecutiveMisses = 4;
+          return;
+        }
         if (nt) {
           setNotifications(nt.notifications || []);
           setUnreadCount(Number(nt.unread_count || 0));
@@ -351,57 +377,124 @@ export default function PartnerPortal({ onSwitchPortal }) {
     };
   }, [session, setNotifications, setUnreadCount]);
 
+  const resolveCoordsToPlace = useCallback(async (latitude, longitude) => {
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}&accept-language=${lang}`
+      );
+      if (res.ok) {
+        const data = await res.json();
+        const addr = data?.address || {};
+        const areaPart = addr.suburb || addr.neighbourhood || addr.road || '';
+        const cityPart = addr.city || addr.town || addr.village || addr.state_district || addr.state || '';
+        const place = areaPart && cityPart && areaPart.toLowerCase() !== cityPart.toLowerCase()
+          ? `${areaPart}, ${cityPart}`
+          : (cityPart || areaPart);
+        if (place) return place;
+      }
+    } catch {
+      /* fall back to nearest city or profile city */
+    }
+    const knownCities = [
+      { name: 'Lucknow', lat: 26.8467, lng: 80.9462 },
+      { name: 'Kanpur', lat: 26.4499, lng: 80.3319 },
+      { name: 'Varanasi', lat: 25.3176, lng: 82.9739 },
+      { name: 'Gorakhpur', lat: 26.7606, lng: 83.3732 },
+      { name: 'Prayagraj', lat: 25.4358, lng: 81.8463 },
+      { name: 'Agra', lat: 27.1767, lng: 78.0081 },
+      { name: 'Meerut', lat: 28.9845, lng: 77.7064 },
+      { name: 'Noida', lat: 28.5355, lng: 77.391 },
+      { name: 'Delhi', lat: 28.6139, lng: 77.209 },
+      { name: 'Gurugram', lat: 28.4595, lng: 77.0266 },
+      { name: 'Muzaffarpur', lat: 26.1197, lng: 85.391 },
+      { name: 'Patna', lat: 25.5941, lng: 85.1376 },
+      { name: 'Samastipur', lat: 25.8629, lng: 85.7811 },
+      { name: 'Darbhanga', lat: 26.1542, lng: 85.8918 }
+    ];
+    let nearest = null;
+    let minDist = Infinity;
+    for (const c of knownCities) {
+      const d = Math.hypot(latitude - c.lat, longitude - c.lng);
+      if (d < minDist) {
+        minDist = d;
+        nearest = c;
+      }
+    }
+    return nearest && minDist < 0.8 ? nearest.name : '';
+  }, [lang]);
+
+  function detectLiveLocation() {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+    setDetectingLocation(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const place = await resolveCoordsToPlace(pos.coords.latitude, pos.coords.longitude);
+        if (place) {
+          setDetectedLocation(place);
+          const parts = place.split(',').map((s) => s.trim()).filter(Boolean);
+          const nextCity = parts.length > 1 ? parts[parts.length - 1] : parts[0] || '';
+          const nextZone = parts.length > 1 ? parts.slice(0, -1).join(', ') : '';
+          setLocationForm((prev) => ({
+            city: nextCity || prev.city,
+            operating_zone: nextZone || prev.operating_zone
+          }));
+        }
+        setDetectingLocation(false);
+      },
+      () => {
+        setDetectingLocation(false);
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+    );
+  }
+
   useEffect(() => {
     if (!session || typeof navigator === 'undefined' || !navigator.geolocation) return;
     let cancelled = false;
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        if (cancelled) return;
-        const { latitude, longitude } = pos.coords;
-        try {
-          const res = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}&accept-language=${lang}`
-          );
-          if (res.ok) {
-            const data = await res.json();
-            const addr = data?.address || {};
-            const place = addr.city || addr.town || addr.village || addr.state_district || addr.state;
-            if (!cancelled && place) {
-              setDetectedLocation(place);
-              return;
-            }
-          }
-        } catch {
-          /* fall back to nearest city or profile city */
-        }
-        if (!cancelled) {
-          const knownCities = [
-            { name: 'Lucknow', lat: 26.8467, lng: 80.9462 },
-            { name: 'Kanpur', lat: 26.4499, lng: 80.3319 },
-            { name: 'Delhi', lat: 28.6139, lng: 77.209 },
-            { name: 'Gurugram', lat: 28.4595, lng: 77.0266 },
-            { name: 'Muzaffarpur', lat: 26.1197, lng: 85.391 },
-            { name: 'Samastipur', lat: 25.8629, lng: 85.7811 }
-          ];
-          let nearest = null;
-          let minDist = Infinity;
-          for (const c of knownCities) {
-            const d = Math.hypot(latitude - c.lat, longitude - c.lng);
-            if (d < minDist) {
-              minDist = d;
-              nearest = c;
-            }
-          }
-          if (nearest && minDist < 0.6) {
-            setDetectedLocation(nearest.name);
-          }
-        }
-      },
-      () => { /* keep registered city fallback if permission denied */ },
-      { enableHighAccuracy: false, timeout: 8000, maximumAge: 120000 }
-    );
+    const runGeo = () => {
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          const place = await resolveCoordsToPlace(pos.coords.latitude, pos.coords.longitude);
+          if (!cancelled && place) setDetectedLocation(place);
+        },
+        () => { /* keep registered city/zone fallback if permission denied */ },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+      );
+    };
+    if (navigator.permissions?.query) {
+      navigator.permissions.query({ name: 'geolocation' })
+        .then((perm) => {
+          if (!cancelled && perm.state !== 'denied') runGeo();
+        })
+        .catch(() => { if (!cancelled) runGeo(); });
+    } else {
+      runGeo();
+    }
     return () => { cancelled = true; };
-  }, [session, lang]);
+  }, [session, resolveCoordsToPlace]);
+
+  async function handleSavePartnerLocation(e) {
+    e.preventDefault();
+    const cleanCity = String(locationForm.city || '').trim();
+    const cleanZone = String(locationForm.operating_zone || '').trim();
+    if (!cleanCity) return;
+    setSavingLocation(true);
+    setError('');
+    try {
+      await apiRequest('PARTNER', '/api/partner/profile', {
+        method: 'PATCH',
+        body: { city: cleanCity, operating_zone: cleanZone }
+      });
+      setDetectedLocation(cleanZone ? `${cleanZone}, ${cleanCity}` : cleanCity);
+      setLocationModalOpen(false);
+      setMsg(lang === 'hi' ? `लोकेशन अपडेट हो गई: ${cleanZone ? `${cleanZone}, ` : ''}${cleanCity}` : `Location updated to ${cleanZone ? `${cleanZone}, ` : ''}${cleanCity}`);
+      loadPartnerData();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSavingLocation(false);
+    }
+  }
 
   async function handlePartnerLogin(e) {
     e.preventDefault();
@@ -529,6 +622,26 @@ export default function PartnerPortal({ onSwitchPortal }) {
       return () => clearInterval(timer);
     }
   }, [session, liveMode, intervalSeconds, areaLabel, profileData?.partner?.gps_consent_given, profileData?.vehicle?.last_gps_lat, profileData?.vehicle?.last_gps_lng, uploadSingleOrQueuedPoint]);
+
+  useEffect(() => {
+    if (!session?.accessToken) return;
+    const socket = createPortalSocket('PARTNER');
+    if (!socket) return;
+    const onPartnerUpdate = (payload) => {
+      loadPartnerData();
+      if (payload?.message) setMsg(payload.message);
+      else if (payload?.title) setMsg(payload.title);
+    };
+    socket.on('partner:ticket_update', onPartnerUpdate);
+    socket.on('partner:notification', onPartnerUpdate);
+    socket.on('broadcast:offer', onPartnerUpdate);
+    return () => {
+      socket.off('partner:ticket_update', onPartnerUpdate);
+      socket.off('partner:notification', onPartnerUpdate);
+      socket.off('broadcast:offer', onPartnerUpdate);
+      socket.disconnect();
+    };
+  }, [session?.accessToken, loadPartnerData]);
 
   async function handleLogout() {
     setLiveMode('off');
@@ -698,16 +811,64 @@ export default function PartnerPortal({ onSwitchPortal }) {
     }
   }
 
+  async function handleSavePayoutKyc(e) {
+    e.preventDefault();
+    const cleanUpi = String(payoutKycForm.upi_id || '').trim();
+    const cleanBankName = String(payoutKycForm.bank_account_name || '').trim();
+    const cleanBankNum = String(payoutKycForm.bank_account_number || '').trim();
+    const cleanIfsc = String(payoutKycForm.bank_ifsc || '').trim().toUpperCase();
+    const needUpi = payoutKycMode === 'UPI' || payoutKycMode === 'BOTH';
+    const needBank = payoutKycMode === 'BANK' || payoutKycMode === 'BOTH';
+    if (needUpi && !cleanUpi) {
+      setError(lang === 'hi' ? 'कृपया सही UPI ID दर्ज करें।' : 'Please enter a valid UPI ID.');
+      return;
+    }
+    if (needBank && (!cleanBankName || !cleanBankNum || !cleanIfsc)) {
+      setError(lang === 'hi' ? 'कृपया बैंक अकाउंट की सभी जानकारी भरें।' : 'Please enter Account Holder Name, Account Number, and IFSC Code.');
+      return;
+    }
+    setSavingPayoutKyc(true);
+    setError('');
+    setMsg('');
+    try {
+      await apiRequest('PARTNER', '/api/partner/profile', {
+        method: 'PATCH',
+        body: {
+          payout_method: payoutKycMode === 'BANK' ? 'BANK' : 'UPI',
+          upi_id: needUpi ? cleanUpi : undefined,
+          bank_account_name: needBank ? cleanBankName : undefined,
+          bank_account_number: needBank ? cleanBankNum : undefined,
+          bank_ifsc: needBank ? cleanIfsc : undefined
+        }
+      });
+      setPayoutKycOpen(false);
+      setWithdrawForm((prev) => ({ ...prev, payout_method: payoutKycMode === 'BANK' ? 'BANK' : 'UPI' }));
+      setMsg(lang === 'hi' ? 'पेआउट KYC (बैंक / UPI) सफलतापूर्वक सेव हो गया।' : 'Payout KYC (Bank / UPI) saved successfully.');
+      loadPartnerData();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSavingPayoutKyc(false);
+    }
+  }
+
   async function handleRequestWithdrawal(e) {
     e.preventDefault();
     if (submittingWithdraw) return;
     setError('');
     setMsg('');
-    const amt = Number(withdrawForm.amount);
-    if (!Number.isFinite(amt) || amt <= 0) {
-      setError(t.invalidWithdrawErr);
+    const availableMethods = profileData?.partner?.available_payout_methods || [];
+    if (availableMethods.length === 0) {
+      setPayoutKycOpen(true);
+      setError(lang === 'hi' ? 'पैसे निकालने से पहले कृपया अपनी बैंक / UPI KYC पूरी करें।' : 'Please complete your Bank / UPI Payout KYC before withdrawing.');
       return;
     }
+    const amt = Number(withdrawForm.amount);
+    if (!Number.isFinite(amt) || amt < 1000) {
+      setError(lang === 'hi' ? 'कम से कम ₹1,000 निकाल सकते हैं।' : 'Minimum withdrawal amount is ₹1,000.');
+      return;
+    }
+    const chosenMethod = availableMethods.includes(withdrawForm.payout_method) ? withdrawForm.payout_method : availableMethods[0];
     setSubmittingWithdraw(true);
     try {
       const key = `WDR-${Date.now()}-${amt}`;
@@ -715,13 +876,13 @@ export default function PartnerPortal({ onSwitchPortal }) {
         method: 'POST',
         body: {
           amount: amt,
-          payout_method: withdrawForm.payout_method,
+          payout_method: chosenMethod,
           notes: withdrawForm.notes,
           idempotency_key: key
         }
       });
       setMsg(t.withdrawSubmittedMsg(res.withdrawal.withdrawal_code, formatCurrency(res.withdrawal.amount)));
-      setWithdrawForm({ amount: '', payout_method: profileData?.partner?.payout_method || 'UPI', notes: '' });
+      setWithdrawForm({ amount: '', payout_method: chosenMethod, notes: '' });
       loadPartnerData();
     } catch (err) {
       setError(err.message);
@@ -997,10 +1158,8 @@ export default function PartnerPortal({ onSwitchPortal }) {
                   </div>
                   <div className="field">
                     <label>{t.passwordLbl}</label>
-                    <input
-                      className="input"
+                    <PasswordInput
                       name="partner-portal-password"
-                      type="password"
                       autoComplete="new-password"
                       readOnly
                       onFocus={(e) => e.currentTarget.removeAttribute('readonly')}
@@ -1065,7 +1224,7 @@ export default function PartnerPortal({ onSwitchPortal }) {
                       if (e.target.files?.[0]) setRegForm({ ...regForm, vehicle_photo: await compressImageToDataUrl(e.target.files[0], { maxSize: 900, quality: 0.82 }) });
                     }} /></div>
                   </div>
-                  <div className="field"><label>{t.regPassCreateLbl}</label><input className="input" type="password" required value={regForm.password} onChange={(e) => setRegForm({ ...regForm, password: e.target.value })} placeholder={t.regPassCreatePh} /></div>
+                  <div className="field"><label>{t.regPassCreateLbl}</label><PasswordInput required value={regForm.password} onChange={(e) => setRegForm({ ...regForm, password: e.target.value })} placeholder={t.regPassCreatePh} /></div>
                   <button
                     type="submit"
                     className="btn"
@@ -1206,7 +1365,6 @@ export default function PartnerPortal({ onSwitchPortal }) {
                   <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 900, fontSize: 'var(--fs-xl)', color: '#0f172a', letterSpacing: '-0.02em', lineHeight: 1.15 }}>
                     <span style={{ color: '#542B4B', fontWeight: 900 }}>e</span>Vijay
                   </div>
-                  <div style={{ fontSize: 'var(--fs-2xs)', fontWeight: 700, color: '#374151', marginTop: 0 }}>{t.tagline}</div>
                 </div>
               </div>
 
@@ -1243,10 +1401,25 @@ export default function PartnerPortal({ onSwitchPortal }) {
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: adsData?.vehicle?.gps_freshness ? 'repeat(3, minmax(0, 1fr))' : 'repeat(2, minmax(0, 1fr))', alignItems: 'center', gap: 6, marginTop: 8, width: '100%' }}>
-              <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4, background: '#f3f7f4', border: '1px solid #cbd5e1', borderRadius: 999, padding: '5px 8px', minHeight: 28, fontSize: 10, fontWeight: 700, color: '#111827', lineHeight: 1.3, whiteSpace: 'nowrap', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', width: '100%' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setLocationForm({
+                    city: profileData?.partner?.city || activeCity || '',
+                    operating_zone: profileData?.vehicle?.operating_zone || profileData?.partner?.operating_zone || ''
+                  });
+                  setLocationModalOpen(true);
+                }}
+                title={lang === 'hi' ? 'लोकेशन बदलें या GPS से डिटेक्ट करें' : 'Change or detect location'}
+                style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4, background: '#f3f7f4', border: '1px solid #cbd5e1', borderRadius: 999, padding: '5px 8px', minHeight: 28, fontSize: 10, fontWeight: 700, color: '#111827', lineHeight: 1.3, whiteSpace: 'nowrap', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', width: '100%', cursor: 'pointer' }}
+              >
                 <span style={{ color: '#542B4B', fontSize: 9.5, flexShrink: 0 }}>📍</span>
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{getCityLabel(activeCity, lang)}</span>
-              </div>
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {detectingLocation
+                    ? (lang === 'hi' ? 'लोकेशन...' : 'Locating...')
+                    : (detectedLocation || (profileData?.vehicle?.operating_zone ? `${profileData.vehicle.operating_zone}, ${getCityLabel(activeCity, lang)}` : getCityLabel(activeCity, lang)))}
+                </span>
+              </button>
               {adsData?.vehicle?.gps_freshness && (
                 <PartnerGpsFreshnessBadge freshness={adsData.vehicle.gps_freshness} showTime={false} lang={lang} compact />
               )}
@@ -1461,19 +1634,19 @@ export default function PartnerPortal({ onSwitchPortal }) {
               </div>
 
               {/* Monthly Earnings Card */}
-              <div className="card" style={{ padding: 14, background: '#FCE8E2', borderColor: '#F5A28F', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <div style={{ width: 42, height: 42, borderRadius: 10, background: '#542B4B', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><rect x="2" y="5" width="20" height="14" rx="2" /><line x1="2" y1="10" x2="22" y2="10" /></svg>
+              <div className="card" style={{ padding: '12px 14px', background: '#FCE8E2', borderColor: '#F5A28F', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
+                  <div style={{ width: 38, height: 38, flexShrink: 0, borderRadius: 10, background: '#542B4B', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><rect x="2" y="5" width="20" height="14" rx="2" /><line x1="2" y1="10" x2="22" y2="10" /></svg>
                   </div>
-                  <div>
-                    <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 700, color: '#542B4B' }}>{t.thisMonthEarning}</div>
-                    <div style={{ fontSize: 'var(--fs-2xl)', fontWeight: 900, color: '#3D1D35' }}>{formatCurrency(summary?.monthly_earned ?? summary?.total_earnings ?? 0)}</div>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 11.5, fontWeight: 700, color: '#542B4B', lineHeight: 1.25 }}>{t.thisMonthEarning}</div>
+                    <div style={{ fontSize: 20, fontWeight: 900, color: '#3D1D35', lineHeight: 1.2, marginTop: 2 }}>{formatCurrency(summary?.monthly_earned ?? summary?.total_earnings ?? 0)}</div>
                   </div>
                 </div>
-                <div style={{ textAlign: 'right', fontSize: 'var(--fs-sm)' }}>
-                  <div style={{ color: '#542B4B', fontWeight: 700 }}>{t.availableWallet}</div>
-                  <strong style={{ fontSize: 'var(--fs-lg)', color: '#3D1D35' }}>{formatCurrency(summary?.available_balance ?? 0)}</strong>
+                <div style={{ textAlign: 'right', flexShrink: 0, borderLeft: '1px solid rgba(84, 43, 75, 0.2)', paddingLeft: 12 }}>
+                  <div style={{ fontSize: 11.5, color: '#542B4B', fontWeight: 700, lineHeight: 1.25 }}>{t.availableWallet}</div>
+                  <div style={{ fontSize: 18, fontWeight: 900, color: '#3D1D35', lineHeight: 1.2, marginTop: 2 }}>{formatCurrency(summary?.available_balance ?? 0)}</div>
                 </div>
               </div>
 
@@ -1602,57 +1775,183 @@ export default function PartnerPortal({ onSwitchPortal }) {
                       <div className="stat-label">{t.pendingWithdrawalLbl}</div>
                       <div className="stat-value" style={{ fontSize: 'var(--fs-xl)', color: '#b45309' }}>{formatCurrency(summary.pending_withdrawal)}</div>
                     </div>
-                    <div className="stat-card" style={{ padding: 12 }}>
-                      <div className="stat-label">{t.futureEarningLbl}</div>
-                      <div className="stat-value" style={{ fontSize: 'var(--fs-xl)', color: '#4b5563' }}>{formatCurrency(summary.future_earning)}</div>
-                      <div className="stat-sub">{t.notWithdrawableSub}</div>
-                    </div>
-                    <div className="stat-card" style={{ padding: 12 }}>
-                      <div className="stat-label">{t.activeAdsDaysLbl}</div>
-                      <div className="stat-value" style={{ fontSize: 'var(--fs-xl)' }}>{t.activeCountTxt(summary.active_advertisements ?? 0)}</div>
-                      <div className="stat-sub">{t.daysProgressSub(summary.completed_days ?? 0, summary.remaining_days ?? 0)}</div>
+                    <div className="stat-card" style={{ padding: 12, gridColumn: '1 / -1', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                      <div>
+                        <div className="stat-label">{t.activeAdsDaysLbl}</div>
+                        <div className="stat-value" style={{ fontSize: 'var(--fs-xl)' }}>{t.activeCountTxt(summary.active_advertisements ?? 0)}</div>
+                      </div>
+                      <div className="stat-sub" style={{ textAlign: 'right', fontWeight: 700, color: '#542B4B' }}>
+                        {t.daysProgressSub(summary.completed_days ?? 0, summary.remaining_days ?? 0)}
+                      </div>
                     </div>
                   </div>
 
-                  {/* Withdraw Request Form */}
-                  <div className="card" style={{ padding: 14 }}>
-                    <h4 className="card-title" style={{ marginBottom: 6 }}>{t.withdrawTitle}</h4>
-                    <div style={{ fontSize: 'var(--fs-sm)', color: '#4b5563', marginBottom: 10 }}>
-                      {t.accountLbl} <strong>{profileData?.partner?.payout_masked || t.defaultAccount}</strong> · {t.maxLbl} <strong style={{ color: '#542B4B' }}>{formatCurrency(summary.available_balance)}</strong>
-                    </div>
-                    <form onSubmit={handleRequestWithdrawal}>
-                      <div className="grid-2" style={{ gap: 8 }}>
-                        <div className="field" style={{ marginBottom: 8 }}>
-                          <label>{t.amountLbl}</label>
-                          <input
-                            className="input"
-                            type="number"
-                            min="1"
-                            max={Math.max(0, Number(summary.available_balance || 0))}
-                            required
-                            placeholder={t.enterAmountPh}
-                            value={withdrawForm.amount}
-                            onChange={(e) => setWithdrawForm({ ...withdrawForm, amount: e.target.value })}
-                          />
+                  {/* Withdraw Request Form & Payout KYC */}
+                  {(() => {
+                    const configuredMethods = profileData?.partner?.available_payout_methods || [];
+                    const hasAnyPayoutMethod = configuredMethods.length > 0;
+                    const activeMethod = configuredMethods.includes(withdrawForm.payout_method)
+                      ? withdrawForm.payout_method
+                      : (configuredMethods[0] || 'UPI');
+                    const showKycForm = !hasAnyPayoutMethod || payoutKycOpen;
+                    return (
+                      <div className="card" style={{ padding: 14 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
+                          <h4 className="card-title" style={{ margin: 0 }}>{t.withdrawTitle}</h4>
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => {
+                              if (!payoutKycOpen) {
+                                if (configuredMethods.includes('UPI') && !configuredMethods.includes('BANK')) setPayoutKycMode('BANK');
+                                else if (configuredMethods.includes('BANK') && !configuredMethods.includes('UPI')) setPayoutKycMode('UPI');
+                              }
+                              setPayoutKycOpen((v) => !v);
+                            }}
+                            style={{ fontSize: 11 }}
+                          >
+                            {showKycForm
+                              ? (hasAnyPayoutMethod ? (lang === 'hi' ? 'KYC बंद करें' : 'Close KYC') : (lang === 'hi' ? 'KYC ज़रूरी है' : 'KYC Required'))
+                              : (configuredMethods.includes('UPI') && !configuredMethods.includes('BANK')
+                                  ? '+ Add Bank Account'
+                                  : (configuredMethods.includes('BANK') && !configuredMethods.includes('UPI')
+                                      ? '+ Add UPI ID'
+                                      : (lang === 'hi' ? 'Bank / UPI बदलें' : 'Edit Bank / UPI')))}
+                          </button>
                         </div>
-                        <div className="field" style={{ marginBottom: 8 }}>
-                          <label>{t.methodLbl}</label>
-                          <select className="select" value={withdrawForm.payout_method} onChange={(e) => setWithdrawForm({ ...withdrawForm, payout_method: e.target.value })}>
-                            <option value="UPI">UPI</option>
-                            <option value="BANK">{t.bankAccountOpt}</option>
-                          </select>
+                        <div style={{ fontSize: 'var(--fs-sm)', color: '#4b5563', marginBottom: 10 }}>
+                          {t.accountLbl} <strong>{profileData?.partner?.payout_masked || t.defaultAccount}</strong> · {t.maxLbl} <strong style={{ color: '#542B4B' }}>{formatCurrency(summary.available_balance)}</strong> · <strong>{lang === 'hi' ? 'न्यूनतम ₹1,000' : 'Min ₹1,000'}</strong>
                         </div>
+
+                        {showKycForm && (
+                          <form onSubmit={handleSavePayoutKyc} style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: 12, padding: 12, marginBottom: 12, display: 'flex', flexDirection: 'column', gap: 9 }}>
+                            <div style={{ fontSize: 12.5, fontWeight: 800, color: '#0F172A' }}>
+                              {lang === 'hi' ? 'पेआउट KYC (UPI / बैंक चुनें)' : 'Payout KYC (Select UPI / Bank / Both)'}
+                            </div>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
+                              {[
+                                { id: 'UPI', label: 'UPI ID' },
+                                { id: 'BANK', label: 'Bank Account' },
+                                { id: 'BOTH', label: 'UPI & Bank' }
+                              ].map((opt) => (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  onClick={() => setPayoutKycMode(opt.id)}
+                                  style={{
+                                    padding: '7px 6px',
+                                    borderRadius: 8,
+                                    border: payoutKycMode === opt.id ? '1.5px solid #542B4B' : '1px solid #CBD5E1',
+                                    background: payoutKycMode === opt.id ? '#542B4B' : '#FFFFFF',
+                                    color: payoutKycMode === opt.id ? '#FFFFFF' : '#334155',
+                                    fontSize: 11.5,
+                                    fontWeight: 700,
+                                    cursor: 'pointer'
+                                  }}
+                                >
+                                  {opt.label}
+                                </button>
+                              ))}
+                            </div>
+                            {(payoutKycMode === 'UPI' || payoutKycMode === 'BOTH') && (
+                              <div className="field" style={{ marginBottom: 0 }}>
+                                <label>UPI ID *</label>
+                                <input
+                                  className="input"
+                                  required
+                                  value={payoutKycForm.upi_id}
+                                  onChange={(e) => setPayoutKycForm((p) => ({ ...p, upi_id: e.target.value }))}
+                                  placeholder="e.g. name@okicici"
+                                />
+                              </div>
+                            )}
+                            {(payoutKycMode === 'BANK' || payoutKycMode === 'BOTH') && (
+                              <>
+                                <div className="field" style={{ marginBottom: 0 }}>
+                                  <label>Account Holder Name *</label>
+                                  <input
+                                    className="input"
+                                    required
+                                    value={payoutKycForm.bank_account_name}
+                                    onChange={(e) => setPayoutKycForm((p) => ({ ...p, bank_account_name: e.target.value }))}
+                                    placeholder="Full Name"
+                                  />
+                                </div>
+                                <div className="grid-2" style={{ gap: 8 }}>
+                                  <div className="field" style={{ marginBottom: 0 }}>
+                                    <label>Bank Account Number *</label>
+                                    <input
+                                      className="input"
+                                      required
+                                      value={payoutKycForm.bank_account_number}
+                                      onChange={(e) => setPayoutKycForm((p) => ({ ...p, bank_account_number: e.target.value }))}
+                                      placeholder="Account Number"
+                                    />
+                                  </div>
+                                  <div className="field" style={{ marginBottom: 0 }}>
+                                    <label>IFSC Code *</label>
+                                    <input
+                                      className="input"
+                                      required
+                                      value={payoutKycForm.bank_ifsc}
+                                      onChange={(e) => setPayoutKycForm((p) => ({ ...p, bank_ifsc: e.target.value.toUpperCase() }))}
+                                      placeholder="e.g. SBIN0001234"
+                                    />
+                                  </div>
+                                </div>
+                              </>
+                            )}
+                            <button type="submit" className="btn btn-sm btn-mauve" disabled={savingPayoutKyc} style={{ alignSelf: 'flex-end' }}>
+                              {savingPayoutKyc ? '...' : (lang === 'hi' ? 'KYC सेव करें' : 'Save Payout KYC')}
+                            </button>
+                          </form>
+                        )}
+
+                        {hasAnyPayoutMethod && (
+                          <form onSubmit={handleRequestWithdrawal}>
+                            <div className="grid-2" style={{ gap: 8 }}>
+                              <div className="field" style={{ marginBottom: 8 }}>
+                                <label>{t.amountLbl} (Min ₹1,000)</label>
+                                <input
+                                  className="input"
+                                  type="number"
+                                  min="1000"
+                                  max={Math.max(1000, Number(summary.available_balance || 0))}
+                                  required
+                                  placeholder="Min ₹1,000"
+                                  value={withdrawForm.amount}
+                                  onChange={(e) => setWithdrawForm({ ...withdrawForm, amount: e.target.value })}
+                                />
+                              </div>
+                              <div className="field" style={{ marginBottom: 8 }}>
+                                <label>{t.methodLbl}</label>
+                                <select
+                                  className="select"
+                                  value={activeMethod}
+                                  onChange={(e) => setWithdrawForm({ ...withdrawForm, payout_method: e.target.value })}
+                                >
+                                  {configuredMethods.includes('UPI') && <option value="UPI">UPI</option>}
+                                  {configuredMethods.includes('BANK') && <option value="BANK">{t.bankAccountOpt}</option>}
+                                </select>
+                              </div>
+                            </div>
+                            <button
+                              type="submit"
+                              className="btn btn-mauve"
+                              style={{ width: '100%' }}
+                              disabled={submittingWithdraw || Number(summary.available_balance || 0) < 1000}
+                            >
+                              {submittingWithdraw
+                                ? t.submittingBtn
+                                : Number(summary.available_balance || 0) < 1000
+                                  ? (lang === 'hi' ? 'न्यूनतम बैलेंस ₹1,000 ज़रूरी है' : 'Minimum ₹1,000 balance required')
+                                  : t.requestWithdrawBtn}
+                            </button>
+                          </form>
+                        )}
                       </div>
-                      <button
-                        type="submit"
-                        className="btn btn-mauve"
-                        style={{ width: '100%' }}
-                        disabled={submittingWithdraw || Number(summary.available_balance || 0) <= 0}
-                      >
-                        {submittingWithdraw ? t.submittingBtn : t.requestWithdrawBtn}
-                      </button>
-                    </form>
-                  </div>
+                    );
+                  })()}
 
                   {/* Ad-Wise Earnings + Withdrawal History */}
                   <div className="partner-two-col">
@@ -2231,41 +2530,110 @@ export default function PartnerPortal({ onSwitchPortal }) {
 
           {/* DRAWER SUB-PAGE: SETTINGS */}
           {activePage === 'settings' && profileData && (
-            <div className="card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div className="card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
               <h4 className="card-title" style={{ margin: 0 }}>{t.settingsTitle}</h4>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12, paddingBottom: 10, borderBottom: '1px solid var(--border-subtle)' }}>
-                <ProfileAvatar key={profilePhotoSrc || 'settings-avatar'} src={profilePhotoSrc} initials={userInitials} name={partnerName} size={64} border="2.5px solid #542B4B" fontSize="var(--fs-xl)" />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontWeight: 800, fontSize: 'var(--fs-lg)', color: '#0f172a' }}>{partnerName}</div>
-                  <div style={{ fontSize: 'var(--fs-xs)', color: '#64748b', marginBottom: 6 }}>{profileData.partner.partner_code}</div>
-                  <label
-                    className="btn btn-sm btn-mauve"
-                    style={{ cursor: uploadingPhoto ? 'wait' : 'pointer', opacity: uploadingPhoto ? 0.7 : 1 }}
-                  >
-                    📷 {uploadingPhoto ? t.uploadingPhotoBtn : t.uploadPhotoBtn}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      disabled={uploadingPhoto}
-                      style={{ display: 'none' }}
-                      onChange={handleProfilePhotoChange}
-                    />
-                  </label>
-                  {photoFeedback.text && (
-                    <div style={{ fontSize: 'var(--fs-xs)', marginTop: 6, fontWeight: 700, color: photoFeedback.type === 'error' ? '#b91c1c' : '#542B4B' }}>
-                      {photoFeedback.text}
-                    </div>
-                  )}
+
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  padding: 12,
+                  borderRadius: 14,
+                  background: 'linear-gradient(135deg, #FBF4F6 0%, #F4E4E8 100%)',
+                  border: '1px solid rgba(84, 43, 75, 0.14)'
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flex: 1 }}>
+                  <ProfileAvatar key={profilePhotoSrc || 'settings-avatar'} src={profilePhotoSrc} initials={userInitials} name={partnerName} size={64} border="2.5px solid #542B4B" fontSize="var(--fs-xl)" />
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 800, fontSize: 'var(--fs-lg)', color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{partnerName}</div>
+                    <span className="badge badge-purple" style={{ marginTop: 4, fontSize: 10.5 }}>{profileData.partner.partner_code}</span>
+                  </div>
                 </div>
+                <label
+                  className="btn btn-sm btn-mauve"
+                  style={{ cursor: uploadingPhoto ? 'wait' : 'pointer', opacity: uploadingPhoto ? 0.7 : 1, display: 'inline-flex', alignItems: 'center', gap: 5, flexShrink: 0, borderRadius: 10, padding: '7px 12px' }}
+                >
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M12 20h9" />
+                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                  </svg>
+                  <span>{uploadingPhoto ? '...' : (lang === 'hi' ? 'एडिट' : 'Edit')}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    disabled={uploadingPhoto}
+                    style={{ display: 'none' }}
+                    onChange={handleProfilePhotoChange}
+                  />
+                </label>
               </div>
-              <div style={{ fontSize: 'var(--fs-md)' }}><strong>{t.driverNameLbl}</strong> {profileData.partner.full_name} ({profileData.partner.partner_code})</div>
-              <div style={{ fontSize: 'var(--fs-md)' }}><strong>{t.mobileLbl}</strong> {profileData.partner.mobile || session.user?.email || '—'}</div>
-              <div style={{ fontSize: 'var(--fs-md)' }}><strong>{t.payoutAccLbl}</strong> {profileData.partner.payout_masked}</div>
-              <div style={{ fontSize: 'var(--fs-md)' }}><strong>{t.cityLbl}</strong> {getCityLabel(activeCity, lang)}</div>
-              <div style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
-                <button type="button" className="btn btn-sm" onClick={toggleLanguage}>🌐 {t.drawerLang} → {t.drawerLangSwitchBadge}</button>
-                <button type="button" className="btn btn-sm" onClick={() => onSwitchPortal('/')}>{t.switchPortalBtn}</button>
-                <button type="button" className="btn btn-sm btn-danger" onClick={handleLogout}>
+
+              {photoFeedback.text && (
+                <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, color: photoFeedback.type === 'error' ? '#b91c1c' : '#542B4B' }}>
+                  {photoFeedback.text}
+                </div>
+              )}
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
+                {[
+                  { label: t.driverNameLbl.replace(/:\s*$/, ''), value: profileData.partner.full_name },
+                  { label: t.mobileLbl.replace(/:\s*$/, ''), value: profileData.partner.mobile || session.user?.email || '—' },
+                  { label: t.payoutAccLbl.replace(/:\s*$/, ''), value: profileData.partner.payout_masked },
+                  {
+                    label: lang === 'hi' ? 'शहर व एरिया' : 'City & Area',
+                    value: (() => {
+                      const savedCity = profileData.partner?.city || activeCity;
+                      const savedArea = profileData.vehicle?.operating_zone || profileData.partner?.operating_zone;
+                      const cityText = getCityLabel(savedCity, lang);
+                      if (savedArea) {
+                        return cityText.toLowerCase().includes(savedArea.toLowerCase())
+                          ? cityText
+                          : `${cityText} (${savedArea})`;
+                      }
+                      return (
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                          <span>{cityText}</span>
+                          <span className="badge badge-amber" style={{ fontSize: 9.5, padding: '1px 6px' }}>
+                            {lang === 'hi' ? 'एरिया पेंडिंग' : 'Area Pending'}
+                          </span>
+                        </span>
+                      );
+                    })(),
+                    onClick: () => {
+                      setLocationForm({
+                        city: profileData?.partner?.city || activeCity || '',
+                        operating_zone: profileData?.vehicle?.operating_zone || profileData?.partner?.operating_zone || ''
+                      });
+                      setLocationModalOpen(true);
+                    }
+                  }
+                ].map((info) => (
+                  <div
+                    key={info.label}
+                    onClick={info.onClick}
+                    style={{
+                      padding: '9px 10px',
+                      borderRadius: 11,
+                      background: '#F8FAFC',
+                      border: '1px solid #E2E8F0',
+                      minWidth: 0,
+                      cursor: info.onClick ? 'pointer' : 'default'
+                    }}
+                  >
+                    <div style={{ fontSize: 10.5, fontWeight: 700, color: '#64748B', marginBottom: 2 }}>{info.label}</div>
+                    <div style={{ fontSize: 12.5, fontWeight: 800, color: '#0F172A', wordBreak: 'break-word' }}>{info.value}</div>
+                  </div>
+                ))}
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 2 }}>
+                <button type="button" className="btn btn-sm" style={{ width: '100%', justifyContent: 'center', padding: '9px 12px', borderRadius: 10 }} onClick={toggleLanguage}>
+                  🌐 {t.drawerLang} → {t.drawerLangSwitchBadge}
+                </button>
+                <button type="button" className="btn btn-sm btn-danger" style={{ width: '100%', justifyContent: 'center', padding: '9px 10px', borderRadius: 10 }} onClick={handleLogout}>
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
                     <polyline points="16 17 21 12 16 7" />
@@ -2670,6 +3038,84 @@ export default function PartnerPortal({ onSwitchPortal }) {
                 </button>
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {locationModalOpen && (
+        <div className="modal-backdrop" onClick={() => setLocationModalOpen(false)}>
+          <div className="modal-box" style={{ maxWidth: 420, padding: 16 }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <h3 style={{ margin: 0, fontSize: 16 }}>{lang === 'hi' ? 'लोकेशन सेट करें' : 'Set Your Location'}</h3>
+              <button type="button" className="btn btn-sm" onClick={() => setLocationModalOpen(false)}>✕</button>
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm"
+              style={{ width: '100%', justifyContent: 'center', marginBottom: 12, background: '#EEF2FF', borderColor: '#C7D2FE', color: '#3730A3', fontWeight: 700 }}
+              onClick={detectLiveLocation}
+              disabled={detectingLocation}
+            >
+              {detectingLocation
+                ? (lang === 'hi' ? '📍 GPS लोकेशन खोज रहे हैं...' : '📍 Detecting live GPS location...')
+                : (lang === 'hi' ? '📍 लाइव GPS लोकेशन इस्तेमाल करें' : '📍 Use Live GPS Location')}
+            </button>
+            <form onSubmit={handleSavePartnerLocation} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div className="field" style={{ marginBottom: 0 }}>
+                <label>{lang === 'hi' ? 'शहर (City) *' : 'City *'}</label>
+                <input
+                  className="input"
+                  list="partner-location-cities"
+                  required
+                  value={locationForm.city}
+                  onChange={(e) => setLocationForm((p) => ({ ...p, city: e.target.value, operating_zone: '' }))}
+                  placeholder="e.g. Muzaffarpur, Lucknow, Kanpur"
+                />
+                <datalist id="partner-location-cities">
+                  {Array.from(new Set(Object.values(INDIA_STATES_AND_CITIES).flat())).sort().map((ct) => (
+                    <option key={ct} value={ct} />
+                  ))}
+                </datalist>
+              </div>
+              <div className="field" style={{ marginBottom: 0 }}>
+                <label>{lang === 'hi' ? 'एरिया / जोन (Area) *' : 'Area / Zone *'}</label>
+                <select
+                  className="select"
+                  required
+                  value={getAreasForCity(locationForm.city).includes(locationForm.operating_zone) ? locationForm.operating_zone : (locationForm.operating_zone ? '__OTHER__' : '')}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === '__OTHER__') {
+                      setLocationForm((p) => ({ ...p, operating_zone: 'Other' }));
+                    } else {
+                      setLocationForm((p) => ({ ...p, operating_zone: val }));
+                    }
+                  }}
+                >
+                  <option value="">{lang === 'hi' ? 'एरिया चुनें' : 'Select Area / Zone'}</option>
+                  {getAreasForCity(locationForm.city).map((ar) => (
+                    <option key={ar} value={ar}>{ar}</option>
+                  ))}
+                  <option value="__OTHER__">{lang === 'hi' ? 'अन्य (खुद लिखें)' : 'Other (Type custom area)'}</option>
+                </select>
+                {locationForm.operating_zone && !getAreasForCity(locationForm.city).includes(locationForm.operating_zone) && (
+                  <input
+                    className="input"
+                    style={{ marginTop: 6 }}
+                    required
+                    value={locationForm.operating_zone === 'Other' ? '' : locationForm.operating_zone}
+                    onChange={(e) => setLocationForm((p) => ({ ...p, operating_zone: e.target.value }))}
+                    placeholder="Enter your area / zone"
+                  />
+                )}
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
+                <button type="button" className="btn btn-sm" onClick={() => setLocationModalOpen(false)}>{t.closeBtn}</button>
+                <button type="submit" className="btn btn-sm btn-mauve" disabled={savingLocation}>
+                  {savingLocation ? '...' : (lang === 'hi' ? 'सेव करें' : 'Save Location')}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
