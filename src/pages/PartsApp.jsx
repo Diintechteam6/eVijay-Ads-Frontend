@@ -51,7 +51,12 @@ export default function PartsApp({ onNavigate }) {
   const [authBusy, setAuthBusy] = useState(false);
 
   const [listings, setListings] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => Boolean(
+    getSavedPartsUser()?.access_token
+    || getStoredSession('PARTNER')?.access_token
+    || getStoredSession('ADMIN')?.access_token
+    || getStoredSession('CLIENT')?.access_token
+  ));
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState('');
   const [stateFilter, setStateFilter] = useState('');
@@ -85,13 +90,31 @@ export default function PartsApp({ onNavigate }) {
   const userRole = user?.role;
   const userCity = user?.city || '';
   const userArea = user?.area || '';
+  const partsAccessToken =
+    user?.access_token
+    || getStoredSession('PARTNER')?.access_token
+    || getStoredSession('ADMIN')?.access_token
+    || getStoredSession('CLIENT')?.access_token
+    || '';
+
+  const getPartsAuthHeaders = useCallback(
+    () => (partsAccessToken ? { Authorization: `Bearer ${partsAccessToken}` } : {}),
+    [partsAccessToken]
+  );
 
   async function loadListings() {
+    if (!partsAccessToken) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const qs = new URLSearchParams();
       if (userRole === 'SELLER') qs.set('include_sold', '1');
-      const res = await apiRequest(null, `/api/parts/listings?${qs.toString()}`, { skipAuth: true });
+      const res = await apiRequest(null, `/api/parts/listings?${qs.toString()}`, {
+        skipAuth: true,
+        headers: getPartsAuthHeaders()
+      });
       setListings(res.listings || []);
     } catch (e) {
       setErr(e.message);
@@ -101,10 +124,14 @@ export default function PartsApp({ onNavigate }) {
   }
 
   useEffect(() => {
+    if (!partsAccessToken) return;
     let active = true;
     const qs = new URLSearchParams();
     if (userRole === 'SELLER') qs.set('include_sold', '1');
-    apiRequest(null, `/api/parts/listings?${qs.toString()}`, { skipAuth: true })
+    apiRequest(null, `/api/parts/listings?${qs.toString()}`, {
+      skipAuth: true,
+      headers: getPartsAuthHeaders()
+    })
       .then((res) => {
         if (active) setListings(res.listings || []);
       })
@@ -115,27 +142,33 @@ export default function PartsApp({ onNavigate }) {
         if (active) setLoading(false);
       });
     return () => { active = false; };
-  }, [userRole]);
+  }, [userRole, partsAccessToken, getPartsAuthHeaders]);
 
   const loadServiceRequests = useCallback(async () => {
-    if (userRole !== 'SELLER' || !userCity) return;
+    if (userRole !== 'SELLER' || !userCity || !partsAccessToken) return;
     try {
       const qs = new URLSearchParams({ city: userCity });
       if (userArea) qs.set('area', userArea);
-      const res = await apiRequest(null, `/api/parts/service-requests?${qs.toString()}`, { skipAuth: true });
+      const res = await apiRequest(null, `/api/parts/service-requests?${qs.toString()}`, {
+        skipAuth: true,
+        headers: getPartsAuthHeaders()
+      });
       setServiceRequests(res.service_requests || []);
     } catch {
       // ignore background fetch error
     }
-  }, [userRole, userCity, userArea]);
+  }, [userRole, userCity, userArea, partsAccessToken, getPartsAuthHeaders]);
 
   useEffect(() => {
-    if (userRole !== 'SELLER' || !userCity) return;
+    if (userRole !== 'SELLER' || !userCity || !partsAccessToken) return;
     let active = true;
     const fetchReqs = () => {
       const qs = new URLSearchParams({ city: userCity });
       if (userArea) qs.set('area', userArea);
-      apiRequest(null, `/api/parts/service-requests?${qs.toString()}`, { skipAuth: true })
+      apiRequest(null, `/api/parts/service-requests?${qs.toString()}`, {
+        skipAuth: true,
+        headers: getPartsAuthHeaders()
+      })
         .then((res) => {
           if (active) setServiceRequests(res.service_requests || []);
         })
@@ -150,7 +183,7 @@ export default function PartsApp({ onNavigate }) {
       socket.off('parts:service_request', fetchReqs);
       socket.disconnect();
     };
-  }, [userRole, userCity, userArea]);
+  }, [userRole, userCity, userArea, partsAccessToken, getPartsAuthHeaders]);
 
   async function handleUpdateServiceRequest(reqItem, nextStatus) {
     setErr('');
@@ -159,6 +192,7 @@ export default function PartsApp({ onNavigate }) {
       await apiRequest(null, `/api/parts/service-requests/${reqItem.id}`, {
         method: 'PATCH',
         skipAuth: true,
+        headers: getPartsAuthHeaders(),
         body: {
           status: nextStatus,
           provider_name: user?.name || '',
@@ -203,7 +237,7 @@ export default function PartsApp({ onNavigate }) {
         skipAuth: true,
         body: { ...authForm, role: 'SELLER' }
       });
-      saveUser(res.user);
+      saveUser(res.user ? { ...res.user, access_token: res.access_token || '' } : null);
       setPostForm((p) => ({ ...p, city: res.user?.city || 'Muzaffarpur' }));
       setAuthForm({ name: '', mobile: '', password: '', shop_name: '', city: 'Muzaffarpur' });
     } catch (e2) {
@@ -226,6 +260,7 @@ export default function PartsApp({ onNavigate }) {
       await apiRequest(null, '/api/parts/listings', {
         method: 'POST',
         skipAuth: true,
+        headers: getPartsAuthHeaders(),
         body: {
           ...postForm,
           price: Number(postForm.price),
@@ -260,6 +295,7 @@ export default function PartsApp({ onNavigate }) {
       await apiRequest(null, `/api/parts/listings/${item.id}/status`, {
         method: 'PATCH',
         skipAuth: true,
+        headers: getPartsAuthHeaders(),
         body: { status: nextStatus }
       });
       loadListings();
@@ -272,7 +308,8 @@ export default function PartsApp({ onNavigate }) {
     try {
       await apiRequest(null, `/api/parts/listings/${item.id}`, {
         method: 'DELETE',
-        skipAuth: true
+        skipAuth: true,
+        headers: getPartsAuthHeaders()
       });
       setMsg(`Removed ${item.title}.`);
       loadListings();
