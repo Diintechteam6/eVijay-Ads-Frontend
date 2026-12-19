@@ -1274,7 +1274,7 @@ export function AdminSettingsAudit() {
   const [showAllStaff, setShowAllStaff] = useState(false);
   const [showAllLogs, setShowAllLogs] = useState(false);
   const [actionPage, setActionPage] = useState(null);
-  const [staffForm, setStaffForm] = useState({ name: '', email: '', password: '', role_code: 'CITY_ADMIN', assigned_city: 'Lucknow', two_factor_enabled: false });
+  const [staffForm, setStaffForm] = useState({ name: '', email: '', password: '', role_code: 'CITY_ADMIN', assigned_city: 'Lucknow' });
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
 
@@ -1333,19 +1333,7 @@ export function AdminSettingsAudit() {
     try {
       await apiRequest('ADMIN', '/api/admin/staff', { method: 'POST', body: staffForm });
       setMsg('Admin staff user created');
-      setStaffForm({ name: '', email: '', password: '', role_code: 'CITY_ADMIN', assigned_city: 'Lucknow', two_factor_enabled: false });
-      load();
-    } catch (err) { setError(err.message); }
-  }
-
-  async function confirmToggle2FA(u) {
-    try {
-      await apiRequest('ADMIN', `/api/admin/staff/${u.id}`, {
-        method: 'PATCH',
-        body: { two_factor_enabled: !u.two_factor_enabled }
-      });
-      setMsg(`2FA ${!u.two_factor_enabled ? 'enabled' : 'disabled'} for ${u.name}`);
-      closeSettingsPage();
+      setStaffForm({ name: '', email: '', password: '', role_code: 'CITY_ADMIN', assigned_city: 'Lucknow' });
       load();
     } catch (err) { setError(err.message); }
   }
@@ -1365,35 +1353,6 @@ export function AdminSettingsAudit() {
 
   if (loading && staff.length === 0 && logs.length === 0) {
     return <AdminLoader variant="settings" label="Fetching staff permissions, settings & audit logs..." />;
-  }
-
-  if (actionPage?.type === 'toggle-2fa') {
-    const u = actionPage.user;
-    const next2fa = !u.two_factor_enabled;
-    return (
-      <>
-        {error && <div className="alert-banner alert-error">{error}</div>}
-        <AdminConfirmPage
-          eyebrow="Staff Security Page"
-          title={`${next2fa ? 'Enable' : 'Disable'} 2FA for ${u.name}`}
-          subtitle={`${u.email} · Role: ${u.role_code}`}
-          backLabel="← Back to Settings & Staff"
-          onBack={closeSettingsPage}
-          badge={<ApprovalBadge status={u.status} />}
-          noticeTone={next2fa ? 'success' : 'warn'}
-          notice={`Two-Factor Authentication will be ${next2fa ? 'enabled' : 'disabled'} for this staff account.`}
-          details={[
-            { label: 'Staff Name', value: u.name },
-            { label: 'Email', value: u.email },
-            { label: 'Role', value: u.role_code },
-            { label: 'Assigned City', value: u.assigned_city || 'All Cities' }
-          ]}
-          confirmLabel={next2fa ? 'Confirm Enable 2FA' : 'Confirm Disable 2FA'}
-          confirmTone={next2fa ? 'success' : 'primary'}
-          onConfirm={() => confirmToggle2FA(u)}
-        />
-      </>
-    );
   }
 
   if (actionPage?.type === 'delete-staff') {
@@ -1436,10 +1395,10 @@ export function AdminSettingsAudit() {
 
       <div className="grid-2">
         <div className="card">
-          <h3 className="card-title">Admin Staff & 2FA Controls</h3>
+          <h3 className="card-title">Admin Staff Controls</h3>
           <div className="table-wrap" style={{ marginBottom: 10 }}>
             <table className="data-table">
-              <thead><tr><th>Name</th><th>Role</th><th>2FA</th><th>Status</th><th>Actions</th></tr></thead>
+              <thead><tr><th>Name</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead>
               <tbody>
                 {visibleStaff.map((u) => (
                   <tr key={u.id}>
@@ -1450,22 +1409,10 @@ export function AdminSettingsAudit() {
                         <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>📍 {u.assigned_city}</div>
                       )}
                     </td>
-                    <td>
-                      <span className={`badge ${u.two_factor_enabled ? 'badge-green' : 'badge-slate'}`}>
-                        {u.two_factor_enabled ? '2FA On' : '2FA Off'}
-                      </span>
-                    </td>
                     <td><ApprovalBadge status={u.status} /></td>
                     <td>
                       <ActionMenu
                         items={[
-                          {
-                            key: '2fa',
-                            icon: '🔐',
-                            tone: u.two_factor_enabled ? 'warning' : 'success',
-                            label: u.two_factor_enabled ? 'Disable 2FA' : 'Enable 2FA',
-                            onClick: () => { setActionPage({ type: 'toggle-2fa', user: u }); window.scrollTo({ top: 0, behavior: 'smooth' }); }
-                          },
                           { key: 'delete', icon: '🗑️', label: 'Delete Staff', danger: true, onClick: () => { setActionPage({ type: 'delete-staff', user: u }); window.scrollTo({ top: 0, behavior: 'smooth' }); } }
                         ]}
                       />

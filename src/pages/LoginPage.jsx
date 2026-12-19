@@ -416,8 +416,6 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
   // Admin & Client shared credentials state
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
-  const [twoFaChallenge, setTwoFaChallenge] = useState(null);
-  const [twoFaOtp, setTwoFaOtp] = useState('');
 
   // Partner state
   const [partnerView, setPartnerView] = useState('login'); // login | register
@@ -471,33 +469,6 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
           password,
           login_panel: activeRole === 'superadmin' ? 'SUPER_ADMIN' : (activeRole === 'stateadmin' ? 'STATE_ADMIN' : (activeRole === 'areamanager' ? 'AREA_MANAGER' : 'CITY_ADMIN'))
         },
-        skipAuth: true
-      });
-      if (res.requires_2fa) {
-        setTwoFaChallenge(res);
-        setTwoFaOtp(res.demo_otp || '');
-      } else {
-        const isSuper = res.user?.role_code === 'SUPER_ADMIN';
-        const isState = res.user?.role_code === 'STATE_ADMIN';
-        const isArea = res.user?.role_code === 'AREA_MANAGER';
-        saveStoredSession(isSuper ? 'SUPER_ADMIN' : (isState ? 'STATE_ADMIN' : (isArea ? 'AREA_MANAGER' : 'ADMIN')), res);
-        onNavigate(isSuper ? '/superAdmin' : (isState ? '/stateAdmin' : (isArea ? '/areaManager' : '/admin')));
-      }
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function handleAdminVerify2FA(e) {
-    e.preventDefault();
-    setError('');
-    setLoading(true);
-    try {
-      const res = await apiRequest(null, '/api/auth/admin/verify-2fa', {
-        method: 'POST',
-        body: { challenge_token: twoFaChallenge.challenge_token, otp_code: twoFaOtp },
         skipAuth: true
       });
       const isSuper = res.user?.role_code === 'SUPER_ADMIN';
@@ -714,7 +685,6 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
 
             {/* SUPER ADMIN / CITY ADMIN / AREA MANAGER LOGIN */}
             {(activeRole === 'superadmin' || activeRole === 'stateadmin' || activeRole === 'admin' || activeRole === 'areamanager') && (
-              !twoFaChallenge ? (
                 <>
                   <form key={activeRole} autoComplete="off" onSubmit={handleAdminLogin}>
                     <div className="field">
@@ -758,34 +728,15 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
                       locale={lang}
                       onSuccess={(res) => {
                         setError('');
-                        if (res?.requires_2fa) {
-                          setTwoFaChallenge(res);
-                          setTwoFaOtp(res.demo_otp || '');
-                        } else {
-                          const isState = res.user?.role_code === 'STATE_ADMIN';
-                          const isArea = res.user?.role_code === 'AREA_MANAGER';
-                          saveStoredSession(isState ? 'STATE_ADMIN' : (isArea ? 'AREA_MANAGER' : 'ADMIN'), res);
-                          onNavigate(res.user?.role_code === 'SUPER_ADMIN' ? '/superAdmin' : (isState ? '/stateAdmin' : (isArea ? '/areaManager' : '/admin')));
-                        }
+                        const isState = res.user?.role_code === 'STATE_ADMIN';
+                        const isArea = res.user?.role_code === 'AREA_MANAGER';
+                        saveStoredSession(isState ? 'STATE_ADMIN' : (isArea ? 'AREA_MANAGER' : 'ADMIN'), res);
+                        onNavigate(res.user?.role_code === 'SUPER_ADMIN' ? '/superAdmin' : (isState ? '/stateAdmin' : (isArea ? '/areaManager' : '/admin')));
                       }}
                       onError={(errMsg) => setError(errMsg)}
                     />
                   )}
                 </>
-              ) : (
-                <form onSubmit={handleAdminVerify2FA}>
-                  <div className="alert-banner alert-info">
-                    {ui.twoFaNotice} {twoFaChallenge.demo_otp ? `Demo OTP: ${twoFaChallenge.demo_otp}` : ''}
-                  </div>
-                  <div className="field">
-                    <label>{ui.twoFaOtpLbl}</label>
-                    <input className="input" required value={twoFaOtp} onChange={(e) => setTwoFaOtp(e.target.value)} />
-                  </div>
-                  <button type="submit" className="btn btn-primary" style={{ width: '100%', padding: 12 }} disabled={loading}>
-                    {loading ? ui.verifying : ui.twoFaSubmit}
-                  </button>
-                </form>
-              )
             )}
 
             {/* CLIENT LOGIN */}
