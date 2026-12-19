@@ -38,7 +38,7 @@ export async function startClientCashfreePayment({
   amount,
   invoice_id,
   booking_payload,
-  title = 'Cashfree Payment'
+  title = 'Online Payment'
 }) {
   const orderRes = await apiRequest('CLIENT', '/api/client/cashfree/order', {
     method: 'POST',
@@ -61,7 +61,7 @@ export async function startClientCashfreePayment({
       redirectTarget: '_modal'
     });
     if (result?.error) {
-      throw new Error(result.error.message || 'Cashfree payment was cancelled or failed.');
+      throw new Error(result.error.message || 'Payment was cancelled or failed.');
     }
   } else {
     const confirm = await Swal.fire({
@@ -69,18 +69,18 @@ export async function startClientCashfreePayment({
       html: `
         <div style="text-align:left;font-size:13px;line-height:1.5;color:#334155;">
           <div style="background:#EEF2FF;border:1px solid #C7D2FE;border-radius:10px;padding:10px 12px;margin-bottom:10px;">
-            <strong style="color:#3730A3;">Cashfree Checkout (Test Mode)</strong><br/>
+            <strong style="color:#3730A3;">Secure Online Checkout (Test Mode)</strong><br/>
             Order ID: <code>${orderRes.order_id}</code><br/>
             Amount: <strong>₹${Number(orderRes.order?.amount || amount || 0).toLocaleString('en-IN')}</strong>
           </div>
           <div style="font-size:12px;color:#64748B;">
-            Live/Sandbox Cashfree popup ke liye <code>Backend/.env</code> me <code>CASHFREE_APP_ID</code> aur <code>CASHFREE_SECRET_KEY</code> add karein. Abhi aap test payment confirm kar sakte hain.
+            Confirm to complete this test payment.
           </div>
         </div>
       `,
       icon: 'info',
       showCancelButton: true,
-      confirmButtonText: `Pay ₹${Number(orderRes.order?.amount || amount || 0).toLocaleString('en-IN')} (Cashfree)`,
+      confirmButtonText: `Pay ₹${Number(orderRes.order?.amount || amount || 0).toLocaleString('en-IN')}`,
       cancelButtonText: 'Cancel',
       confirmButtonColor: '#5B21B6'
     });

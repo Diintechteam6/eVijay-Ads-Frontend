@@ -113,7 +113,7 @@ export const CLIENT_I18N = {
       readOnlyNotice: 'Client billing records are read-only. Download invoices and campaign reports below.',
       invoicesTitle: 'Invoices',
       receiptsTitle: 'Payment Receipts',
-      invoiceBtn: 'Invoice HTML'
+      invoiceBtn: 'Download Invoice'
     },
     requests: {
       submitTitle: 'Submit Campaign / Support Request',

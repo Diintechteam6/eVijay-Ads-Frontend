@@ -1425,7 +1425,7 @@ export default function PartnerPortal({ onSwitchPortal }) {
               )}
               <button
                 type="button"
-                onClick={() => onSwitchPortal('/parts')}
+                onClick={() => onSwitchPortal('/store')}
                 style={{ width: '100%', border: '1px solid #F59E0B', background: '#0F172A', color: '#F59E0B', borderRadius: 999, padding: '5px 8px', minHeight: 28, fontSize: 10, fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4, whiteSpace: 'nowrap', lineHeight: 1.3 }}
               >
                 🔧 eVijay Parts

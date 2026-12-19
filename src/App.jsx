@@ -60,7 +60,7 @@ function normalizePath(pathname) {
   if (lower.startsWith('/stateadmin')) return '/stateAdmin';
   if (lower.startsWith('/areamanager')) return '/areaManager';
   if (lower.startsWith('/admin')) return '/admin';
-  if (lower.startsWith('/parts')) return '/parts';
+  if (lower.startsWith('/store') || lower.startsWith('/parts')) return '/store';
   if (lower.startsWith('/client')) return '/client';
   if (lower.startsWith('/partner')) return '/partner';
   return '/';
@@ -245,7 +245,7 @@ export default function App() {
   if (activeRoute === '/stateAdmin') return <AdminPortal key="stateadmin" onSwitchPortal={navigate} portalMode="stateadmin" />;
   if (activeRoute === '/areaManager') return <AdminPortal key="areamanager" onSwitchPortal={navigate} portalMode="areamanager" />;
   if (activeRoute === '/admin') return <AdminPortal key="admin" onSwitchPortal={navigate} portalMode="admin" />;
-  if (activeRoute === '/parts') return <PartsApp onNavigate={navigate} />;
+  if (activeRoute === '/store') return <PartsApp onNavigate={navigate} />;
   if (activeRoute === '/client') return <ClientPortal onSwitchPortal={navigate} />;
   if (activeRoute === '/partner') return <PartnerPortal onSwitchPortal={navigate} />;
 

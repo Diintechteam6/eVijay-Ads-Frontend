@@ -275,7 +275,7 @@ export default function ClientBookCampaign({
       const res = await startClientCashfreePayment({
         purpose: 'CAMPAIGN_BOOK',
         amount: totalCost,
-        title: isHi ? 'Cashfree से कैंपेन पेमेंट' : 'Pay for Campaign via Cashfree',
+        title: isHi ? 'कैंपेन पेमेंट' : 'Pay for Campaign',
         booking_payload: {
           city: bookingCityLabel,
           campaign_title: campaignTitle.trim() || `${mode === 'plan' ? activePlan.name : 'Custom'} Plan (${vehiclesNeeded} E-Rickshaws)`,
@@ -290,8 +290,8 @@ export default function ClientBookCampaign({
 
       setFeedback(
         isHi
-          ? `Cashfree पेमेंट सफल (₹${totalCost}) और अनुरोध (${res.broadcast?.broadcast_code || 'OK'}) Super Admin को भेज दिया गया है!`
-          : `Cashfree payment successful (₹${totalCost}) & campaign request (${res.broadcast?.broadcast_code || 'Submitted'}) sent to Super Admin!`
+          ? `पेमेंट सफल (₹${totalCost}) और अनुरोध (${res.broadcast?.broadcast_code || 'OK'}) Super Admin को भेज दिया गया है!`
+          : `Payment successful (₹${totalCost}) & campaign request (${res.broadcast?.broadcast_code || 'Submitted'}) sent to Super Admin!`
       );
       setCampaignTitle('');
       setShowTargetModal(false);
@@ -805,7 +805,7 @@ export default function ClientBookCampaign({
                 >
                   {submitting
                     ? (isHi ? 'प्रोसेस हो रहा है...' : 'Processing...')
-                    : (isHi ? `💳 Cashfree से ₹${requiredCredits.toLocaleString('en-IN')} भरें` : `💳 Pay ₹${requiredCredits.toLocaleString('en-IN')} via Cashfree`)}
+                    : (isHi ? `💳 ₹${requiredCredits.toLocaleString('en-IN')} पेमेंट करें` : `💳 Pay ₹${requiredCredits.toLocaleString('en-IN')} →`)}
                 </button>
               </div>
             </div>

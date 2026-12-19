@@ -43,7 +43,7 @@ export default function PartsApp({ onNavigate }) {
   const partnerSessionUser = getStoredSession('PARTNER')?.user || null;
   const [user, setUser] = useState(() => getSavedPartsUser());
   const [showSellerAuth, setShowSellerAuth] = useState(() => (
-    typeof window !== 'undefined' && window.location.pathname.includes('/parts/seller')
+    typeof window !== 'undefined' && (window.location.pathname.includes('/store/seller') || window.location.pathname.includes('/parts/seller'))
   ));
   const [authMode, setAuthMode] = useState('login'); // login | register
   const [authForm, setAuthForm] = useState({ name: '', mobile: '', password: '', shop_name: '', city: 'Muzaffarpur', area: '' });
@@ -59,12 +59,13 @@ export default function PartsApp({ onNavigate }) {
   const [sellerTab, setSellerTab] = useState(() => {
     if (typeof window === 'undefined') return 'dashboard';
     const p = window.location.pathname.toLowerCase();
-    if (p.includes('/parts/sell')) return 'post';
-    if (p.includes('/parts/market')) return 'market';
-    if (p.includes('/parts/services')) return 'services';
-    if (p.includes('/parts/my')) return 'my';
+    if (p.includes('/store/sell') || p.includes('/parts/sell')) return 'post';
+    if (p.includes('/store/market') || p.includes('/parts/market')) return 'market';
+    if (p.includes('/store/services') || p.includes('/parts/services')) return 'services';
+    if (p.includes('/store/my') || p.includes('/parts/my')) return 'my';
+    if (p.includes('/store/profile')) return 'profile';
     return 'dashboard';
-  }); // dashboard | my | post | market | services
+  }); // dashboard | my | post | market | services | profile
   const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
   const [serviceRequests, setServiceRequests] = useState([]);
   const [postForm, setPostForm] = useState({
@@ -175,7 +176,7 @@ export default function PartsApp({ onNavigate }) {
   function switchSellerTab(nextTab) {
     setSellerTab(nextTab);
     const slug = nextTab === 'post' ? 'sell' : nextTab;
-    const nextPath = slug === 'dashboard' ? '/parts' : `/parts/${slug}`;
+    const nextPath = slug === 'dashboard' ? '/store' : `/store/${slug}`;
     if (typeof window !== 'undefined' && window.location.pathname !== nextPath) {
       window.history.pushState({}, '', nextPath);
     }
@@ -485,7 +486,7 @@ export default function PartsApp({ onNavigate }) {
                 <div style={{ fontSize: 16.5, fontWeight: 900 }}>E-Rickshaw Spare Parts Hub</div>
                 <div style={{ fontSize: 12, color: '#CBD5E1', marginTop: 2 }}>
                   {partnerSessionUser
-                    ? `🛺 Partner: ${partnerSessionUser.name} · Browse & call verified parts sellers`
+                    ? `🛺 Partner: ${partnerSessionUser.name}`
                     : 'Buy genuine E-Rickshaw parts directly from verified city sellers.'}
                 </div>
               </div>
