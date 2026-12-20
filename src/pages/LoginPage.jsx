@@ -5,6 +5,19 @@ import PasswordInput from '../components/PasswordInput';
 import { apiRequest, saveStoredSession, uploadImageFile } from '../lib/api';
 import { savePartnerLang } from '../portals/partner/partnerI18n';
 
+const PARTNER_TYPE_OPTIONS = [
+  { value: 'DRIVER_RIDER_USER', en: 'Driver / Rider / User', hi: 'ड्राइवर / राइडर / यूज़र' },
+  { value: 'TECHNICIAN', en: 'Technician', hi: 'टेक्नीशियन' },
+  { value: 'SERVICE_STATION', en: 'Service Station', hi: 'सर्विस स्टेशन' },
+  { value: 'FINANCER', en: 'Financer', hi: 'फाइनेंसर' },
+  { value: 'INSURANCE', en: 'Insurance', hi: 'इंश्योरेंस' },
+  { value: 'AGENCY', en: 'Agency', hi: 'एजेंसी' },
+  { value: 'MANUFACTURER', en: 'Manufacturer', hi: 'मैन्युफैक्चरर' },
+  { value: 'CHARGING_STATIONS', en: 'Charging Stations', hi: 'चार्जिंग स्टेशन' },
+  { value: 'SELLER', en: 'Seller', hi: 'सेलर' },
+  { value: 'OTHERS', en: 'Others', hi: 'अन्य (Others)' }
+];
+
 const ROLE_META_BY_LANG = {
   en: {
     superadmin: {
@@ -15,7 +28,7 @@ const ROLE_META_BY_LANG = {
       title: 'Super Admin Control Portal',
       subtitle: 'Full platform governance: staff accounts, system settings, audit trail & financial controls.',
       image: '/images/hero-transit-ads.jpg',
-      imageAlt: 'eVijay Ads Super Admin dashboard',
+      imageAlt: 'eVijay Super Admin dashboard',
       badge: 'Platform Super Admin',
       bullets: [
         'Create & manage City Admins, Operations, Finance & Support staff',
@@ -32,7 +45,7 @@ const ROLE_META_BY_LANG = {
       title: 'City Admin Operations Portal',
       subtitle: 'Dedicated city-level operations portal for City Admins & Operations teams.',
       image: '/images/hero-transit-ads.jpg',
-      imageAlt: 'eVijay Ads city fleet operations command',
+      imageAlt: 'eVijay city fleet operations command',
       badge: 'City Admin Panel',
       bullets: [
         'City-scoped E-Rickshaw & Taxi/Cab ad space pricing',
@@ -49,7 +62,7 @@ const ROLE_META_BY_LANG = {
       title: 'State Admin Command Portal',
       subtitle: 'State-wide oversight of all City Admins, Area Managers, partners, and campaigns.',
       image: '/images/hero-transit-ads.jpg',
-      imageAlt: 'eVijay Ads state admin operations',
+      imageAlt: 'eVijay state admin operations',
       badge: 'State Admin Panel',
       bullets: [
         'Manage City Admins & Area Managers across every city in your state',
@@ -66,7 +79,7 @@ const ROLE_META_BY_LANG = {
       title: 'Area Manager Operations Portal',
       subtitle: 'Field & zone operations portal for Area Managers across Muzaffarpur and partner cities.',
       image: '/images/hero-transit-ads.jpg',
-      imageAlt: 'eVijay Ads area manager field operations',
+      imageAlt: 'eVijay area manager field operations',
       badge: 'Area Manager Panel',
       bullets: [
         'Zone-level E-Rickshaw & Taxi partner onboarding & verification',
@@ -100,7 +113,7 @@ const ROLE_META_BY_LANG = {
       title: 'Driver & Fleet Partner App',
       subtitle: 'Manage active vehicle ads, daily earnings wallet & UPI payouts.',
       image: '/images/partner-driver-happy.jpg',
-      imageAlt: 'Happy eVijay Ads driver partner holding earnings app',
+      imageAlt: 'Happy eVijay driver partner holding earnings app',
       badge: 'Driver & Owner App',
       bullets: [
         'Active campaign spotlight & 1-tap "I WANT AN AD" button',
@@ -119,7 +132,7 @@ const ROLE_META_BY_LANG = {
       title: 'सुपर एडमिन कंट्रोल पोर्टल',
       subtitle: 'संपूर्ण प्लेटफ़ॉर्म प्रबंधन: स्टाफ खाते, सिस्टम सेटिंग्स, ऑडिट ट्रेल और वित्तीय नियंत्रण।',
       image: '/images/hero-transit-ads.jpg',
-      imageAlt: 'eVijay Ads सुपर एडमिन कंट्रोल सेंटर',
+      imageAlt: 'eVijay सुपर एडमिन कंट्रोल सेंटर',
       badge: 'प्लेटफ़ॉर्म सुपर एडमिन',
       bullets: [
         'सिटी एडमिन, ऑपरेशंस, फाइनेंस और सपोर्ट स्टाफ बनाएं व प्रबंधित करें',
@@ -136,7 +149,7 @@ const ROLE_META_BY_LANG = {
       title: 'सिटी एडमिन ऑपरेशंस पोर्टल',
       subtitle: 'शहर-वार संचालन के लिए समर्पित सिटी एडमिन और ऑपरेशंस कंट्रोल सेंटर।',
       image: '/images/hero-transit-ads.jpg',
-      imageAlt: 'eVijay Ads सिटी फ्लीट ऑपरेशंस कमांड',
+      imageAlt: 'eVijay सिटी फ्लीट ऑपरेशंस कमांड',
       badge: 'सिटी एडमिन पैनल',
       bullets: [
         'आपके शहर के ई-रिक्शा व टैक्सी/कैब विज्ञापन मूल्य प्रबंधन',
@@ -153,7 +166,7 @@ const ROLE_META_BY_LANG = {
       title: 'स्टेट एडमिन कमांड पोर्टल',
       subtitle: 'आपके राज्य के सभी शहरों, एरिया मैनेजर्स, पार्टनर्स और अभियानों का केंद्रीकृत नियंत्रण।',
       image: '/images/hero-transit-ads.jpg',
-      imageAlt: 'eVijay Ads स्टेट एडमिन कमांड',
+      imageAlt: 'eVijay स्टेट एडमिन कमांड',
       badge: 'स्टेट एडमिन पैनल',
       bullets: [
         'अपने राज्य के सिटी एडमिन और एरिया मैनेजर्स का प्रबंधन',
@@ -170,7 +183,7 @@ const ROLE_META_BY_LANG = {
       title: 'एरिया मैनेजर ऑपरेशंस पोर्टल',
       subtitle: 'मुज़फ़्फ़रपुर और अन्य शहरों के एरिया मैनेजर के लिए समर्पित फील्ड कंट्रोल सेंटर।',
       image: '/images/hero-transit-ads.jpg',
-      imageAlt: 'eVijay Ads एरिया मैनेजर कमांड',
+      imageAlt: 'eVijay एरिया मैनेजर कमांड',
       badge: 'एरिया मैनेजर पैनल',
       bullets: [
         'एरिया-स्तर पर ई-रिक्शा और पार्टनर वेरिफिकेशन',
@@ -204,7 +217,7 @@ const ROLE_META_BY_LANG = {
       title: 'ड्राइवर और फ्लीट पार्टनर ऐप',
       subtitle: 'सक्रिय वाहन विज्ञापन, दैनिक कमाई वॉलेट और UPI निकासी प्रबंधित करें।',
       image: '/images/partner-driver-happy.jpg',
-      imageAlt: 'eVijay Ads ड्राइवर पार्टनर ऐप के साथ खुश ड्राइवर',
+      imageAlt: 'eVijay ड्राइवर पार्टनर ऐप के साथ खुश ड्राइवर',
       badge: 'ड्राइवर और मालिक ऐप',
       bullets: [
         'सक्रिय विज्ञापन जानकारी और 1-टैप "मुझे नया विज्ञापन चाहिए" बटन',
@@ -273,9 +286,13 @@ const LOGIN_UI = {
     showPass: 'Show password',
     hidePass: 'Hide password',
     regPhotoLbl: 'Vehicle Photo',
-    gpsConsent: 'I consent to eVijay Ads GPS route verification during active campaigns to validate daily earnings.',
+    regDriverPhotoLbl: 'Driver / Partner Photo',
+    partnerTypeLbl: 'Partner Type *',
+    gpsConsent: 'I consent to eVijay GPS route verification during active campaigns to validate daily earnings.',
     regSubmit: 'Submit Partner Registration →',
-    regSuccess: (pCode, vCode) => `Registered ${pCode} (${vCode})! Account is PENDING admin approval.`,
+    regSuccess: (pCode, vCode) => vCode
+      ? `Registered ${pCode} (${vCode})! Account is PENDING admin approval.`
+      : `Registered ${pCode}! Account is PENDING admin approval.`,
     orDivider: 'OR',
     googleLoginBtn: 'Continue with Google',
     googleSigningIn: 'Signing in with Google...'
@@ -336,9 +353,13 @@ const LOGIN_UI = {
     showPass: 'पासवर्ड दिखाएं',
     hidePass: 'पासवर्ड छिपाएं',
     regPhotoLbl: 'वाहन की फोटो',
-    gpsConsent: 'मैं दैनिक कमाई सत्यापन के लिए सक्रिय अभियानों के दौरान eVijay Ads GPS रूट सत्यापन की सहमति देता हूँ।',
+    regDriverPhotoLbl: 'ड्राइवर / पार्टनर फोटो',
+    partnerTypeLbl: 'पार्टनर प्रकार *',
+    gpsConsent: 'मैं दैनिक कमाई सत्यापन के लिए सक्रिय अभियानों के दौरान eVijay GPS रूट सत्यापन की सहमति देता हूँ।',
     regSubmit: 'पार्टनर रजिस्ट्रेशन सबमिट करें →',
-    regSuccess: (pCode, vCode) => `पंजीकरण सफल: ${pCode} (${vCode})! एडमिन अनुमोदन लंबित है।`,
+    regSuccess: (pCode, vCode) => vCode
+      ? `पंजीकरण सफल: ${pCode} (${vCode})! एडमिन अनुमोदन लंबित है।`
+      : `पंजीकरण सफल: ${pCode}! एडमिन अनुमोदन लंबित है।`,
     orDivider: 'या',
     googleLoginBtn: 'Google से जारी रखें',
     googleSigningIn: 'Google से लॉगिन हो रहा है...'
@@ -424,6 +445,7 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
 
   const [regConfirm, setRegConfirm] = useState('');
   const [regForm, setRegForm] = useState({
+    partner_type: 'DRIVER_RIDER_USER',
     full_name: '',
     mobile: '',
     city: 'Lucknow',
@@ -432,6 +454,7 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
     registration_number: '',
     payout_method: 'UPI',
     upi_id: '',
+    driver_photo: '',
     vehicle_photo: '',
     vehicle_photo_2: '',
     gps_consent_given: true,
@@ -537,8 +560,17 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
     }
     setLoading(true);
     try {
-      const [photo1Url, photo2Url] = await Promise.all([
-        regForm.vehicle_photo
+      const isDriver = regForm.partner_type === 'DRIVER_RIDER_USER';
+      const [driverPhotoUrl, photo1Url, photo2Url] = await Promise.all([
+        regForm.driver_photo
+          ? uploadImageFile(null, regForm.driver_photo, {
+              category: 'partners',
+              prefix: regForm.mobile || 'partner',
+              onboarding: true,
+              maxSize: 720
+            })
+          : Promise.resolve(''),
+        isDriver && regForm.vehicle_photo
           ? uploadImageFile(null, regForm.vehicle_photo, {
               category: 'vehicles',
               prefix: regForm.registration_number || 'vehicle-1',
@@ -546,7 +578,7 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
               maxSize: 1080
             })
           : Promise.resolve(''),
-        regForm.vehicle_photo_2
+        isDriver && regForm.vehicle_photo_2
           ? uploadImageFile(null, regForm.vehicle_photo_2, {
               category: 'vehicles',
               prefix: `${regForm.registration_number || 'vehicle'}-2`,
@@ -559,11 +591,18 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
         method: 'POST',
         body: {
           ...regForm,
+          registration_number: isDriver ? regForm.registration_number : undefined,
+          driver_photo: driverPhotoUrl || undefined,
           vehicle_photo: photo1Url || undefined,
           vehicle_photo_2: photo2Url || undefined
         },
         skipAuth: true
       });
+      if (res?.accessToken && res?.user) {
+        saveStoredSession('PARTNER', res);
+        onNavigate('/partner');
+        return;
+      }
       setMsg(ui.regSuccess(res.partner_code, res.vehicle_code));
       setMobile(regForm.mobile);
       setRegConfirm('');
@@ -581,8 +620,8 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
       <header className="lp-nav">
         <div className="lp-nav-inner">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }} onClick={() => onNavigate('/')}>
-            <img src="/images/evijay-logo.jpg" alt="eVijay Ads" className="brand-logo-img" />
-            <div style={{ fontWeight: 800, fontSize: 16, color: 'var(--text-strong)', lineHeight: 1.1 }}>eVijay Ads</div>
+            <img src="/images/evijay-logo.jpg" alt="eVijay" className="brand-logo-img" />
+            <div style={{ fontWeight: 800, fontSize: 16, color: 'var(--text-strong)', lineHeight: 1.1 }}>eVijay</div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
             <button
@@ -636,14 +675,14 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
               <div style={{ position: 'relative', borderRadius: 16, overflow: 'hidden', border: '1px solid rgba(245, 162, 143, 0.3)', minHeight: 0 }}>
                 <img
                   src={meta.image === '/images/erickshaw-stepney-ad.jpg' ? '/images/cab-fleet-branding.jpg' : '/images/erickshaw-stepney-ad.jpg'}
-                  alt="eVijay Ads Stepney Branding"
+                  alt="eVijay Stepney Branding"
                   style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                 />
               </div>
               <div style={{ position: 'relative', borderRadius: 16, overflow: 'hidden', border: '1px solid rgba(245, 162, 143, 0.3)', minHeight: 0 }}>
                 <img
                   src={meta.image === '/images/cab-fleet-branding.jpg' ? '/images/partner-driver-happy.jpg' : '/images/cab-fleet-branding.jpg'}
-                  alt="eVijay Ads City Network"
+                  alt="eVijay City Network"
                   style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                 />
               </div>
@@ -670,7 +709,7 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
             }}>
               <img
                 src="/evijay-logo.png"
-                alt="eVijay Ads Logo"
+                alt="eVijay Logo"
                 style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover', display: 'block', background: '#3D1D35' }}
               />
             </div>
@@ -883,6 +922,20 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
                   </>
                 ) : (
                   <form onSubmit={handlePartnerRegister}>
+                    <div className="field">
+                      <label>{ui.partnerTypeLbl}</label>
+                      <select
+                        className="select"
+                        value={regForm.partner_type}
+                        onChange={(e) => setRegForm({ ...regForm, partner_type: e.target.value })}
+                      >
+                        {PARTNER_TYPE_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {lang === 'hi' ? opt.hi : opt.en}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                     <div className="grid-2" style={{ gap: 10 }}>
                       <div className="field">
                         <label>{ui.regNameLbl}</label>
@@ -893,19 +946,21 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
                         <input className="input" required value={regForm.mobile} onChange={(e) => setRegForm({ ...regForm, mobile: e.target.value })} />
                       </div>
                     </div>
-                    <div className="grid-2" style={{ gap: 10 }}>
-                      <div className="field">
-                        <label>{ui.regCatLbl}</label>
-                        <select className="select" value={regForm.vehicle_category} onChange={(e) => setRegForm({ ...regForm, vehicle_category: e.target.value })}>
-                          <option value="E_RICKSHAW">{ui.catRickshaw}</option>
-                          <option value="TAXI_CAB">{ui.catTaxi}</option>
-                        </select>
+                    {regForm.partner_type === 'DRIVER_RIDER_USER' && (
+                      <div className="grid-2" style={{ gap: 10 }}>
+                        <div className="field">
+                          <label>{ui.regCatLbl}</label>
+                          <select className="select" value={regForm.vehicle_category} onChange={(e) => setRegForm({ ...regForm, vehicle_category: e.target.value })}>
+                            <option value="E_RICKSHAW">{ui.catRickshaw}</option>
+                            <option value="TAXI_CAB">{ui.catTaxi}</option>
+                          </select>
+                        </div>
+                        <div className="field">
+                          <label>{ui.regNoLbl}</label>
+                          <input className="input" required style={{ textTransform: 'uppercase' }} placeholder="UP32ER7788" value={regForm.registration_number} onChange={(e) => setRegForm({ ...regForm, registration_number: e.target.value.toUpperCase() })} />
+                        </div>
                       </div>
-                      <div className="field">
-                        <label>{ui.regNoLbl}</label>
-                        <input className="input" required style={{ textTransform: 'uppercase' }} placeholder="UP32ER7788" value={regForm.registration_number} onChange={(e) => setRegForm({ ...regForm, registration_number: e.target.value.toUpperCase() })} />
-                      </div>
-                    </div>
+                    )}
                     <div className="field">
                       <label>{ui.regCityLbl}</label>
                       <input className="input" required value={regForm.city} onChange={(e) => setRegForm({ ...regForm, city: e.target.value })} />
@@ -932,36 +987,52 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
                         />
                       </div>
                     </div>
-                    <div className="grid-2" style={{ gap: 10 }}>
-                      <div className="field">
-                        <label>{ui.regPhotoLbl} 1 *</label>
-                        <input
-                          className="input"
-                          type="file"
-                          accept="image/*"
-                          required
-                          onChange={(e) => {
-                            if (e.target.files?.[0]) {
-                              setRegForm({ ...regForm, vehicle_photo: e.target.files[0] });
-                            }
-                          }}
-                        />
-                      </div>
-                      <div className="field">
-                        <label>{ui.regPhotoLbl} 2 *</label>
-                        <input
-                          className="input"
-                          type="file"
-                          accept="image/*"
-                          required
-                          onChange={(e) => {
-                            if (e.target.files?.[0]) {
-                              setRegForm({ ...regForm, vehicle_photo_2: e.target.files[0] });
-                            }
-                          }}
-                        />
-                      </div>
+                    <div className="field">
+                      <label>{ui.regDriverPhotoLbl} {regForm.partner_type === 'DRIVER_RIDER_USER' ? '*' : ''}</label>
+                      <input
+                        className="input"
+                        type="file"
+                        accept="image/*"
+                        required={regForm.partner_type === 'DRIVER_RIDER_USER'}
+                        onChange={(e) => {
+                          if (e.target.files?.[0]) {
+                            setRegForm({ ...regForm, driver_photo: e.target.files[0] });
+                          }
+                        }}
+                      />
                     </div>
+                    {regForm.partner_type === 'DRIVER_RIDER_USER' && (
+                      <div className="grid-2" style={{ gap: 10 }}>
+                        <div className="field">
+                          <label>{ui.regPhotoLbl} 1 *</label>
+                          <input
+                            className="input"
+                            type="file"
+                            accept="image/*"
+                            required
+                            onChange={(e) => {
+                              if (e.target.files?.[0]) {
+                                setRegForm({ ...regForm, vehicle_photo: e.target.files[0] });
+                              }
+                            }}
+                          />
+                        </div>
+                        <div className="field">
+                          <label>{ui.regPhotoLbl} 2 *</label>
+                          <input
+                            className="input"
+                            type="file"
+                            accept="image/*"
+                            required
+                            onChange={(e) => {
+                              if (e.target.files?.[0]) {
+                                setRegForm({ ...regForm, vehicle_photo_2: e.target.files[0] });
+                              }
+                            }}
+                          />
+                        </div>
+                      </div>
+                    )}
                     <button type="submit" className="btn btn-mauve" style={{ width: '100%', padding: 12, fontSize: 14 }} disabled={loading}>
                       {loading ? ui.submitting : ui.regSubmit}
                     </button>

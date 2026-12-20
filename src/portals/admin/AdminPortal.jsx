@@ -299,9 +299,9 @@ export default function AdminPortal({ onSwitchPortal, portalMode = 'admin', part
       )}
       <aside className={`sidebar${mobileNavOpen ? ' is-mobile-open' : ''}`}>
           <div className="sidebar-brand">
-            <img src="/images/evijay-logo.jpg" alt="eVijay Ads" className="brand-logo-img" />
+            <img src="/images/evijay-logo.jpg" alt="eVijay" className="brand-logo-img" />
             <div style={{ minWidth: 0, flex: 1 }}>
-              <div className="sidebar-brand-title">eVijay Ads</div>
+              <div className="sidebar-brand-title">eVijay</div>
               <div className="sidebar-brand-sub">
                 {isSuperAdminPortal
                   ? 'Super Admin Control'

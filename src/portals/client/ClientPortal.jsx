@@ -22,7 +22,12 @@ import { startClientCashfreePayment } from '../../utils/cashfree';
 export default function ClientPortal({ onSwitchPortal }) {
   const [session, setSession] = useState(() => getStoredSession('CLIENT'));
 
-  const [tab, setTab] = useState('home'); // home | map | campaigns | billing | requests | campaign-detail | activity-detail | activity-list | map-vehicles
+  const [tab, setTab] = useState(() => {
+    if (typeof window === 'undefined') return 'home';
+    const qTab = new URLSearchParams(window.location.search).get('tab');
+    const allowed = ['home', 'book', 'credit', 'reports', 'campaigns', 'map', 'billing', 'requests', 'profile'];
+    return allowed.includes(qTab) ? qTab : 'home';
+  }); // home | map | campaigns | billing | requests | campaign-detail | activity-detail | activity-list | map-vehicles
   const [selectedOverviewCampaign, setSelectedOverviewCampaign] = useState(null);
   const [selectedOverviewActivity, setSelectedOverviewActivity] = useState(null);
   const [detailBackTab, setDetailBackTab] = useState('home');
@@ -82,6 +87,35 @@ export default function ClientPortal({ onSwitchPortal }) {
       setError(err.message);
     }
   }, [session, searchFilter]);
+
+  useEffect(() => {
+    if (!session || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const cfOrderId = params.get('cf_order_id');
+    if (!cfOrderId) return;
+    let active = true;
+    params.delete('cf_order_id');
+    const nextSearch = params.toString();
+    const cleanUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+    window.history.replaceState({}, '', cleanUrl);
+
+    apiRequest('CLIENT', '/api/client/cashfree/verify', {
+      method: 'POST',
+      body: { order_id: cfOrderId }
+    })
+      .then((res) => {
+        if (!active) return;
+        if (Number(res?.wallet_amount || 0) > 0) {
+          setConvertAmt(String(res.wallet_amount));
+        }
+        setMsg(lang === 'hi' ? 'भुगतान सफलतापूर्वक पूरा हुआ!' : 'Payment verified successfully!');
+        loadClientWorkspace();
+      })
+      .catch((err) => {
+        if (active) setError(err.message);
+      });
+    return () => { active = false; };
+  }, [session, lang, loadClientWorkspace]);
 
   useEffect(() => {
     if (!session) return;
@@ -218,7 +252,7 @@ export default function ClientPortal({ onSwitchPortal }) {
     setError('');
     try {
       await apiRequest('CLIENT', '/api/client/requests', { method: 'POST', body: reqForm });
-      setMsg('Request submitted to eVijay Ads team.');
+      setMsg('Request submitted to eVijay team.');
       setReqForm({ category: 'ASSIGNMENT_REQUEST', subject: '', description: '' });
       loadClientWorkspace();
     } catch (err) {
@@ -235,7 +269,8 @@ export default function ClientPortal({ onSwitchPortal }) {
       const res = await startClientCashfreePayment({
         purpose: 'WALLET_ADD',
         amount: Number(addAmt),
-        title: lang === 'hi' ? 'वॉलेट में पैसे जोड़ें' : 'Add Money to Wallet'
+        title: lang === 'hi' ? 'वॉलेट में पैसे जोड़ें' : 'Add Money to Wallet',
+        returnTab: 'credit'
       });
       setConvertAmt(String(res.wallet_amount));
       setMsg(
@@ -260,7 +295,8 @@ export default function ClientPortal({ onSwitchPortal }) {
         purpose: 'INVOICE_PAY',
         amount: Number(inv.outstanding_balance || inv.total_amount),
         invoice_id: inv.id,
-        title: `Pay Invoice ${inv.invoice_number}`
+        title: `Pay Invoice ${inv.invoice_number}`,
+        returnTab: 'billing'
       });
       setMsg(`Invoice ${inv.invoice_number} paid successfully!`);
       loadClientWorkspace();

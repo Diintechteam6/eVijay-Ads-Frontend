@@ -1,5 +1,5 @@
 export const APP_ENV = {
-  appName: (import.meta.env.VITE_APP_NAME || 'eVijay Ads').trim(),
+  appName: (import.meta.env.VITE_APP_NAME || 'eVijay').trim(),
   appTagline: (import.meta.env.VITE_APP_TAGLINE || 'Every Ride, A Moving Advertisement.').trim(),
   apiBaseUrl: (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, ''),
   supportPhone: (import.meta.env.VITE_DEFAULT_SUPPORT_PHONE || '+91-9876543210').trim(),

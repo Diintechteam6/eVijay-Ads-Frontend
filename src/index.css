@@ -1053,7 +1053,7 @@ body:has(.portal-shell)::-webkit-scrollbar {
     padding: 20px 24px;
   }
   .partner-kpi-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 14px;
   }
   .partner-two-col {
@@ -2607,7 +2607,7 @@ body:has(.portal-shell)::-webkit-scrollbar {
   }
 }
 
-/* Preloader / Splash Screen matching eVijay Ads mauve & coral theme */
+/* Preloader / Splash Screen matching eVijay mauve & coral theme */
 .lp-preloader {
   position: fixed;
   inset: 0;
@@ -3976,7 +3976,7 @@ body:has(.portal-shell)::-webkit-scrollbar {
   .lp-faq-answer {
     animation: none !important;
   }
-  /* Preloader / Splash Screen matching eVijay Ads mauve & coral theme */
+  /* Preloader / Splash Screen matching eVijay mauve & coral theme */
 .lp-preloader {
   position: fixed;
   inset: 0;
@@ -4516,16 +4516,22 @@ body:has(.portal-shell)::-webkit-scrollbar {
   flex-shrink: 0;
 }
 
-.partner-pwa-btn {
+.partner-pwa-card .partner-pwa-btn {
   background: linear-gradient(135deg, #542B4B 0%, #E86F52 100%);
-  border-color: #542B4B;
+  border: 1px solid #542B4B;
   color: #ffffff;
-  font-weight: 800;
+  font-weight: 700;
   border-radius: 999px;
-  padding: 3px 8px;
-  font-size: 10px;
-  line-height: 1.15;
+  padding: 2px 7px;
+  font-size: 9px;
+  line-height: 1;
+  min-height: 18px;
+  height: 18px;
   white-space: nowrap;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .partner-pwa-close {
@@ -4559,6 +4565,7 @@ body:has(.portal-shell)::-webkit-scrollbar {
   .partner-pwa-float {
     left: 0;
     right: 0;
+    justify-content: flex-end;
     padding: 0 8px;
     bottom: calc(60px + env(safe-area-inset-bottom));
   }
@@ -4568,33 +4575,36 @@ body:has(.portal-shell)::-webkit-scrollbar {
   .partner-pwa-card {
     width: fit-content;
     max-width: calc(100vw - 16px);
+    margin: 0;
     border-radius: 10px;
-    padding: 4px 7px;
+    padding: 3px 6px;
     gap: 3px;
     box-shadow: 0 6px 18px rgba(84, 43, 75, 0.2);
   }
   .partner-pwa-row {
-    gap: 5px;
+    gap: 4px;
   }
   .partner-pwa-info {
     gap: 4px;
   }
   .partner-pwa-logo {
-    width: 20px;
-    height: 20px;
+    width: 18px;
+    height: 18px;
   }
   .partner-pwa-title {
-    font-size: 10px;
+    font-size: 9.5px;
     line-height: 1.1;
   }
-  .partner-pwa-btn {
-    padding: 3px 7px;
-    font-size: 9.5px;
+  .partner-pwa-card .partner-pwa-btn {
+    padding: 1px 6px;
+    font-size: 8.5px;
+    min-height: 16px;
+    height: 16px;
   }
   .partner-pwa-close {
-    width: 17px;
-    height: 17px;
-    font-size: 8.5px;
+    width: 16px;
+    height: 16px;
+    font-size: 8px;
   }
 }
 
@@ -6176,5 +6186,48 @@ body:has(.portal-shell)::-webkit-scrollbar {
 
   .parts-controls-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.partner-header-pill {
+  min-height: 30px;
+  padding: 5px 8px;
+  font-size: 10.5px;
+}
+
+@media (min-width: 768px) {
+  .partner-header-pill {
+    min-height: 40px;
+    padding: 8px 14px;
+    font-size: 12.5px;
+  }
+}
+
+.parts-fab-sell {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 48;
+  border: 1.5px solid #0F172A;
+  background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%);
+  color: #0F172A;
+  border-radius: 999px;
+  padding: 6px 11px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.22);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .parts-fab-sell {
+    right: 12px;
+    bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+    padding: 5px 10px;
+    font-size: 10.5px;
   }
 }

@@ -461,7 +461,7 @@ export default function LandingPage() {
                 <rect x="22" y="16" width="22" height="14" rx="3" fill="#FCE8E2" />
                 <rect x="48" y="16" width="20" height="14" rx="3" fill="#FCE8E2" />
                 <rect x="22" y="33" width="52" height="12" rx="3" fill="#E87963" />
-                <text x="48" y="41" textAnchor="middle" fill="#FFFFFF" fontSize="6.5" fontWeight="800">eVijay Ads</text>
+                <text x="48" y="41" textAnchor="middle" fill="#FFFFFF" fontSize="6.5" fontWeight="800">eVijay</text>
                 <circle cx="88" cy="36" r="3.5" fill="#FACC15" />
                 <g className="lp-wheel" style={{ transformOrigin: '28px 52px' }}>
                   <circle cx="28" cy="52" r="8" fill="#1E293B" stroke="#E2E8F0" strokeWidth="2.2" />
@@ -536,7 +536,7 @@ export default function LandingPage() {
               <div className="lp-hero-img-frame">
                 <img
                   src="/images/hero-transit-ads.jpg"
-                  alt="eVijay Ads branded E-Rickshaw and Taxi Cab fleet cruising a modern Indian boulevard"
+                  alt="eVijay branded E-Rickshaw and Taxi Cab fleet cruising a modern Indian boulevard"
                   className="lp-hero-img"
                 />
               </div>
@@ -598,13 +598,13 @@ export default function LandingPage() {
         <div className="lp-container">
           <div className="lp-fleet-trio">
             <div className="lp-fleet-trio-card lp-fleet-left">
-              <img src="/images/erickshaw-left.jpg" alt="eVijay Ads E-Rickshaw Left Side Banner" loading="lazy" />
+              <img src="/images/erickshaw-left.jpg" alt="eVijay E-Rickshaw Left Side Banner" loading="lazy" />
             </div>
             <div className="lp-fleet-trio-card center lp-fleet-center">
-              <img src="/images/erickshaw-front.jpg" alt="eVijay Ads E-Rickshaw Front View" loading="lazy" />
+              <img src="/images/erickshaw-front.jpg" alt="eVijay E-Rickshaw Front View" loading="lazy" />
             </div>
             <div className="lp-fleet-trio-card lp-fleet-right">
-              <img src="/images/erickshaw-right.jpg" alt="eVijay Ads E-Rickshaw Rear & Side Panel" loading="lazy" />
+              <img src="/images/erickshaw-right.jpg" alt="eVijay E-Rickshaw Rear & Side Panel" loading="lazy" />
             </div>
           </div>
         </div>

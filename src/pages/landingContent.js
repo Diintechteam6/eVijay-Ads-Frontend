@@ -131,7 +131,7 @@ export const LANDING_CONTENT = {
           title: 'City-Wide Multi-Zone Fleet',
           subtitle: 'Combine E-Rickshaws for lanes and Taxi Cabs for main roads in one campaign.',
           image: '/images/hero-transit-ads.jpg',
-          imageAlt: 'eVijay Ads synchronized E-Rickshaw and city cab outdoor advertising fleet',
+          imageAlt: 'eVijay synchronized E-Rickshaw and city cab outdoor advertising fleet',
           rateRange: 'Custom City Packages',
           dailyReach: '50,000 – 500,000+ Daily Reach',
           coverage: 'Muzaffarpur, Varanasi, Lucknow, Delhi NCR & more',
@@ -148,7 +148,7 @@ export const LANDING_CONTENT = {
           title: 'Driver Partner Network',
           subtitle: 'Drivers earn daily ad rent on their normal routes with verified brand covers.',
           image: '/images/partner-driver-happy.jpg',
-          imageAlt: 'Smiling eVijay Ads driver partner with electric rickshaw',
+          imageAlt: 'Smiling eVijay driver partner with electric rickshaw',
           rateRange: '₹75 – ₹180 / day Driver Payout',
           dailyReach: 'Direct UPI & Bank Payouts',
           coverage: 'Works on Any Android Smartphone',
@@ -196,7 +196,7 @@ export const LANDING_CONTENT = {
     },
     howSection: {
       kicker: 'Workflow',
-      title: 'How eVijay Ads Works',
+      title: 'How eVijay Works',
       subtitle: 'Switch between Brand and Driver steps.',
       advertiserTab: 'For Brands & Advertisers',
       partnerTab: 'For Driver Partners',
@@ -253,7 +253,7 @@ export const LANDING_CONTENT = {
       items: [
         {
           image: '/images/partner-driver-happy.jpg',
-          alt: 'Driver partner earning steady monthly income with eVijay Ads',
+          alt: 'Driver partner earning steady monthly income with eVijay',
           badge: 'Driver Story • Lucknow',
           badgeClass: 'badge-green',
           borderColor: 'var(--secondary-peach)',
@@ -283,13 +283,13 @@ export const LANDING_CONTENT = {
         },
         {
           image: '/images/hero-transit-ads.jpg',
-          alt: 'Synchronized eVijay Ads multi-vehicle urban transit network',
+          alt: 'Synchronized eVijay multi-vehicle urban transit network',
           badge: 'Multi-City Fleet • 10+ Cities',
           badgeClass: 'badge-amber',
           borderColor: 'var(--primary-mauve)',
           quote:
             '"Combining E-Rickshaw neighborhood reach with Taxi/Cab arterial presence delivered 3.2x stronger brand recall vs static hoardings."',
-          author: 'eVijay Ads Fleet Operations'
+          author: 'eVijay Fleet Operations'
         }
       ]
     },
@@ -311,7 +311,7 @@ export const LANDING_CONTENT = {
         },
         {
           q: 'Can brands run campaigns across multiple cities and vehicle types together?',
-          a: 'Yes! eVijay Ads supports city-wise pricing for both E-Rickshaws (Stepney Cover, Side Panels, Roof Hood) and Taxi/Cabs (Side Doors, Rear Glass, Roof Topper) from one unified network.'
+          a: 'Yes! eVijay supports city-wise pricing for both E-Rickshaws (Stepney Cover, Side Panels, Roof Hood) and Taxi/Cabs (Side Doors, Rear Glass, Roof Topper) from one unified network.'
         }
       ]
     },

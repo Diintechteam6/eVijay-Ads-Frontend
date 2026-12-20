@@ -88,8 +88,8 @@ export default function PartnerInstallPopup({ isAuth = false, lang = 'en', strin
             <div className="partner-pwa-title">{copy.pwaTitle}</div>
           </div>
           <div className="partner-pwa-actions">
-            <button type="button" className="btn btn-sm partner-pwa-btn" onClick={handleInstallAppClick}>
-              📲 {copy.pwaInstallBtn}
+            <button type="button" className="partner-pwa-btn" onClick={handleInstallAppClick}>
+              {copy.pwaInstallBtn}
             </button>
             <button type="button" aria-label="Close" className="partner-pwa-close" onClick={handleDismiss}>
               ✕

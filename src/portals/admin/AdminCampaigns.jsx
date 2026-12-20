@@ -1045,7 +1045,7 @@ export default function AdminCampaigns() {
               </div>
               <div className="field">
                 <label>Installation Hub / Address *</label>
-                <input className="input" required value={scheduleForm.install_location} onChange={(e) => setScheduleForm({ ...scheduleForm, install_location: e.target.value })} placeholder="e.g. eVijay Ads Hub, Near Motijheel Gate, Muzaffarpur" />
+                <input className="input" required value={scheduleForm.install_location} onChange={(e) => setScheduleForm({ ...scheduleForm, install_location: e.target.value })} placeholder="e.g. eVijay Hub, Near Motijheel Gate, Muzaffarpur" />
               </div>
               <div className="field">
                 <label>Additional Instructions (Optional)</label>

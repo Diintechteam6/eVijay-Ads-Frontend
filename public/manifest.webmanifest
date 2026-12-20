@@ -1,7 +1,7 @@
 {
   "name": "eVijay Partner — Vehicle Ads & Earnings",
   "short_name": "eVijay",
-  "description": "eVijay Ads Driver & Vehicle Partner App — Live Ad Campaigns, Wallet Withdrawals, GPS Tracking & e-Rickshaw Marketplace",
+  "description": "eVijay Driver & Vehicle Partner App — Live Ad Campaigns, Wallet Withdrawals, GPS Tracking & e-Rickshaw Marketplace",
   "start_url": "/partner",
   "scope": "/",
   "display": "standalone",

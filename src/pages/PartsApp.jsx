@@ -651,13 +651,7 @@ export default function PartsApp({ onNavigate }) {
                         Seller Dashboard · {user.city}
                       </div>
                       <div style={{ fontSize: 12, color: '#CBD5E1', marginTop: 3 }}>
-                        Manage your E-Rickshaw spare parts inventory, orders & nearby driver service requests.
                       </div>
-                    </div>
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                      <button type="button" onClick={() => switchSellerTab('post')} style={{ border: 'none', background: '#F59E0B', color: '#0F172A', borderRadius: 9, padding: '8px 14px', fontSize: 12.5, fontWeight: 800, cursor: 'pointer' }}>
-                        + Sell New Part
-                      </button>
                     </div>
                   </div>
 
@@ -750,7 +744,7 @@ export default function PartsApp({ onNavigate }) {
                       <span className="badge badge-amber" style={{ fontSize: 10.5, marginTop: 2 }}>Parts Seller · {user.city}</span>
                     </div>
                   </div>
-                  <button type="button" className="btn btn-sm" onClick={() => switchSellerTab('dashboard')}>← Back to Dashboard</button>
+                  <button type="button" className="btn btn-sm" onClick={() => switchSellerTab('dashboard')}>← Back</button>
                 </div>
 
                 <div className="parts-seller-two-col">
@@ -782,12 +776,8 @@ export default function PartsApp({ onNavigate }) {
             {/* Seller Area Partner Service Requests */}
             {user.role === 'SELLER' && sellerTab === 'services' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <div style={{ background: '#FFFFFF', borderRadius: 14, border: '1px solid #E2E8F0', padding: '10px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                  <div>
-                    <strong style={{ fontSize: 13.5, color: '#0F172A' }}>Partner Service Requests in {user.area ? `${user.area}, ` : ''}{user.city}</strong>
-                    <div style={{ fontSize: 11.5, color: '#64748B' }}>Nearby E-Rickshaw drivers who need repair or maintenance.</div>
-                  </div>
-                  <button type="button" className="btn btn-sm" onClick={loadServiceRequests}>Refresh</button>
+                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                  <button type="button" className="btn btn-sm" onClick={loadServiceRequests}>↻ Refresh</button>
                 </div>
                 {serviceRequests.length === 0 ? (
                   <div style={{ background: '#FFFFFF', borderRadius: 14, padding: 24, textAlign: 'center', color: '#64748B' }}>
@@ -1107,6 +1097,16 @@ export default function PartsApp({ onNavigate }) {
         </div>
       </main>
       </div>
+
+      {user?.role === 'SELLER' && sellerTab !== 'post' && (
+        <button
+          type="button"
+          className="parts-fab-sell"
+          onClick={() => switchSellerTab('post')}
+        >
+          + Sell New Part
+        </button>
+      )}
 
       {user?.role === 'SELLER' && (
         <nav className="parts-seller-bottom-nav" aria-label="Seller Navigation">

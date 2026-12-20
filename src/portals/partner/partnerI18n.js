@@ -135,8 +135,8 @@ export function getHelpOptions(lang = 'hi') {
   return [
     { id: 'breakdown', label: isEn ? 'Vehicle Breakdown' : 'गाड़ी बंद हो गई', category: 'VEHICLE_MAINTENANCE', bg: '#fee2e2', iconColor: '#1d4ed8' },
     { id: 'puncture', label: isEn ? 'Tyre Puncture' : 'टायर पंचर', category: 'VEHICLE_MAINTENANCE', bg: '#f1f5f9', iconColor: '#0f172a' },
-    { id: 'battery', label: isEn ? 'Battery Not Working' : 'बैटरी काम नहीं कर रही', category: 'GPS_ISSUE', bg: '#fef3c7', iconColor: '#d97706' },
-    { id: 'other', label: isEn ? 'Other Issue' : 'अन्य समस्या', category: 'OTHER', bg: '#e0f2fe', iconColor: '#0369a1' }
+    { id: 'battery', label: isEn ? 'Battery Not Working' : 'बैटरी काम नहीं कर रही', category: 'VEHICLE_MAINTENANCE', bg: '#fef3c7', iconColor: '#d97706' },
+    { id: 'other', label: isEn ? 'Other Issue' : 'अन्य समस्या', category: 'VEHICLE_MAINTENANCE', bg: '#e0f2fe', iconColor: '#0369a1' }
   ];
 }
 
@@ -208,6 +208,7 @@ export function getAssignmentBadgeMeta(status, lang = 'hi') {
   const labels = {
     RUNNING: { hi: 'चल रहा है', en: 'RUNNING' },
     ACTIVE: { hi: 'सक्रिय', en: 'ACTIVE' },
+    SCHEDULED: { hi: 'शेड्यूल्ड', en: 'SCHEDULED' },
     PAUSED: { hi: 'रोका गया', en: 'PAUSED' },
     COMPLETED: { hi: 'पूर्ण', en: 'COMPLETED' },
     STOPPED: { hi: 'बंद', en: 'STOPPED' },
@@ -216,7 +217,7 @@ export function getAssignmentBadgeMeta(status, lang = 'hi') {
   const s = String(status || 'STOPPED');
   let cls = 'badge-red';
   if (s === 'RUNNING' || s === 'ACTIVE') cls = 'badge-green';
-  else if (s === 'PAUSED') cls = 'badge-amber';
+  else if (s === 'PAUSED' || s === 'SCHEDULED') cls = 'badge-amber';
   else if (s === 'COMPLETED') cls = 'badge-blue';
   return { cls, label: labels[s]?.[lang] || s };
 }
@@ -287,7 +288,7 @@ export function getPartnerStrings(lang = 'hi') {
       regDriverPhotoLbl: 'Driver / Profile Photo',
       regPassCreateLbl: 'Create Password *',
       regPassCreatePh: 'Create login password',
-      gpsConsentText: 'I consent to eVijay Ads live background GPS tracking during active vehicle ad campaigns.',
+      gpsConsentText: 'I consent to eVijay live background GPS tracking during active vehicle ad campaigns.',
       submitApprovalBtn: 'Submit for Admin Approval',
       otpSentMsg: (m) => `OTP sent to ${m}`,
       registeredMsg: (p, v) => `Registered ${p} (${v})! Account is PENDING admin approval.`,
@@ -298,7 +299,7 @@ export function getPartnerStrings(lang = 'hi') {
         ads: 'Advertisements (Ad)',
         help: 'Instant Help',
         services: 'Services',
-        buysell: 'Buy / Sell',
+        buysell: 'Store',
         buy: 'Buy Vehicle',
         sell: 'Sell Vehicle',
         vehicle: 'My Vehicle & Live GPS',
@@ -319,7 +320,7 @@ export function getPartnerStrings(lang = 'hi') {
       tileHelpSub: '',
       tileServices: 'Vehicle Service',
       tileAdEarnings: 'Ad Earnings',
-      tileBuySell: 'Buy / Sell',
+      tileBuySell: 'Store',
       thisMonthEarning: 'This Month Earnings',
       availShort: 'Available',
       myVehicleTitle: 'My Vehicle',
@@ -414,7 +415,7 @@ export function getPartnerStrings(lang = 'hi') {
       serviceSubject: (city, names) => `Service Booking (${city}): ${names}`,
       serviceDesc: (city) => `Booked via Partner App services screen for ${city}`,
 
-      // Buy / Sell
+      // Store
       marketHubTitle: 'e-Rickshaw & Cab Marketplace',
       marketHubSub: 'Direct buying and selling of new & used vehicles',
       buyCardTitle: 'Buy Vehicle',
@@ -524,7 +525,7 @@ export function getPartnerStrings(lang = 'hi') {
       navAd: 'Ad',
       navHelp: 'Help',
       navServices: 'Services',
-      navBuySell: 'Buy/Sell',
+      navBuySell: 'Store',
       drawerVehicle: 'My Vehicle',
       drawerEarnings: 'My Earnings (Ad)',
       drawerBookings: 'Service',
@@ -601,7 +602,7 @@ export function getPartnerStrings(lang = 'hi') {
     regDriverPhotoLbl: 'ड्राइवर / प्रोफ़ाइल फोटो',
     regPassCreateLbl: 'पासवर्ड बनाएं *',
     regPassCreatePh: 'लॉगिन पासवर्ड दर्ज करें',
-    gpsConsentText: 'मैं सक्रिय विज्ञापन अभियान के दौरान eVijay Ads द्वारा गाड़ी की लाइव GPS लोकेशन साझा करने की सहमति देता हूँ।',
+    gpsConsentText: 'मैं सक्रिय विज्ञापन अभियान के दौरान eVijay द्वारा गाड़ी की लाइव GPS लोकेशन साझा करने की सहमति देता हूँ।',
     submitApprovalBtn: 'एडमिन स्वीकृति के लिए सबमिट करें',
     otpSentMsg: (m) => `${m} पर OTP भेजा गया है`,
     registeredMsg: (p, v) => `पंजीकरण सफल (${p} · ${v})! खाता एडमिन स्वीकृति के लिए लंबित है।`,

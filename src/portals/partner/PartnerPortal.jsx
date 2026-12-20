@@ -7,7 +7,6 @@ import {
   clearStoredSession,
   compressImageToDataUrl,
   formatCurrency,
-  formatDate,
   formatDateTime,
   getStoredSession,
   saveStoredSession
@@ -33,6 +32,19 @@ import {
   savePartnerLang
 } from './partnerI18n';
 import GoogleSignInButton from '../../components/GoogleSignInButton';
+
+const PARTNER_TYPE_LABELS = {
+  DRIVER_RIDER_USER: { en: 'Driver / Rider / User', hi: 'ड्राइवर / राइडर / यूज़र' },
+  TECHNICIAN: { en: 'Technician', hi: 'टेक्नीशियन' },
+  SERVICE_STATION: { en: 'Service Station', hi: 'सर्विस स्टेशन' },
+  FINANCER: { en: 'Financer', hi: 'फाइनेंसर' },
+  INSURANCE: { en: 'Insurance', hi: 'इंश्योरेंस' },
+  AGENCY: { en: 'Agency', hi: 'एजेंसी' },
+  MANUFACTURER: { en: 'Manufacturer', hi: 'मैन्युफैक्चरर' },
+  CHARGING_STATIONS: { en: 'Charging Stations', hi: 'चार्जिंग स्टेशन' },
+  SELLER: { en: 'Seller', hi: 'सेलर' },
+  OTHERS: { en: 'Others', hi: 'अन्य' }
+};
 
 function PartnerApprovalBadge({ status, lang }) {
   const { cls, label } = getApprovalBadgeMeta(status, lang);
@@ -192,6 +204,7 @@ export default function PartnerPortal({ onSwitchPortal }) {
   const [unreadCount, setUnreadCount] = useState(0);
 
   const [regForm, setRegForm] = useState({
+    partner_type: 'DRIVER_RIDER_USER',
     full_name: '',
     mobile: '',
     city: 'Lucknow',
@@ -220,6 +233,10 @@ export default function PartnerPortal({ onSwitchPortal }) {
   const [locationForm, setLocationForm] = useState({ city: '', operating_zone: '' });
   const [savingLocation, setSavingLocation] = useState(false);
   const [payoutKycOpen, setPayoutKycOpen] = useState(false);
+  const [withdrawHistoryModalOpen, setWithdrawHistoryModalOpen] = useState(false);
+  const [adRequestFormOpen, setAdRequestFormOpen] = useState(false);
+  const [adRequestNote, setAdRequestNote] = useState('');
+  const [nowTs] = useState(() => Date.now());
   const [payoutKycForm, setPayoutKycForm] = useState({
     upi_id: '',
     bank_account_name: '',
@@ -236,7 +253,8 @@ export default function PartnerPortal({ onSwitchPortal }) {
   const [broadcasts, setBroadcasts] = useState([]);
 
   // Help / Services / Wallet / Marketplace state
-  const [ticketForm, setTicketForm] = useState({ category: 'DAMAGED_COVER', subject: '', description: '' });
+  const [ticketForm, setTicketForm] = useState({ category: 'VEHICLE_MAINTENANCE', subject: '', description: '' });
+  const [otherHelpOpen, setOtherHelpOpen] = useState(false);
   const [selectedServiceIds, setSelectedServiceIds] = useState(['general']);
   const [serviceNote, setServiceNote] = useState('');
   const [withdrawForm, setWithdrawForm] = useState({ amount: '', payout_method: 'UPI', notes: '' });
@@ -300,18 +318,18 @@ export default function PartnerPortal({ onSwitchPortal }) {
     try {
       setError('');
       const [a, e, p, t, m, br, nt] = await Promise.all([
-        apiRequest('PARTNER', '/api/partner/ads'),
-        apiRequest('PARTNER', '/api/partner/earnings'),
-        apiRequest('PARTNER', '/api/partner/profile'),
-        apiRequest('PARTNER', '/api/partner/tickets'),
+        apiRequest('PARTNER', '/api/partner/ads').catch(() => null),
+        apiRequest('PARTNER', '/api/partner/earnings').catch(() => null),
+        apiRequest('PARTNER', '/api/partner/profile').catch(() => null),
+        apiRequest('PARTNER', '/api/partner/tickets').catch(() => null),
         apiRequest('PARTNER', '/api/partner/marketplace').catch(() => ({ listings: [] })),
         apiRequest('PARTNER', '/api/partner/broadcasts').catch(() => ({ broadcasts: [] })),
         apiRequest('PARTNER', '/api/notifications').catch(() => ({ notifications: [], unread_count: 0 }))
       ]);
-      setAdsData(a);
-      setEarningsData(e);
-      setProfileData(p);
-      setTicketsData(t);
+      setAdsData(a || { current_ad: null, previous_ads: [], ui_state: {} });
+      if (e) setEarningsData(e);
+      if (p) setProfileData(p);
+      if (t) setTicketsData(t);
       setBackendListings(m?.listings || []);
       setBroadcasts(br?.broadcasts || []);
       setNotifications(nt?.notifications || []);
@@ -325,19 +343,19 @@ export default function PartnerPortal({ onSwitchPortal }) {
     if (!session) return;
     let active = true;
     Promise.all([
-      apiRequest('PARTNER', '/api/partner/ads'),
-      apiRequest('PARTNER', '/api/partner/earnings'),
-      apiRequest('PARTNER', '/api/partner/profile'),
-      apiRequest('PARTNER', '/api/partner/tickets'),
+      apiRequest('PARTNER', '/api/partner/ads').catch(() => null),
+      apiRequest('PARTNER', '/api/partner/earnings').catch(() => null),
+      apiRequest('PARTNER', '/api/partner/profile').catch(() => null),
+      apiRequest('PARTNER', '/api/partner/tickets').catch(() => null),
       apiRequest('PARTNER', '/api/partner/marketplace').catch(() => ({ listings: [] })),
       apiRequest('PARTNER', '/api/partner/broadcasts').catch(() => ({ broadcasts: [] })),
       apiRequest('PARTNER', '/api/notifications').catch(() => ({ notifications: [], unread_count: 0 }))
     ]).then(([a, e, p, t, m, br, nt]) => {
       if (!active) return;
-      setAdsData(a);
-      setEarningsData(e);
-      setProfileData(p);
-      setTicketsData(t);
+      setAdsData(a || { current_ad: null, previous_ads: [], ui_state: {} });
+      if (e) setEarningsData(e);
+      if (p) setProfileData(p);
+      if (t) setTicketsData(t);
       setBackendListings(m?.listings || []);
       setBroadcasts(br?.broadcasts || []);
       setNotifications(nt?.notifications || []);
@@ -518,9 +536,17 @@ export default function PartnerPortal({ onSwitchPortal }) {
     try {
       const res = await apiRequest(null, '/api/auth/partner/register', {
         method: 'POST',
-        body: regForm,
+        body: {
+          ...regForm,
+          registration_number: regForm.partner_type === 'DRIVER_RIDER_USER' ? regForm.registration_number : undefined
+        },
         skipAuth: true
       });
+      if (res?.accessToken && res?.user) {
+        saveStoredSession('PARTNER', res);
+        setSession(res);
+        return;
+      }
       setAuthMsg(t.registeredMsg(res.partner_code, res.vehicle_code));
       setMobile(regForm.mobile);
       setAuthView('login');
@@ -657,15 +683,20 @@ export default function PartnerPortal({ onSwitchPortal }) {
     setSession(null);
   }
 
-  async function handleRedButtonTap() {
+  async function handleRedButtonTap(customNotes = '') {
     setError('');
     setMsg('');
+    const noteText = typeof customNotes === 'string' && customNotes.trim()
+      ? customNotes.trim()
+      : 'Partner requested new ad via Partner Mobile App.';
     try {
       const res = await apiRequest('PARTNER', '/api/partner/ad-request', {
         method: 'POST',
-        body: { notes: 'Partner requested new ad via Partner Mobile App.' }
+        body: { notes: noteText }
       });
       setMsg(lang === 'hi' && res.message && /[\u0900-\u097F]/.test(res.message) ? res.message : t.adReqOk);
+      setAdRequestNote('');
+      setAdRequestFormOpen(false);
       loadPartnerData();
     } catch (err) {
       setError(err.message);
@@ -786,9 +817,13 @@ export default function PartnerPortal({ onSwitchPortal }) {
 
   async function handleCreateTicket(e) {
     e.preventDefault();
-    const ok = await submitTicketDirect(ticketForm);
+    const ok = await submitTicketDirect({
+      ...ticketForm,
+      priority: ticketForm.category === 'VEHICLE_MAINTENANCE' ? 'HIGH' : 'MEDIUM'
+    });
     if (ok) {
-      setTicketForm({ category: 'DAMAGED_COVER', subject: '', description: '' });
+      setTicketForm({ category: 'VEHICLE_MAINTENANCE', subject: '', description: '' });
+      setOtherHelpOpen(false);
     }
   }
 
@@ -1017,10 +1052,20 @@ export default function PartnerPortal({ onSwitchPortal }) {
     }
   }
 
+  const partnerType = session?.user?.partner_type || profileData?.partner?.partner_type || 'DRIVER_RIDER_USER';
+  const partnerTypeLabel = PARTNER_TYPE_LABELS[partnerType]?.[lang === 'hi' ? 'hi' : 'en'] || partnerType;
+  const canAccessAds = partnerType === 'DRIVER_RIDER_USER';
+  const canAccessVehicle = partnerType === 'DRIVER_RIDER_USER';
+  const canAccessServices = ['DRIVER_RIDER_USER', 'TECHNICIAN', 'SERVICE_STATION', 'CHARGING_STATIONS'].includes(partnerType);
+
   function goTo(page, subTab = null) {
     setDrawerOpen(false);
     setError('');
     setMsg('');
+    if ((page === 'ads' && !canAccessAds) || (page === 'vehicle' && !canAccessVehicle) || (page === 'services' && !canAccessServices)) {
+      setActivePage('home');
+      return;
+    }
     setActivePage(page);
     if (subTab) setAdSubTab(subTab);
   }
@@ -1201,28 +1246,46 @@ export default function PartnerPortal({ onSwitchPortal }) {
             ) : (
               <div className="card" style={{ border: '1px solid #F5A28F', boxShadow: '0 8px 24px rgba(84, 43, 75, 0.08)' }}>
                 <form onSubmit={handleRegister}>
-                  <div className="field"><label>{t.regNameLbl}</label><input className="input" required placeholder={t.regNamePh} value={regForm.full_name} onChange={(e) => setRegForm({ ...regForm, full_name: e.target.value })} /></div>
-                  <div className="field"><label>{t.regMobileLbl}</label><input className="input" required placeholder={t.regMobilePh} value={regForm.mobile} onChange={(e) => setRegForm({ ...regForm, mobile: e.target.value })} /></div>
                   <div className="field">
-                    <label>{t.regCategoryLbl}</label>
-                    <select className="select" value={regForm.vehicle_category} onChange={(e) => setRegForm({ ...regForm, vehicle_category: e.target.value })}>
-                      <option value="E_RICKSHAW">{t.catRickshaw}</option>
-                      <option value="TAXI_CAB">{t.catTaxi}</option>
+                    <label>{lang === 'hi' ? 'पार्टनर प्रकार *' : 'Partner Type *'}</label>
+                    <select
+                      className="select"
+                      value={regForm.partner_type}
+                      onChange={(e) => setRegForm({ ...regForm, partner_type: e.target.value })}
+                    >
+                      {Object.entries(PARTNER_TYPE_LABELS).map(([val, lbl]) => (
+                        <option key={val} value={val}>{lang === 'hi' ? lbl.hi : lbl.en}</option>
+                      ))}
                     </select>
                   </div>
-                  <div className="field"><label>{t.regNumberLbl}</label><input className="input" required style={{ textTransform: 'uppercase' }} value={regForm.registration_number} onChange={(e) => setRegForm({ ...regForm, registration_number: e.target.value.toUpperCase() })} placeholder={t.regNumberPh} /></div>
+                  <div className="field"><label>{t.regNameLbl}</label><input className="input" required placeholder={t.regNamePh} value={regForm.full_name} onChange={(e) => setRegForm({ ...regForm, full_name: e.target.value })} /></div>
+                  <div className="field"><label>{t.regMobileLbl}</label><input className="input" required placeholder={t.regMobilePh} value={regForm.mobile} onChange={(e) => setRegForm({ ...regForm, mobile: e.target.value })} /></div>
+                  {regForm.partner_type === 'DRIVER_RIDER_USER' && (
+                    <>
+                      <div className="field">
+                        <label>{t.regCategoryLbl}</label>
+                        <select className="select" value={regForm.vehicle_category} onChange={(e) => setRegForm({ ...regForm, vehicle_category: e.target.value })}>
+                          <option value="E_RICKSHAW">{t.catRickshaw}</option>
+                          <option value="TAXI_CAB">{t.catTaxi}</option>
+                        </select>
+                      </div>
+                      <div className="field"><label>{t.regNumberLbl}</label><input className="input" required style={{ textTransform: 'uppercase' }} value={regForm.registration_number} onChange={(e) => setRegForm({ ...regForm, registration_number: e.target.value.toUpperCase() })} placeholder={t.regNumberPh} /></div>
+                    </>
+                  )}
                   <div className="grid-2">
                     <div className="field"><label>{t.regCityLbl}</label><input className="input" required placeholder={t.regCityPh} value={regForm.city} onChange={(e) => setRegForm({ ...regForm, city: e.target.value })} /></div>
                     <div className="field"><label>{t.regZoneLbl}</label><input className="input" placeholder={t.regZonePh} value={regForm.operating_zone} onChange={(e) => setRegForm({ ...regForm, operating_zone: e.target.value })} /></div>
                   </div>
                   <div className="field"><label>{t.regUpiLbl}</label><input className="input" value={regForm.upi_id} onChange={(e) => setRegForm({ ...regForm, upi_id: e.target.value })} placeholder={t.regUpiPh} /></div>
-                  <div className="grid-2">
+                  <div className={regForm.partner_type === 'DRIVER_RIDER_USER' ? 'grid-2' : ''}>
                     <div className="field"><label>{t.regDriverPhotoLbl}</label><input className="input" type="file" accept="image/*" onChange={async (e) => {
                       if (e.target.files?.[0]) setRegForm({ ...regForm, driver_photo: await compressImageToDataUrl(e.target.files[0], { maxSize: 480, quality: 0.82 }) });
                     }} /></div>
-                    <div className="field"><label>{t.regPhotoLbl}</label><input className="input" type="file" accept="image/*" onChange={async (e) => {
-                      if (e.target.files?.[0]) setRegForm({ ...regForm, vehicle_photo: await compressImageToDataUrl(e.target.files[0], { maxSize: 900, quality: 0.82 }) });
-                    }} /></div>
+                    {regForm.partner_type === 'DRIVER_RIDER_USER' && (
+                      <div className="field"><label>{t.regPhotoLbl}</label><input className="input" type="file" accept="image/*" onChange={async (e) => {
+                        if (e.target.files?.[0]) setRegForm({ ...regForm, vehicle_photo: await compressImageToDataUrl(e.target.files[0], { maxSize: 900, quality: 0.82 }) });
+                      }} /></div>
+                    )}
                   </div>
                   <div className="field"><label>{t.regPassCreateLbl}</label><PasswordInput required value={regForm.password} onChange={(e) => setRegForm({ ...regForm, password: e.target.value })} placeholder={t.regPassCreatePh} /></div>
                   <button
@@ -1276,6 +1339,17 @@ export default function PartnerPortal({ onSwitchPortal }) {
   const doneDays = curEarning?.completed_days ?? currentAd?.active_days ?? 0;
   const leftDays = curEarning?.remaining_days ?? Math.max(0, totalDays - doneDays);
   const progressPct = totalDays > 0 ? Math.min(100, Math.round((doneDays / totalDays) * 100)) : 0;
+
+  const scheduledStartDate = (currentAd?.start_at && new Date(currentAd.start_at).getTime() > nowTs)
+    ? currentAd.start_at
+    : (uiState?.open_request?.status === 'SCHEDULED'
+      ? (uiState.open_request.visit_scheduled_at || uiState.open_request.created_at)
+      : null);
+  const isScheduledAd = Boolean(scheduledStartDate);
+  const isRunningAd = Boolean(uiState?.color === 'GREEN' && currentAd && !isScheduledAd);
+  const completedAds = (adsData?.previous_ads || []).filter((pa) => pa.status === 'COMPLETED');
+  const isCompletedState = !isRunningAd && !isScheduledAd && completedAds.length > 0;
+  const latestCompletedAd = completedAds[0] || null;
 
   const pageTitles = t.pageTitles;
 
@@ -1362,7 +1436,7 @@ export default function PartnerPortal({ onSwitchPortal }) {
                   style={{ width: 36, height: 36, borderRadius: '50%', objectFit: 'cover', flexShrink: 0, border: '1.5px solid #542B4B' }}
                 />
                 <div>
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 900, fontSize: 'var(--fs-xl)', color: '#0f172a', letterSpacing: '-0.02em', lineHeight: 1.15 }}>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 0, fontWeight: 900, fontSize: 'var(--fs-xl)', color: '#0f172a', letterSpacing: '-0.02em', lineHeight: 1.15 }}>
                     <span style={{ color: '#542B4B', fontWeight: 900 }}>e</span>Vijay
                   </div>
                 </div>
@@ -1400,9 +1474,10 @@ export default function PartnerPortal({ onSwitchPortal }) {
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: adsData?.vehicle?.gps_freshness ? 'repeat(3, minmax(0, 1fr))' : 'repeat(2, minmax(0, 1fr))', alignItems: 'center', gap: 6, marginTop: 8, width: '100%' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', alignItems: 'center', gap: 8, marginTop: 8, width: '100%' }}>
               <button
                 type="button"
+                className="partner-header-pill"
                 onClick={() => {
                   setLocationForm({
                     city: profileData?.partner?.city || activeCity || '',
@@ -1411,24 +1486,22 @@ export default function PartnerPortal({ onSwitchPortal }) {
                   setLocationModalOpen(true);
                 }}
                 title={lang === 'hi' ? 'लोकेशन बदलें या GPS से डिटेक्ट करें' : 'Change or detect location'}
-                style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4, background: '#f3f7f4', border: '1px solid #cbd5e1', borderRadius: 999, padding: '5px 8px', minHeight: 28, fontSize: 10, fontWeight: 700, color: '#111827', lineHeight: 1.3, whiteSpace: 'nowrap', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', width: '100%', cursor: 'pointer' }}
+                style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5, background: '#f3f7f4', border: '1px solid #cbd5e1', borderRadius: 999, fontWeight: 700, color: '#111827', lineHeight: 1.3, whiteSpace: 'nowrap', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', width: '100%', cursor: 'pointer' }}
               >
-                <span style={{ color: '#542B4B', fontSize: 9.5, flexShrink: 0 }}>📍</span>
+                <span style={{ color: '#542B4B', fontSize: 11, flexShrink: 0 }}>📍</span>
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {detectingLocation
                     ? (lang === 'hi' ? 'लोकेशन...' : 'Locating...')
                     : (detectedLocation || (profileData?.vehicle?.operating_zone ? `${profileData.vehicle.operating_zone}, ${getCityLabel(activeCity, lang)}` : getCityLabel(activeCity, lang)))}
                 </span>
               </button>
-              {adsData?.vehicle?.gps_freshness && (
-                <PartnerGpsFreshnessBadge freshness={adsData.vehicle.gps_freshness} showTime={false} lang={lang} compact />
-              )}
               <button
                 type="button"
+                className="partner-header-pill"
                 onClick={() => onSwitchPortal('/store')}
-                style={{ width: '100%', border: '1px solid #F59E0B', background: '#0F172A', color: '#F59E0B', borderRadius: 999, padding: '5px 8px', minHeight: 28, fontSize: 10, fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4, whiteSpace: 'nowrap', lineHeight: 1.3 }}
+                style={{ width: '100%', border: '1px solid #F59E0B', background: '#0F172A', color: '#F59E0B', borderRadius: 999, fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5, whiteSpace: 'nowrap', lineHeight: 1.3 }}
               >
-                🔧 eVijay Parts
+                🛒 eVijay Store
               </button>
             </div>
           </div>
@@ -1543,19 +1616,23 @@ export default function PartnerPortal({ onSwitchPortal }) {
                   <span>{t.tileHelpTop}<br /><span style={{ fontSize: 'var(--fs-sm)', color: '#dc2626' }}>{t.tileHelpSub}</span></span>
                 </button>
 
-                <button type="button" className="partner-action-tile" style={{ background: '#FCE8E2' }} onClick={() => goTo('services')}>
-                  <div style={{ width: 44, height: 44, borderRadius: '50%', background: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#542B4B', boxShadow: '0 2px 6px rgba(0,0,0,0.08)' }}>
-                    <ServiceIconSvg type="wrench" color="#542B4B" />
-                  </div>
-                  <span>{t.tileServices}</span>
-                </button>
+                {canAccessServices && (
+                  <button type="button" className="partner-action-tile" style={{ background: '#FCE8E2' }} onClick={() => goTo('services')}>
+                    <div style={{ width: 44, height: 44, borderRadius: '50%', background: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#542B4B', boxShadow: '0 2px 6px rgba(0,0,0,0.08)' }}>
+                      <ServiceIconSvg type="wrench" color="#542B4B" />
+                    </div>
+                    <span>{t.tileServices}</span>
+                  </button>
+                )}
 
-                <button type="button" className="partner-action-tile" style={{ background: '#fef3c7' }} onClick={() => goTo('ads', 'earnings')}>
-                  <div style={{ width: 44, height: 44, borderRadius: '50%', background: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#dc2626', boxShadow: '0 2px 6px rgba(0,0,0,0.08)' }}>
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M3 11l18-5v12L3 14v-3z" /><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" /></svg>
-                  </div>
-                  <span>{t.tileAdEarnings}</span>
-                </button>
+                {canAccessAds && (
+                  <button type="button" className="partner-action-tile" style={{ background: '#fef3c7' }} onClick={() => goTo('ads', 'earnings')}>
+                    <div style={{ width: 44, height: 44, borderRadius: '50%', background: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#dc2626', boxShadow: '0 2px 6px rgba(0,0,0,0.08)' }}>
+                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M3 11l18-5v12L3 14v-3z" /><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" /></svg>
+                    </div>
+                    <span>{t.tileAdEarnings}</span>
+                  </button>
+                )}
 
                 <button type="button" className="partner-action-tile" style={{ background: '#dbeafe' }} onClick={() => goTo('buysell')}>
                   <div style={{ width: 44, height: 44, borderRadius: '50%', background: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0369a1', boxShadow: '0 2px 6px rgba(0,0,0,0.08)' }}>
@@ -1565,7 +1642,26 @@ export default function PartnerPortal({ onSwitchPortal }) {
                 </button>
               </div>
 
+              {!canAccessAds && (
+                <div className="card" style={{ padding: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                  <div>
+                    <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, color: '#64748b' }}>
+                      {lang === 'hi' ? 'पार्टनर प्रकार' : 'Partner Account Type'}
+                    </div>
+                    <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 800, color: '#3D1D35' }}>{partnerTypeLabel}</div>
+                  </div>
+                  {partnerType === 'SELLER' ? (
+                    <button type="button" className="btn btn-sm btn-mauve" onClick={() => onSwitchPortal('/store')}>
+                      {lang === 'hi' ? '🛒 सेलर स्टोर खोलें' : '🛒 Open Seller Store'}
+                    </button>
+                  ) : (
+                    <span className="badge badge-blue">{partnerTypeLabel}</span>
+                  )}
+                </div>
+              )}
+
               {/* Monthly Earnings Green Bar */}
+              {canAccessAds && (
               <button
                 type="button"
                 onClick={() => goTo('ads', 'earnings')}
@@ -1594,8 +1690,10 @@ export default function PartnerPortal({ onSwitchPortal }) {
                 </div>
                 <span style={{ fontSize: 'var(--fs-2xl)', fontWeight: 800 }}>›</span>
               </button>
+              )}
 
               {/* Quick Live GPS & Active Ad Status Strip */}
+              {canAccessVehicle && (
               <div className="partner-two-col">
                 <div className="card" style={{ padding: 14 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
@@ -1610,22 +1708,33 @@ export default function PartnerPortal({ onSwitchPortal }) {
                 <div className="card" style={{ padding: 14 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                     <strong style={{ fontSize: 'var(--fs-md)' }}>{t.currentAdStatus}</strong>
-                    <span className={`badge ${uiState?.color === 'GREEN' ? 'badge-green' : 'badge-red'}`}>
-                      {uiState?.color === 'GREEN' ? t.statusRunning : t.statusNoAd}
+                    <span className={`badge ${isRunningAd ? 'badge-green' : isScheduledAd ? 'badge-amber' : isCompletedState ? 'badge-blue' : 'badge-red'}`}>
+                      {isRunningAd
+                        ? t.statusRunning
+                        : isScheduledAd
+                          ? (lang === 'hi' ? 'शेड्यूल्ड' : 'Scheduled')
+                          : isCompletedState
+                            ? (lang === 'hi' ? 'पूर्ण (Completed)' : 'Completed')
+                            : t.statusNoAd}
                     </span>
                   </div>
                   <div style={{ fontSize: 'var(--fs-sm)', color: '#4b5563' }}>
-                    {currentAd
-                      ? `${currentAd.brand_name || currentAd.client_name} · ₹${currentAd.partner_daily_rate}/${t.dayUnit} (${t.daysLeftShort(leftDays)})`
-                      : t.noActiveAdHome}
+                    {isScheduledAd
+                      ? `${lang === 'hi' ? 'शुरू होने की तारीख:' : 'Starts on:'} ${formatDateTime(scheduledStartDate)}`
+                      : isRunningAd && currentAd
+                        ? `${currentAd.brand_name || currentAd.client_name} · ₹${currentAd.partner_daily_rate}/${t.dayUnit} (${t.daysLeftShort(leftDays)})`
+                        : isCompletedState && latestCompletedAd
+                          ? `${latestCompletedAd.brand_name || latestCompletedAd.campaign_name} · ${formatCurrency(latestCompletedAd.earned_amount)} (${lang === 'hi' ? 'पूर्ण' : 'Completed'})`
+                          : t.noActiveAdHome}
                   </div>
                 </div>
               </div>
+              )}
             </div>
           )}
 
           {/* PAGE 2: AD (विज्ञापन) -> मेरी कमाई | अभियान | आवेदन */}
-          {activePage === 'ads' && adsData && (
+          {activePage === 'ads' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div className="partner-subtabs">
                 <button type="button" className={`partner-subtab-pill ${adSubTab === 'earnings' ? 'active' : ''}`} onClick={() => setAdSubTab('earnings')}>{t.subTabEarnings}</button>
@@ -1652,8 +1761,73 @@ export default function PartnerPortal({ onSwitchPortal }) {
 
               {adSubTab === 'campaigns' && (
                 <>
+                  {/* 3-State Ad Lifecycle Bar: Running | Scheduled | Completed */}
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
+                    <div style={{
+                      padding: '8px 10px',
+                      borderRadius: 12,
+                      border: isRunningAd ? '2px solid #16a34a' : '1px solid #e2e8f0',
+                      background: isRunningAd ? '#f0fdf4' : '#ffffff',
+                      textAlign: 'center'
+                    }}>
+                      <div style={{ fontSize: 11, fontWeight: 800, color: isRunningAd ? '#15803d' : '#64748b' }}>
+                        {isRunningAd ? '● ' : ''}{lang === 'hi' ? 'चल रहा है (Running)' : 'Running'}
+                      </div>
+                      <div style={{ fontSize: 10, color: '#64748b', marginTop: 2 }}>
+                        {isRunningAd ? t.daysLeftShort(leftDays) : '—'}
+                      </div>
+                    </div>
+
+                    <div style={{
+                      padding: '8px 10px',
+                      borderRadius: 12,
+                      border: isScheduledAd ? '2px solid #d97706' : '1px solid #e2e8f0',
+                      background: isScheduledAd ? '#fffbeb' : '#ffffff',
+                      textAlign: 'center'
+                    }}>
+                      <div style={{ fontSize: 11, fontWeight: 800, color: isScheduledAd ? '#b45309' : '#64748b' }}>
+                        {isScheduledAd ? '● ' : ''}{lang === 'hi' ? 'शेड्यूल्ड (Scheduled)' : 'Scheduled'}
+                      </div>
+                      <div style={{ fontSize: 10, color: '#64748b', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {isScheduledAd ? formatDateTime(scheduledStartDate) : '—'}
+                      </div>
+                    </div>
+
+                    <div style={{
+                      padding: '8px 10px',
+                      borderRadius: 12,
+                      border: isCompletedState ? '2px solid #2563eb' : '1px solid #e2e8f0',
+                      background: isCompletedState ? '#eff6ff' : '#ffffff',
+                      textAlign: 'center'
+                    }}>
+                      <div style={{ fontSize: 11, fontWeight: 800, color: isCompletedState ? '#1d4ed8' : '#64748b' }}>
+                        {isCompletedState ? '● ' : ''}{lang === 'hi' ? 'पूर्ण (Completed)' : 'Completed'}
+                      </div>
+                      <div style={{ fontSize: 10, color: '#64748b', marginTop: 2 }}>
+                        {completedAds.length > 0 ? `${completedAds.length} ${lang === 'hi' ? 'अभियान' : 'Done'}` : '0'}
+                      </div>
+                    </div>
+                  </div>
+
                   <div style={{ fontWeight: 800, fontSize: 'var(--fs-base)', color: '#111827' }}>{t.currentAdOnVehicle}</div>
-                  {uiState?.color === 'GREEN' && currentAd ? (
+                  {isScheduledAd ? (
+                    <div className="card" style={{ padding: 14, borderColor: '#fcd34d', background: '#fffbeb' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                        <strong style={{ fontSize: 'var(--fs-lg)', color: '#92400e' }}>
+                          {currentAd?.brand_name || currentAd?.campaign_name || (lang === 'hi' ? 'विज्ञापन शेड्यूल किया गया' : 'Ad Campaign Scheduled')}
+                        </strong>
+                        <PartnerAssignmentStatusBadge status="SCHEDULED" lang={lang} />
+                      </div>
+                      <div style={{ fontSize: 'var(--fs-sm)', color: '#78350f', fontWeight: 700 }}>
+                        {lang === 'hi' ? 'कब से शुरू होगा:' : 'Scheduled Start:'} {formatDateTime(scheduledStartDate)}
+                      </div>
+                      {uiState?.open_request?.ticket_code && (
+                        <div style={{ fontSize: 'var(--fs-xs)', color: '#92400e', marginTop: 4 }}>
+                          {t.reqReceivedBtn(uiState.open_request.ticket_code)}
+                        </div>
+                      )}
+                    </div>
+                  ) : isRunningAd && currentAd ? (
                     <div className="card" style={{ padding: 14 }}>
                       <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
                         {currentAd.artwork_url ? (
@@ -1668,7 +1842,10 @@ export default function PartnerPortal({ onSwitchPortal }) {
                           </div>
                         )}
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontWeight: 800, fontSize: 'var(--fs-lg)', lineHeight: 1.2 }}>{currentAd.brand_name || currentAd.client_name}</div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                            <div style={{ fontWeight: 800, fontSize: 'var(--fs-lg)', lineHeight: 1.2 }}>{currentAd.brand_name || currentAd.client_name}</div>
+                            <PartnerAssignmentStatusBadge status="RUNNING" lang={lang} />
+                          </div>
                           <div style={{ fontSize: 'var(--fs-md)', color: '#374151', fontWeight: 600, marginTop: 2, lineHeight: 1.3 }}>{currentAd.campaign_name}</div>
                         </div>
                       </div>
@@ -1693,46 +1870,35 @@ export default function PartnerPortal({ onSwitchPortal }) {
                       </div>
                     </div>
                   ) : (
-                    <div className="card" style={{ padding: 14, borderColor: '#fecaca', background: '#fef2f2' }}>
-                      <div style={{ fontWeight: 800, color: '#991b1b', marginBottom: 4 }}>{t.noActiveAdTitle}</div>
-                      <div style={{ fontSize: 'var(--fs-sm)', color: '#7f1d1d' }}>
-                        {uiState?.open_request ? t.openReqDesc : t.noReqDesc}
+                    <div className="card" style={{ padding: 14, borderColor: isCompletedState ? '#bfdbfe' : '#fecaca', background: isCompletedState ? '#eff6ff' : '#fef2f2' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                        <div style={{ fontWeight: 800, color: isCompletedState ? '#1e40af' : '#991b1b' }}>
+                          {isCompletedState ? (lang === 'hi' ? 'अभियान पूर्ण हो चुका है' : 'Campaign Completed') : t.noActiveAdTitle}
+                        </div>
+                        {isCompletedState && <PartnerAssignmentStatusBadge status="COMPLETED" lang={lang} />}
+                      </div>
+                      <div style={{ fontSize: 'var(--fs-sm)', color: isCompletedState ? '#1e3a8a' : '#7f1d1d' }}>
+                        {isCompletedState && latestCompletedAd
+                          ? `${latestCompletedAd.brand_name || latestCompletedAd.campaign_name} · ${latestCompletedAd.active_days} ${t.daysWord} · ${formatCurrency(latestCompletedAd.earned_amount)}`
+                          : (uiState?.open_request ? t.openReqDesc : t.noReqDesc)}
                       </div>
                     </div>
                   )}
 
-                  <div style={{ fontWeight: 800, fontSize: 'var(--fs-base)', color: '#111827', marginTop: 4 }}>{t.pastAvailableAds}</div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
-                    <div style={{ background: 'linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)', color: '#fff', borderRadius: 14, padding: '12px 12px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-                      <div>
-                        <div style={{ fontSize: 'var(--fs-2xs)', fontWeight: 700, opacity: 0.9 }}>{t.banner1Sub}</div>
-                        <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 800, marginTop: 3, lineHeight: 1.2 }}>{t.banner1Title}</div>
-                      </div>
-                      <div style={{ marginTop: 10, display: 'inline-block', alignSelf: 'flex-start', background: '#fff', color: '#b91c1c', padding: '3px 9px', borderRadius: 999, fontSize: 'var(--fs-xs)', fontWeight: 800 }}>
-                        {t.banner1Badge}
-                      </div>
-                    </div>
-                    <div style={{ background: 'linear-gradient(135deg, #7e22ce 0%, #581c87 100%)', color: '#fff', borderRadius: 14, padding: '12px 12px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-                      <div>
-                        <div style={{ fontSize: 'var(--fs-2xs)', fontWeight: 700, opacity: 0.9 }}>{t.banner2Sub}</div>
-                        <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 800, marginTop: 3, lineHeight: 1.2 }}>{t.banner2Title}</div>
-                      </div>
-                      <div style={{ marginTop: 10, display: 'inline-block', alignSelf: 'flex-start', background: '#fff', color: '#6b21a8', padding: '3px 9px', borderRadius: 999, fontSize: 'var(--fs-xs)', fontWeight: 800 }}>
-                        {t.banner2Badge}
-                      </div>
-                    </div>
-                  </div>
-
-                  {adsData.previous_ads.length > 0 && (
+                  {completedAds.length > 0 && (
                     <div className="card" style={{ padding: 12 }}>
-                      <h4 className="card-title" style={{ marginBottom: 8 }}>{t.previousAdsCount(adsData.previous_ads.length)}</h4>
-                      {adsData.previous_ads.map((pa) => (
+                      <h4 className="card-title" style={{ marginBottom: 8 }}>
+                        {lang === 'hi' ? `पूर्ण अभियान (${completedAds.length})` : `Completed Campaigns (${completedAds.length})`}
+                      </h4>
+                      {completedAds.map((pa) => (
                         <div key={pa.id} style={{ padding: '8px 0', borderBottom: '1px solid #f1f5f9', fontSize: 'var(--fs-sm)' }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                             <strong>{pa.brand_name || pa.campaign_name}</strong>
-                            <PartnerAssignmentStatusBadge status={pa.status} lang={lang} />
+                            <PartnerAssignmentStatusBadge status="COMPLETED" lang={lang} />
                           </div>
-                          <div style={{ color: '#4b5563' }}>{formatDate(pa.start_at)} → {formatDate(pa.actual_end_at)} · {pa.active_days} {t.daysWord} · {formatCurrency(pa.earned_amount)}</div>
+                          <div style={{ color: '#4b5563', fontSize: 'var(--fs-xs)', marginTop: 2 }}>
+                            {formatDateTime(pa.start_at)} → {formatDateTime(pa.actual_end_at)} · {pa.active_days} {t.daysWord} · {formatCurrency(pa.earned_amount)}
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -1754,6 +1920,17 @@ export default function PartnerPortal({ onSwitchPortal }) {
                 </>
               )}
 
+              {adSubTab === 'earnings' && (!earningsData || !summary) && (
+                <div className="card" style={{ padding: 16, textAlign: 'center', color: '#64748b' }}>
+                  <div style={{ fontSize: 'var(--fs-sm)', marginBottom: 8 }}>
+                    {lang === 'hi' ? 'कमाई का डेटा लोड हो रहा है...' : 'Loading earnings data...'}
+                  </div>
+                  <button type="button" className="btn btn-sm" onClick={loadPartnerData}>
+                    {lang === 'hi' ? '↻ रीफ्रेश करें' : '↻ Refresh'}
+                  </button>
+                </div>
+              )}
+
               {adSubTab === 'earnings' && earningsData && summary && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                   <div className="partner-kpi-grid">
@@ -1771,10 +1948,16 @@ export default function PartnerPortal({ onSwitchPortal }) {
                       <div className="stat-label">{t.withdrawnAmountLbl}</div>
                       <div className="stat-value" style={{ fontSize: 'var(--fs-xl)' }}>{formatCurrency(summary.withdrawn_amount ?? summary.paid_amount)}</div>
                     </div>
-                    <div className="stat-card" style={{ padding: 12 }}>
+                    <button
+                      type="button"
+                      className="stat-card"
+                      onClick={() => setWithdrawHistoryModalOpen(true)}
+                      style={{ padding: 12, textAlign: 'left', cursor: 'pointer', width: '100%' }}
+                    >
                       <div className="stat-label">{t.pendingWithdrawalLbl}</div>
                       <div className="stat-value" style={{ fontSize: 'var(--fs-xl)', color: '#b45309' }}>{formatCurrency(summary.pending_withdrawal)}</div>
-                    </div>
+                      <div className="stat-sub" style={{ color: '#542B4B', fontWeight: 700 }}>{lang === 'hi' ? 'विथड्रॉल हिस्ट्री देखें →' : 'View History →'}</div>
+                    </button>
                     <div className="stat-card" style={{ padding: 12, gridColumn: '1 / -1', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
                       <div>
                         <div className="stat-label">{t.activeAdsDaysLbl}</div>
@@ -1991,33 +2174,111 @@ export default function PartnerPortal({ onSwitchPortal }) {
                       )}
                     </div>
                   </div>
+
+                  {withdrawHistoryModalOpen && (
+                    <div
+                      role="dialog"
+                      aria-modal="true"
+                      onClick={() => setWithdrawHistoryModalOpen(false)}
+                      style={{
+                        position: 'fixed',
+                        inset: 0,
+                        background: 'rgba(15, 23, 42, 0.55)',
+                        zIndex: 80,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: 14
+                      }}
+                    >
+                      <div
+                        className="card"
+                        onClick={(e) => e.stopPropagation()}
+                        style={{
+                          width: '100%',
+                          maxWidth: 480,
+                          maxHeight: '80vh',
+                          overflowY: 'auto',
+                          padding: 16,
+                          borderRadius: 16,
+                          boxShadow: '0 20px 50px rgba(15, 23, 42, 0.25)'
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                          <h4 className="card-title" style={{ margin: 0 }}>{t.withdrawHistoryTitle((earningsData.withdrawals || []).length)}</h4>
+                          <button type="button" className="btn btn-sm" onClick={() => setWithdrawHistoryModalOpen(false)}>✕</button>
+                        </div>
+                        {(earningsData.withdrawals || []).length === 0 ? (
+                          <div style={{ fontSize: 'var(--fs-sm)', color: '#64748b', padding: '12px 0' }}>{t.noWithdrawalsYet}</div>
+                        ) : (
+                          (earningsData.withdrawals || []).map((w) => (
+                            <div key={w.id} style={{ padding: '9px 0', borderBottom: '1px solid #f1f5f9', fontSize: 'var(--fs-sm)' }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                                <strong>{formatCurrency(w.amount)} ({(w.payment_method || w.payout_method) === 'BANK' ? t.bankAccountOpt : 'UPI'})</strong>
+                                <PartnerApprovalBadge status={w.status} lang={lang} />
+                              </div>
+                              <div style={{ color: '#64748b', fontSize: 'var(--fs-xs)', marginTop: 2 }}>{w.withdrawal_code} · {formatDateTime(w.requested_at)}</div>
+                              {w.transaction_id && <div style={{ color: '#542B4B', fontSize: 'var(--fs-xs)', marginTop: 2 }}>{t.txnIdLbl} {w.transaction_id}</div>}
+                              {w.status === 'REJECTED' && w.rejection_reason && <div style={{ color: '#b91c1c', fontSize: 'var(--fs-xs)', marginTop: 2 }}>{t.rejectedLbl} {w.rejection_reason}</div>}
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 
               {adSubTab === 'requests' && (
                 <div className="card" style={{ padding: 14 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, gap: 8 }}>
                     <h4 className="card-title" style={{ margin: 0 }}>{t.adRequestsTitle}</h4>
                     <button
                       type="button"
                       className="btn btn-sm btn-mauve"
                       disabled={!uiState?.request_button_enabled}
-                      onClick={handleRedButtonTap}
+                      onClick={() => setAdRequestFormOpen((v) => !v)}
                     >
-                      {t.newRequestBtn}
+                      {adRequestFormOpen ? (lang === 'hi' ? 'बंद करें' : 'Close') : t.newRequestBtn}
                     </button>
                   </div>
-                  {ticketsData.ad_requests.length === 0 ? (
+
+                  {adRequestFormOpen && (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (!adRequestNote.trim()) return;
+                        handleRedButtonTap(adRequestNote);
+                      }}
+                      style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: 12, padding: 12, marginBottom: 12, display: 'flex', flexDirection: 'column', gap: 8 }}
+                    >
+                      <div className="field" style={{ marginBottom: 0 }}>
+                        <label>{lang === 'hi' ? 'नए विज्ञापन (Ad) के लिए एडमिन को संदेश लिखें' : 'Write message to Admin for new Ad request'}</label>
+                        <textarea
+                          className="textarea"
+                          rows={3}
+                          required
+                          value={adRequestNote}
+                          onChange={(e) => setAdRequestNote(e.target.value)}
+                          placeholder={lang === 'hi' ? 'जैसे: मुझे अपनी गाड़ी के लिए नया विज्ञापन चाहिए, कृपया कॉल करें...' : 'e.g. I need a new ad campaign for my E-Rickshaw in my area...'}
+                        />
+                      </div>
+                      <button type="submit" className="btn btn-mauve" style={{ width: '100%' }}>
+                        {lang === 'hi' ? 'एडमिन को अनुरोध भेजें' : 'Send Ad Request to Admin'}
+                      </button>
+                    </form>
+                  )}
+
+                  {(ticketsData?.ad_requests || []).length === 0 ? (
                     <div className="empty-state">{t.noAdRequestsYet}</div>
                   ) : (
-                    ticketsData.ad_requests.map((r) => (
+                    (ticketsData?.ad_requests || []).map((r) => (
                       <div key={r.id} style={{ padding: '9px 0', borderBottom: '1px solid #f1f5f9', fontSize: 'var(--fs-sm)' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                           <strong>{r.ticket_code}</strong>
                           <PartnerApprovalBadge status={r.status} lang={lang} />
                         </div>
-                        <div style={{ color: '#374151', marginTop: 2 }}>{r.subject}</div>
-                        <div style={{ color: '#64748b', fontSize: 'var(--fs-xs)' }}>{formatDateTime(r.created_at)}</div>
+                        <div style={{ color: '#64748b', fontSize: 'var(--fs-xs)', marginTop: 2 }}>{formatDateTime(r.created_at)}</div>
                       </div>
                     ))
                   )}
@@ -2066,7 +2327,15 @@ export default function PartnerPortal({ onSwitchPortal }) {
                     type="button"
                     className="partner-action-tile"
                     style={{ background: opt.bg }}
-                    onClick={() => setTicketForm({ category: opt.category, subject: opt.label, description: `Reported from SOS Help screen (${activeCity})` })}
+                    onClick={() => {
+                      if (opt.id === 'other') {
+                        setOtherHelpOpen(true);
+                        setTicketForm({ category: opt.category, subject: opt.label, description: '' });
+                      } else {
+                        setOtherHelpOpen(false);
+                        setTicketForm({ category: opt.category, subject: opt.label, description: `Reported from SOS Help screen (${activeCity})` });
+                      }
+                    }}
                   >
                     <ServiceIconSvg type={opt.id === 'puncture' ? 'wheel' : opt.id === 'battery' ? 'battery' : 'wrench'} color={opt.iconColor} />
                     <span>{opt.label}</span>
@@ -2080,7 +2349,15 @@ export default function PartnerPortal({ onSwitchPortal }) {
                   <div className="grid-2" style={{ gap: 8 }}>
                     <div className="field">
                       <label>{t.issueReasonLbl}</label>
-                      <select className="select" value={ticketForm.category} onChange={(e) => setTicketForm({ ...ticketForm, category: e.target.value })}>
+                      <select
+                        className="select"
+                        value={ticketForm.category}
+                        onChange={(e) => {
+                          const nextCat = e.target.value;
+                          setTicketForm({ ...ticketForm, category: nextCat });
+                          setOtherHelpOpen(nextCat === 'OTHER');
+                        }}
+                      >
                         <option value="DAMAGED_COVER">{t.optDamagedCover}</option>
                         <option value="REMOVED_COVER">{t.optRemovedCover}</option>
                         <option value="GPS_ISSUE">{t.optGpsIssue}</option>
@@ -2094,6 +2371,19 @@ export default function PartnerPortal({ onSwitchPortal }) {
                       <input className="input" required value={ticketForm.subject} onChange={(e) => setTicketForm({ ...ticketForm, subject: e.target.value })} placeholder={t.issueSummaryPh} />
                     </div>
                   </div>
+                  {(ticketForm.category === 'OTHER' || otherHelpOpen) && (
+                    <div className="field" style={{ marginTop: 8, marginBottom: 10 }}>
+                      <label>{lang === 'hi' ? 'अन्य समस्या का विवरण' : 'Describe Other Issue'}</label>
+                      <textarea
+                        className="textarea"
+                        rows={3}
+                        required
+                        value={ticketForm.description}
+                        onChange={(e) => setTicketForm({ ...ticketForm, description: e.target.value })}
+                        placeholder={lang === 'hi' ? 'यहाँ अपनी समस्या विस्तार से लिखें...' : 'Write details of your issue here...'}
+                      />
+                    </div>
+                  )}
                   <button type="submit" className="btn btn-mauve" style={{ width: '100%' }}>
                     {t.sendHelpBtn}
                   </button>
@@ -2160,7 +2450,7 @@ export default function PartnerPortal({ onSwitchPortal }) {
             </div>
           )}
 
-          {/* PAGE 5 & 6: BUY / SELL HUB + LIVE VEHICLES FOR SALE */}
+          {/* PAGE 5 & 6: Store HUB + LIVE VEHICLES FOR SALE */}
           {(activePage === 'buysell' || activePage === 'buy') && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {/* Top Sell Action Banner directly below top navbar */}
@@ -2799,18 +3089,22 @@ export default function PartnerPortal({ onSwitchPortal }) {
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><polyline points="9 22 9 12 15 12 15 22" /></svg>
             <span>{t.navHome}</span>
           </button>
-          <button type="button" className={`partner-5tab-btn ${activePage === 'ads' ? 'active' : ''}`} onClick={() => goTo('ads')}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1"><path d="M3 11l18-5v12L3 14v-3z" /><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" /></svg>
-            <span>{t.navAd}</span>
-          </button>
+          {canAccessAds && (
+            <button type="button" className={`partner-5tab-btn ${activePage === 'ads' ? 'active' : ''}`} onClick={() => goTo('ads')}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1"><path d="M3 11l18-5v12L3 14v-3z" /><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" /></svg>
+              <span>{t.navAd}</span>
+            </button>
+          )}
           <button type="button" className={`partner-5tab-btn ${activePage === 'help' ? 'active-danger' : ''}`} onClick={() => goTo('help')}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" /></svg>
             <span>{t.navHelp}</span>
           </button>
-          <button type="button" className={`partner-5tab-btn ${activePage === 'services' ? 'active' : ''}`} onClick={() => goTo('services')}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" /></svg>
-            <span>{t.navServices}</span>
-          </button>
+          {canAccessServices && (
+            <button type="button" className={`partner-5tab-btn ${activePage === 'services' ? 'active' : ''}`} onClick={() => goTo('services')}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" /></svg>
+              <span>{t.navServices}</span>
+            </button>
+          )}
           <button type="button" className={`partner-5tab-btn ${['buysell', 'buy', 'sell'].includes(activePage) ? 'active' : ''}`} onClick={() => goTo('buysell')}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1"><circle cx="9" cy="21" r="1" /><circle cx="20" cy="21" r="1" /><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" /></svg>
             <span>{t.navBuySell}</span>
@@ -2844,12 +3138,16 @@ export default function PartnerPortal({ onSwitchPortal }) {
             </div>
 
             <div style={{ flex: 1 }}>
-              <button type="button" className="partner-drawer-item" onClick={() => goTo('vehicle')}>
-                <span>🛺</span><span>{t.drawerVehicle}</span>
-              </button>
-              <button type="button" className="partner-drawer-item" onClick={() => goTo('ads', 'earnings')}>
-                <span>💼</span><span>{t.drawerEarnings}</span>
-              </button>
+              {canAccessVehicle && (
+                <button type="button" className="partner-drawer-item" onClick={() => goTo('vehicle')}>
+                  <span>🛺</span><span>{t.drawerVehicle}</span>
+                </button>
+              )}
+              {canAccessAds && (
+                <button type="button" className="partner-drawer-item" onClick={() => goTo('ads', 'earnings')}>
+                  <span>💼</span><span>{t.drawerEarnings}</span>
+                </button>
+              )}
               <button type="button" className="partner-drawer-item" onClick={() => goTo('bookings')}>
                 <span>📅</span><span>{t.drawerBookings}</span>
               </button>

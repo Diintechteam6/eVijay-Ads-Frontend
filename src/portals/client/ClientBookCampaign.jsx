@@ -276,6 +276,7 @@ export default function ClientBookCampaign({
         purpose: 'CAMPAIGN_BOOK',
         amount: totalCost,
         title: isHi ? 'कैंपेन पेमेंट' : 'Pay for Campaign',
+        returnTab: 'book',
         booking_payload: {
           city: bookingCityLabel,
           campaign_title: campaignTitle.trim() || `${mode === 'plan' ? activePlan.name : 'Custom'} Plan (${vehiclesNeeded} E-Rickshaws)`,

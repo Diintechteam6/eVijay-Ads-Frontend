@@ -38,8 +38,17 @@ export async function startClientCashfreePayment({
   amount,
   invoice_id,
   booking_payload,
-  title = 'Online Payment'
+  title = 'Online Payment',
+  returnTab = ''
 }) {
+  let computedReturnUrl;
+  if (typeof window !== 'undefined') {
+    const u = new URL(window.location.href);
+    if (returnTab) u.searchParams.set('tab', returnTab);
+    u.searchParams.set('cf_order_id', '{order_id}');
+    computedReturnUrl = u.toString();
+  }
+
   const orderRes = await apiRequest('CLIENT', '/api/client/cashfree/order', {
     method: 'POST',
     body: {
@@ -47,7 +56,7 @@ export async function startClientCashfreePayment({
       amount,
       invoice_id,
       booking_payload,
-      return_url: typeof window !== 'undefined' ? window.location.href : undefined
+      return_url: computedReturnUrl
     }
   });
 
