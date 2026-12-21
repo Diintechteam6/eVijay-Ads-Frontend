@@ -4291,11 +4291,13 @@ body:has(.portal-shell)::-webkit-scrollbar {
 .partner-bottom-5-inner {
   width: 100%;
   max-width: 960px;
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  display: flex;
+  align-items: stretch;
 }
 
 .partner-5tab-btn {
+  flex: 1;
+  min-width: 0;
   border: none;
   background: transparent;
   padding: 8px 4px 9px;
@@ -4375,6 +4377,9 @@ body:has(.portal-shell)::-webkit-scrollbar {
     gap: 10px;
     padding: 12px;
   }
+  .partner-action-grid.cols-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
   .partner-action-grid,
   .partner-services-grid {
     gap: 8px;
@@ -4426,6 +4431,12 @@ body:has(.portal-shell)::-webkit-scrollbar {
   .partner-action-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 14px;
+  }
+  .partner-action-grid.cols-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .partner-action-grid.cols-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .partner-services-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));

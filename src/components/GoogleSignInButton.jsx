@@ -19,8 +19,16 @@ function loadGoogleIdentityScript() {
   googleGsiPromise = new Promise((resolve, reject) => {
     const existing = document.querySelector('script[data-evijay-google-gsi="1"]');
     if (existing) {
-      existing.addEventListener('load', () => resolve(window.google?.accounts?.id));
-      existing.addEventListener('error', () => reject(new Error('Failed to load Google Sign-In script')));
+      if (window.google?.accounts?.id) {
+        resolve(window.google.accounts.id);
+        return;
+      }
+      existing.addEventListener('load', () => resolve(window.google?.accounts?.id), { once: true });
+      existing.addEventListener('error', () => {
+        googleGsiPromise = null;
+        existing.remove();
+        reject(new Error('Failed to load Google Sign-In script'));
+      }, { once: true });
       return;
     }
 

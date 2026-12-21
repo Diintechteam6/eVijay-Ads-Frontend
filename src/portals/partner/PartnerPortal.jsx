@@ -1569,20 +1569,29 @@ export default function PartnerPortal({ onSwitchPortal }) {
           )}
 
           {/* PAGE 1: HOME */}
-          {activePage === 'home' && (
+          {activePage === 'home' && (() => {
+            const homeTileCount = 2 + (canAccessServices ? 1 : 0) + (canAccessAds ? 1 : 0);
+            const nonDriverCta = partnerType === 'SELLER'
+              ? { label: lang === 'hi' ? 'स्टोर खोलें →' : 'Open Store →', onClick: () => onSwitchPortal('/store') }
+              : canAccessServices
+                ? { label: lang === 'hi' ? 'सर्विस देखें →' : 'View Services →', onClick: () => goTo('services') }
+                : { label: lang === 'hi' ? 'स्टोर खोलें →' : 'Open Store →', onClick: () => goTo('buysell') };
+            return (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              {/* Promo Ad Hero Card */}
+              {/* Role-Matched Hero Card */}
               <div className="partner-hero-ad">
                 <div style={{ flex: 1 }}>
                   <div style={{ fontSize: 'var(--fs-xl)', fontWeight: 900, lineHeight: 1.25 }}>
-                    {t.heroHeading}
+                    {canAccessAds ? t.heroHeading : partnerTypeLabel}
                   </div>
                   <div style={{ fontSize: 'var(--fs-sm)', opacity: 0.88, marginTop: 4 }}>
-                    {currentAd ? t.heroRunning(currentAd.brand_name || currentAd.campaign_name) : t.heroSub}
+                    {canAccessAds
+                      ? (currentAd ? t.heroRunning(currentAd.brand_name || currentAd.campaign_name) : t.heroSub)
+                      : `${partnerName} · ${activeCity}`}
                   </div>
                   <button
                     type="button"
-                    onClick={() => goTo('ads', 'campaigns')}
+                    onClick={canAccessAds ? () => goTo('ads', 'campaigns') : nonDriverCta.onClick}
                     style={{
                       marginTop: 12,
                       background: 'linear-gradient(135deg, #facc15 0%, #eab308 100%)',
@@ -1595,20 +1604,24 @@ export default function PartnerPortal({ onSwitchPortal }) {
                       cursor: 'pointer'
                     }}
                   >
-                    {currentAd ? t.viewMyAd : t.applyNow}
+                    {canAccessAds ? (currentAd ? t.viewMyAd : t.applyNow) : nonDriverCta.label}
                   </button>
                 </div>
                 <div style={{ textAlign: 'center', flexShrink: 0 }}>
-                  {currentAd?.artwork_url ? (
-                    <img src={currentAd.artwork_url} alt="" style={{ width: 84, height: 84, borderRadius: '50%', border: '3px solid #facc15', objectFit: 'cover' }} />
+                  {canAccessAds ? (
+                    currentAd?.artwork_url ? (
+                      <img src={currentAd.artwork_url} alt="" style={{ width: 84, height: 84, borderRadius: '50%', border: '3px solid #facc15', objectFit: 'cover' }} />
+                    ) : (
+                      <VehicleMiniSvg color="#1e40af" size={96} />
+                    )
                   ) : (
-                    <VehicleMiniSvg color="#1e40af" size={96} />
+                    <ProfileAvatar key={profilePhotoSrc || 'hero-avatar'} src={profilePhotoSrc} initials={userInitials} name={partnerName} size={74} border="3px solid #facc15" fontSize="var(--fs-xl)" />
                   )}
                 </div>
               </div>
 
-              {/* 2x2 Quick Action Tiles (4 columns on tablet) */}
-              <div className="partner-action-grid">
+              {/* Dynamic Quick Action Tiles (no blank columns) */}
+              <div className={`partner-action-grid cols-${homeTileCount}`}>
                 <button type="button" className="partner-action-tile" style={{ background: '#fee2e2' }} onClick={() => goTo('help')}>
                   <div style={{ width: 44, height: 44, borderRadius: '50%', background: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#dc2626', boxShadow: '0 2px 6px rgba(0,0,0,0.08)' }}>
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" /></svg>
@@ -1643,20 +1656,38 @@ export default function PartnerPortal({ onSwitchPortal }) {
               </div>
 
               {!canAccessAds && (
-                <div className="card" style={{ padding: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                  <div>
-                    <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, color: '#64748b' }}>
-                      {lang === 'hi' ? 'पार्टनर प्रकार' : 'Partner Account Type'}
+                <div className="partner-two-col">
+                  <div className="card" style={{ padding: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                    <div>
+                      <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, color: '#64748b' }}>
+                        {lang === 'hi' ? 'पार्टनर अकाउंट' : 'Partner Account'}
+                      </div>
+                      <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 800, color: '#3D1D35', marginTop: 2 }}>{partnerTypeLabel}</div>
                     </div>
-                    <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 800, color: '#3D1D35' }}>{partnerTypeLabel}</div>
-                  </div>
-                  {partnerType === 'SELLER' ? (
-                    <button type="button" className="btn btn-sm btn-mauve" onClick={() => onSwitchPortal('/store')}>
-                      {lang === 'hi' ? '🛒 सेलर स्टोर खोलें' : '🛒 Open Seller Store'}
+                    <button type="button" className="btn btn-sm" onClick={() => goTo('settings')}>
+                      {lang === 'hi' ? 'प्रोफ़ाइल →' : 'Profile →'}
                     </button>
-                  ) : (
-                    <span className="badge badge-blue">{partnerTypeLabel}</span>
-                  )}
+                  </div>
+
+                  <div className="card" style={{ padding: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                    <div>
+                      <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, color: '#64748b' }}>
+                        {partnerType === 'SELLER' ? 'eVijay Store' : (lang === 'hi' ? 'सपोर्ट / बुकिंग' : 'Support & Requests')}
+                      </div>
+                      <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 800, color: '#0F172A', marginTop: 2 }}>
+                        {partnerType === 'SELLER'
+                          ? (lang === 'hi' ? 'पार्ट्स और ऑर्डर' : 'Parts & Orders')
+                          : `${ticketsData?.support_tickets?.length || 0} ${lang === 'hi' ? 'रिक्वेस्ट' : 'Requests'}`}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-mauve"
+                      onClick={() => (partnerType === 'SELLER' ? onSwitchPortal('/store') : goTo('bookings'))}
+                    >
+                      {partnerType === 'SELLER' ? (lang === 'hi' ? 'खोलें →' : 'Open →') : (lang === 'hi' ? 'देखें →' : 'View →')}
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -1731,7 +1762,8 @@ export default function PartnerPortal({ onSwitchPortal }) {
               </div>
               )}
             </div>
-          )}
+            );
+          })()}
 
           {/* PAGE 2: AD (विज्ञापन) -> मेरी कमाई | अभियान | आवेदन */}
           {activePage === 'ads' && (
