@@ -446,6 +446,7 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
   const [regConfirm, setRegConfirm] = useState('');
   const [regForm, setRegForm] = useState({
     partner_type: 'DRIVER_RIDER_USER',
+    custom_partner_role: '',
     full_name: '',
     mobile: '',
     city: 'Lucknow',
@@ -591,6 +592,7 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
         method: 'POST',
         body: {
           ...regForm,
+          custom_partner_role: regForm.partner_type === 'OTHERS' ? regForm.custom_partner_role.trim() : undefined,
           registration_number: isDriver ? regForm.registration_number : undefined,
           driver_photo: driverPhotoUrl || undefined,
           vehicle_photo: photo1Url || undefined,
@@ -936,6 +938,19 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
                         ))}
                       </select>
                     </div>
+                    {regForm.partner_type === 'OTHERS' && (
+                      <div className="field">
+                        <label>{lang === 'hi' ? 'अपना रोल / कार्य लिखें *' : 'Specify Your Role *'}</label>
+                        <input
+                          className="input"
+                          required
+                          maxLength={80}
+                          placeholder={lang === 'hi' ? 'जैसे: बैटरी डीलर, फ्लीट मैनेजर, पार्ट्स डिस्ट्रीब्यूटर...' : 'e.g. Battery Dealer, Fleet Manager, Auto Consultant...'}
+                          value={regForm.custom_partner_role}
+                          onChange={(e) => setRegForm({ ...regForm, custom_partner_role: e.target.value })}
+                        />
+                      </div>
+                    )}
                     <div className="grid-2" style={{ gap: 10 }}>
                       <div className="field">
                         <label>{ui.regNameLbl}</label>

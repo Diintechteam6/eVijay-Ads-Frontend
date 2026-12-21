@@ -302,7 +302,7 @@ export function getPartnerStrings(lang = 'hi') {
         buysell: 'Store',
         buy: 'Buy Vehicle',
         sell: 'Sell Vehicle',
-        vehicle: 'My Vehicle & Live GPS',
+        vehicle: 'My Vehicle',
         bookings: 'Service',
         favorites: 'My Favorites',
         settings: 'Settings'

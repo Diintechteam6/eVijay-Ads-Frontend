@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import PartnerInstallPopup from '../../components/PartnerInstallPopup';
-import PasswordInput from '../../components/PasswordInput';
 import {
   apiRequest,
   apiUrl,
@@ -31,7 +30,6 @@ import {
   normalizeCondition,
   savePartnerLang
 } from './partnerI18n';
-import GoogleSignInButton from '../../components/GoogleSignInButton';
 
 const PARTNER_TYPE_LABELS = {
   DRIVER_RIDER_USER: { en: 'Driver / Rider / User', hi: 'ड्राइवर / राइडर / यूज़र' },
@@ -195,33 +193,15 @@ export default function PartnerPortal({ onSwitchPortal }) {
   }
 
   const [session, setSession] = useState(() => getStoredSession('PARTNER'));
-  const [authView, setAuthView] = useState('login'); // login | register
-  const [mobile, setMobile] = useState('');
-  const [password, setPassword] = useState('');
-  const [authError, setAuthError] = useState('');
-  const [authMsg, setAuthMsg] = useState('');
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
 
-  const [regForm, setRegForm] = useState({
-    partner_type: 'DRIVER_RIDER_USER',
-    full_name: '',
-    mobile: '',
-    city: 'Lucknow',
-    operating_zone: '',
-    vehicle_category: 'E_RICKSHAW',
-    registration_number: '',
-    payout_method: 'UPI',
-    upi_id: '',
-    bank_account_name: '',
-    bank_account_number: '',
-    bank_ifsc: '',
-    driver_photo: '',
-    vehicle_photo: '',
-    identity_doc_photo: '',
-    gps_consent_given: true,
-    password: ''
-  });
+  useEffect(() => {
+    if (!session) {
+      if (onSwitchPortal) onSwitchPortal('/partner/login');
+      else if (typeof window !== 'undefined') window.location.replace('/partner/login');
+    }
+  }, [session, onSwitchPortal]);
 
   // 8+ Screens & Drawer State matching uploaded Partner Mobile App UI
   const [activePage, setActivePage] = useState('home'); // home | ads | help | services | buysell | buy | sell | vehicle | bookings | favorites | settings
@@ -300,6 +280,8 @@ export default function PartnerPortal({ onSwitchPortal }) {
   const [liveMode, setLiveMode] = useState('off'); // off | real | sim
   const [liveTelemetry, setLiveTelemetry] = useState(null);
   const [pointsSavedCount, setPointsSavedCount] = useState(0);
+  const [providerRequests, setProviderRequests] = useState([]);
+  const [providerActionBusyId, setProviderActionBusyId] = useState('');
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
 
@@ -317,14 +299,15 @@ export default function PartnerPortal({ onSwitchPortal }) {
     if (!session) return;
     try {
       setError('');
-      const [a, e, p, t, m, br, nt] = await Promise.all([
+      const [a, e, p, t, m, br, nt, pr] = await Promise.all([
         apiRequest('PARTNER', '/api/partner/ads').catch(() => null),
         apiRequest('PARTNER', '/api/partner/earnings').catch(() => null),
         apiRequest('PARTNER', '/api/partner/profile').catch(() => null),
         apiRequest('PARTNER', '/api/partner/tickets').catch(() => null),
         apiRequest('PARTNER', '/api/partner/marketplace').catch(() => ({ listings: [] })),
         apiRequest('PARTNER', '/api/partner/broadcasts').catch(() => ({ broadcasts: [] })),
-        apiRequest('PARTNER', '/api/notifications').catch(() => ({ notifications: [], unread_count: 0 }))
+        apiRequest('PARTNER', '/api/notifications').catch(() => ({ notifications: [], unread_count: 0 })),
+        isServiceProvider ? apiRequest('PARTNER', '/api/partner/provider-requests').catch(() => ({ service_requests: [] })) : Promise.resolve({ service_requests: [] })
       ]);
       setAdsData(a || { current_ad: null, previous_ads: [], ui_state: {} });
       if (e) setEarningsData(e);
@@ -334,6 +317,7 @@ export default function PartnerPortal({ onSwitchPortal }) {
       setBroadcasts(br?.broadcasts || []);
       setNotifications(nt?.notifications || []);
       setUnreadCount(Number(nt?.unread_count || 0));
+      setProviderRequests(pr?.service_requests || []);
     } catch (err) {
       setError(err.message);
     }
@@ -349,8 +333,9 @@ export default function PartnerPortal({ onSwitchPortal }) {
       apiRequest('PARTNER', '/api/partner/tickets').catch(() => null),
       apiRequest('PARTNER', '/api/partner/marketplace').catch(() => ({ listings: [] })),
       apiRequest('PARTNER', '/api/partner/broadcasts').catch(() => ({ broadcasts: [] })),
-      apiRequest('PARTNER', '/api/notifications').catch(() => ({ notifications: [], unread_count: 0 }))
-    ]).then(([a, e, p, t, m, br, nt]) => {
+      apiRequest('PARTNER', '/api/notifications').catch(() => ({ notifications: [], unread_count: 0 })),
+      isServiceProvider ? apiRequest('PARTNER', '/api/partner/provider-requests').catch(() => ({ service_requests: [] })) : Promise.resolve({ service_requests: [] })
+    ]).then(([a, e, p, t, m, br, nt, pr]) => {
       if (!active) return;
       setAdsData(a || { current_ad: null, previous_ads: [], ui_state: {} });
       if (e) setEarningsData(e);
@@ -360,6 +345,7 @@ export default function PartnerPortal({ onSwitchPortal }) {
       setBroadcasts(br?.broadcasts || []);
       setNotifications(nt?.notifications || []);
       setUnreadCount(Number(nt?.unread_count || 0));
+      setProviderRequests(pr?.service_requests || []);
       setError('');
     }).catch((err) => {
       if (active) setError(err.message);
@@ -514,47 +500,6 @@ export default function PartnerPortal({ onSwitchPortal }) {
     }
   }
 
-  async function handlePartnerLogin(e) {
-    e.preventDefault();
-    setAuthError('');
-    try {
-      const res = await apiRequest(null, '/api/auth/partner/login', {
-        method: 'POST',
-        body: { mobile, password },
-        skipAuth: true
-      });
-      saveStoredSession('PARTNER', res);
-      setSession(res);
-    } catch (err) {
-      setAuthError(err.message);
-    }
-  }
-
-  async function handleRegister(e) {
-    e.preventDefault();
-    setAuthError('');
-    try {
-      const res = await apiRequest(null, '/api/auth/partner/register', {
-        method: 'POST',
-        body: {
-          ...regForm,
-          registration_number: regForm.partner_type === 'DRIVER_RIDER_USER' ? regForm.registration_number : undefined
-        },
-        skipAuth: true
-      });
-      if ((res?.access_token || res?.accessToken) && res?.user) {
-        saveStoredSession('PARTNER', res);
-        setSession(res);
-        return;
-      }
-      setAuthMsg(t.registeredMsg(res.partner_code, res.vehicle_code));
-      setMobile(regForm.mobile);
-      setAuthView('login');
-    } catch (err) {
-      setAuthError(err.message);
-    }
-  }
-
   const intervalSeconds = Math.max(1, Number(profileData?.gps_config?.interval_seconds || 30));
   const activeCity = detectedLocation || profileData?.partner?.city || 'Lucknow';
   const areaLabel = profileData?.vehicle?.operating_zone || activeCity;
@@ -659,10 +604,12 @@ export default function PartnerPortal({ onSwitchPortal }) {
       else if (payload?.title) setMsg(payload.title);
     };
     socket.on('partner:ticket_update', onPartnerUpdate);
+    socket.on('partner:service_request', onPartnerUpdate);
     socket.on('partner:notification', onPartnerUpdate);
     socket.on('broadcast:offer', onPartnerUpdate);
     return () => {
       socket.off('partner:ticket_update', onPartnerUpdate);
+      socket.off('partner:service_request', onPartnerUpdate);
       socket.off('partner:notification', onPartnerUpdate);
       socket.off('broadcast:offer', onPartnerUpdate);
       socket.disconnect();
@@ -676,11 +623,31 @@ export default function PartnerPortal({ onSwitchPortal }) {
     setPhotoFeedback({ type: '', text: '' });
     try { await apiRequest('PARTNER', '/api/auth/logout', { method: 'POST' }); } catch { /* ignore */ }
     clearStoredSession('PARTNER');
-    setMobile('');
-    setPassword('');
-    setAuthError('');
-    setAuthMsg('');
     setSession(null);
+    if (onSwitchPortal) onSwitchPortal('/partner/login');
+    else if (typeof window !== 'undefined') window.location.replace('/partner/login');
+  }
+
+  async function handleProviderServiceAction(reqItem, nextStatus) {
+    setError('');
+    setMsg('');
+    setProviderActionBusyId(reqItem.id);
+    try {
+      await apiRequest('PARTNER', `/api/partner/provider-requests/${reqItem.id}`, {
+        method: 'PATCH',
+        body: { status: nextStatus }
+      });
+      setMsg(
+        nextStatus === 'IN_PROGRESS'
+          ? (lang === 'hi' ? `ई-रिक्शा सर्विस अनुरोध (${reqItem.ticket_code}) स्वीकार किया गया।` : `Accepted E-Rickshaw request (${reqItem.ticket_code}).`)
+          : (lang === 'hi' ? `ई-रिक्शा सर्विस (${reqItem.ticket_code}) पूर्ण चिह्नित की गई।` : `Marked E-Rickshaw service (${reqItem.ticket_code}) completed.`)
+      );
+      loadPartnerData();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setProviderActionBusyId('');
+    }
   }
 
   async function handleRedButtonTap(customNotes = '') {
@@ -1053,10 +1020,20 @@ export default function PartnerPortal({ onSwitchPortal }) {
   }
 
   const partnerType = session?.user?.partner_type || profileData?.partner?.partner_type || 'DRIVER_RIDER_USER';
-  const partnerTypeLabel = PARTNER_TYPE_LABELS[partnerType]?.[lang === 'hi' ? 'hi' : 'en'] || partnerType;
+  const customPartnerRole = session?.user?.custom_partner_role || profileData?.partner?.custom_partner_role || '';
+  const partnerTypeLabel = (partnerType === 'OTHERS' && customPartnerRole)
+    ? customPartnerRole
+    : (PARTNER_TYPE_LABELS[partnerType]?.[lang === 'hi' ? 'hi' : 'en'] || partnerType);
+  const customRoleGrantsService = partnerType === 'OTHERS' && /service|repair|mechanic|tech|garage|battery|charging/i.test(customPartnerRole);
+  const isServiceProvider = ['SERVICE_STATION', 'TECHNICIAN', 'FINANCER', 'INSURANCE', 'CHARGING_STATIONS'].includes(partnerType);
+  const isFinancer = partnerType === 'FINANCER';
+  const isInsurance = partnerType === 'INSURANCE';
+  const isChargingStation = partnerType === 'CHARGING_STATIONS';
+  const isAgencyOrMfg = ['AGENCY', 'MANUFACTURER'].includes(partnerType);
+  const myVehicleCount = backendListings.filter((x) => x.is_mine).length;
   const canAccessAds = partnerType === 'DRIVER_RIDER_USER';
   const canAccessVehicle = partnerType === 'DRIVER_RIDER_USER';
-  const canAccessServices = ['DRIVER_RIDER_USER', 'TECHNICIAN', 'SERVICE_STATION', 'CHARGING_STATIONS'].includes(partnerType);
+  const canAccessServices = ['DRIVER_RIDER_USER', 'TECHNICIAN', 'SERVICE_STATION', 'CHARGING_STATIONS', 'FINANCER', 'INSURANCE'].includes(partnerType) || customRoleGrantsService;
 
   function goTo(page, subTab = null) {
     setDrawerOpen(false);
@@ -1066,270 +1043,14 @@ export default function PartnerPortal({ onSwitchPortal }) {
       setActivePage('home');
       return;
     }
+    if (page === 'sell' && isAgencyOrMfg) {
+      setSellForm((prev) => ({ ...prev, condition: 'NEW' }));
+    }
     setActivePage(page);
     if (subTab) setAdSubTab(subTab);
   }
 
-  // LOGIN / REGISTER SCREEN
-  if (!session) {
-    return (
-      <div className="partner-app-shell">
-        <div className="partner-app-top-green" style={{ padding: '10px 12px' }}>
-          <div className="partner-app-inner" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
-              <img
-                src="/images/evijay-logo.jpg"
-                alt="eVijay Logo"
-                style={{ width: 32, height: 32, borderRadius: '50%', objectFit: 'cover', flexShrink: 0, border: '1.5px solid rgba(255,255,255,0.7)' }}
-              />
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 800, fontSize: 'clamp(13px, 3.6vw, 17px)', lineHeight: 1.15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {t.appTitle}
-                </div>
-                <div style={{ fontSize: 'clamp(9.5px, 2.3vw, 11px)', opacity: 0.88, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {t.appSub}
-                </div>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={toggleLanguage}
-              style={{
-                background: 'rgba(255,255,255,0.16)',
-                color: '#ffffff',
-                border: '1px solid rgba(255,255,255,0.42)',
-                borderRadius: 999,
-                padding: '4px 10px',
-                fontSize: '11.5px',
-                fontWeight: 700,
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 4,
-                whiteSpace: 'nowrap',
-                flexShrink: 0,
-                cursor: 'pointer'
-              }}
-            >
-              <span>🌐</span>
-              <span>{lang === 'hi' ? 'EN' : 'हिंदी'}</span>
-            </button>
-          </div>
-        </div>
-
-        <div
-          className="partner-app-body"
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'flex-start',
-            paddingTop: 14,
-            paddingBottom: 72
-          }}
-        >
-          <div className="partner-auth-inner" style={{ margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {/* Centered App Brand Showcase above Login */}
-            <div style={{ textAlign: 'center', padding: '2px 8px' }}>
-              <img
-                src="/images/evijay-logo.jpg"
-                alt="eVijay Logo"
-                style={{
-                  width: 62,
-                  height: 62,
-                  borderRadius: '50%',
-                  objectFit: 'cover',
-                  border: '2.5px solid #542B4B',
-                  boxShadow: '0 8px 20px rgba(84, 43, 75, 0.22)',
-                  display: 'inline-block'
-                }}
-              />
-              <div style={{ fontWeight: 900, fontSize: 'var(--fs-lg)', color: '#3D1D35', marginTop: 6, lineHeight: 1.2 }}>
-                {t.appTitle}
-              </div>
-              <div style={{ fontSize: 'var(--fs-2xs)', color: '#6b4d63', fontWeight: 600, marginTop: 2 }}>
-                {t.appSub}
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button
-                type="button"
-                className="btn"
-                style={{
-                  flex: 1,
-                  background: authView === 'login' ? '#542B4B' : '#FFFFFF',
-                  color: authView === 'login' ? '#FFFFFF' : '#542B4B',
-                  borderColor: '#542B4B',
-                  fontWeight: 700
-                }}
-                onClick={() => setAuthView('login')}
-              >
-                {t.partnerLogin}
-              </button>
-              <button
-                type="button"
-                className="btn"
-                style={{
-                  flex: 1,
-                  background: authView === 'register' ? '#542B4B' : '#FFFFFF',
-                  color: authView === 'register' ? '#FFFFFF' : '#542B4B',
-                  borderColor: '#542B4B',
-                  fontWeight: 700
-                }}
-                onClick={() => setAuthView('register')}
-              >
-                {t.newRegister}
-              </button>
-            </div>
-
-            {authError && <div className="alert-banner alert-error" style={{ marginBottom: 0 }}>{authError}</div>}
-            {authMsg && <div className="alert-banner alert-theme" style={{ marginBottom: 0 }}>{authMsg}</div>}
-
-            {authView === 'login' ? (
-              <div className="card" style={{ border: '1px solid #F5A28F', boxShadow: '0 8px 24px rgba(84, 43, 75, 0.08)' }}>
-                <form autoComplete="off" onSubmit={handlePartnerLogin}>
-                  <div className="field">
-                    <label>{t.registeredMobile}</label>
-                    <input
-                      className="input"
-                      name="partner-portal-mobile"
-                      autoComplete="off"
-                      readOnly
-                      onFocus={(e) => e.currentTarget.removeAttribute('readonly')}
-                      required
-                      placeholder={t.enterMobilePh}
-                      value={mobile}
-                      onChange={(e) => setMobile(e.target.value)}
-                    />
-                  </div>
-                  <div className="field">
-                    <label>{t.passwordLbl}</label>
-                    <PasswordInput
-                      name="partner-portal-password"
-                      autoComplete="new-password"
-                      readOnly
-                      onFocus={(e) => e.currentTarget.removeAttribute('readonly')}
-                      required
-                      placeholder={t.enterPasswordPh}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    className="btn"
-                    style={{
-                      width: '100%',
-                      padding: 11,
-                      background: 'linear-gradient(135deg, #542B4B 0%, #3D1D35 100%)',
-                      borderColor: '#542B4B',
-                      color: '#FFFFFF',
-                      fontWeight: 700
-                    }}
-                  >
-                    {t.loginBtn}
-                  </button>
-                </form>
-                <GoogleSignInButton
-                  portal="PARTNER"
-                  dividerText={t.orDivider}
-                  buttonLabel={t.googleLoginBtn}
-                  loadingLabel={t.googleSigningIn}
-                  locale={lang}
-                  onSuccess={(res) => {
-                    setAuthError('');
-                    saveStoredSession('PARTNER', res);
-                    setSession(res);
-                  }}
-                  onError={(errMsg) => setAuthError(errMsg)}
-                />
-              </div>
-            ) : (
-              <div className="card" style={{ border: '1px solid #F5A28F', boxShadow: '0 8px 24px rgba(84, 43, 75, 0.08)' }}>
-                <form onSubmit={handleRegister}>
-                  <div className="field">
-                    <label>{lang === 'hi' ? 'पार्टनर प्रकार *' : 'Partner Type *'}</label>
-                    <select
-                      className="select"
-                      value={regForm.partner_type}
-                      onChange={(e) => setRegForm({ ...regForm, partner_type: e.target.value })}
-                    >
-                      {Object.entries(PARTNER_TYPE_LABELS).map(([val, lbl]) => (
-                        <option key={val} value={val}>{lang === 'hi' ? lbl.hi : lbl.en}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="field"><label>{t.regNameLbl}</label><input className="input" required placeholder={t.regNamePh} value={regForm.full_name} onChange={(e) => setRegForm({ ...regForm, full_name: e.target.value })} /></div>
-                  <div className="field"><label>{t.regMobileLbl}</label><input className="input" required placeholder={t.regMobilePh} value={regForm.mobile} onChange={(e) => setRegForm({ ...regForm, mobile: e.target.value })} /></div>
-                  {regForm.partner_type === 'DRIVER_RIDER_USER' && (
-                    <>
-                      <div className="field">
-                        <label>{t.regCategoryLbl}</label>
-                        <select className="select" value={regForm.vehicle_category} onChange={(e) => setRegForm({ ...regForm, vehicle_category: e.target.value })}>
-                          <option value="E_RICKSHAW">{t.catRickshaw}</option>
-                          <option value="TAXI_CAB">{t.catTaxi}</option>
-                        </select>
-                      </div>
-                      <div className="field"><label>{t.regNumberLbl}</label><input className="input" required style={{ textTransform: 'uppercase' }} value={regForm.registration_number} onChange={(e) => setRegForm({ ...regForm, registration_number: e.target.value.toUpperCase() })} placeholder={t.regNumberPh} /></div>
-                    </>
-                  )}
-                  <div className="grid-2">
-                    <div className="field"><label>{t.regCityLbl}</label><input className="input" required placeholder={t.regCityPh} value={regForm.city} onChange={(e) => setRegForm({ ...regForm, city: e.target.value })} /></div>
-                    <div className="field"><label>{t.regZoneLbl}</label><input className="input" placeholder={t.regZonePh} value={regForm.operating_zone} onChange={(e) => setRegForm({ ...regForm, operating_zone: e.target.value })} /></div>
-                  </div>
-                  <div className="field"><label>{t.regUpiLbl}</label><input className="input" value={regForm.upi_id} onChange={(e) => setRegForm({ ...regForm, upi_id: e.target.value })} placeholder={t.regUpiPh} /></div>
-                  <div className={regForm.partner_type === 'DRIVER_RIDER_USER' ? 'grid-2' : ''}>
-                    <div className="field"><label>{t.regDriverPhotoLbl}</label><input className="input" type="file" accept="image/*" onChange={async (e) => {
-                      if (e.target.files?.[0]) setRegForm({ ...regForm, driver_photo: await compressImageToDataUrl(e.target.files[0], { maxSize: 480, quality: 0.82 }) });
-                    }} /></div>
-                    {regForm.partner_type === 'DRIVER_RIDER_USER' && (
-                      <div className="field"><label>{t.regPhotoLbl}</label><input className="input" type="file" accept="image/*" onChange={async (e) => {
-                        if (e.target.files?.[0]) setRegForm({ ...regForm, vehicle_photo: await compressImageToDataUrl(e.target.files[0], { maxSize: 900, quality: 0.82 }) });
-                      }} /></div>
-                    )}
-                  </div>
-                  <div className="field"><label>{t.regPassCreateLbl}</label><PasswordInput required value={regForm.password} onChange={(e) => setRegForm({ ...regForm, password: e.target.value })} placeholder={t.regPassCreatePh} /></div>
-                  <button
-                    type="submit"
-                    className="btn"
-                    style={{
-                      width: '100%',
-                      padding: 11,
-                      background: 'linear-gradient(135deg, #542B4B 0%, #3D1D35 100%)',
-                      borderColor: '#542B4B',
-                      color: '#FFFFFF',
-                      fontWeight: 700
-                    }}
-                  >
-                    {t.submitApprovalBtn}
-                  </button>
-                </form>
-              </div>
-            )}
-
-            {/* Compact Partner Benefits Strip so phone view feels complete */}
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-              gap: 8,
-              background: '#FCE8E2',
-              border: '1px solid #F5A28F',
-              borderRadius: 12,
-              padding: '10px 8px',
-              textAlign: 'center',
-              fontSize: 'var(--fs-2xs)',
-              fontWeight: 700,
-              color: '#3D1D35'
-            }}>
-              <div>💰<div style={{ marginTop: 2 }}>{t.authPerk1}</div></div>
-              <div>🏦<div style={{ marginTop: 2 }}>{t.authPerk2}</div></div>
-              <div>🛡️<div style={{ marginTop: 2 }}>{t.authPerk3}</div></div>
-            </div>
-          </div>
-        </div>
-        <PartnerInstallPopup isAuth lang={lang} strings={t} onInstalled={(m) => setAuthMsg(m)} />
-      </div>
-    );
-  }
+  if (!session) return null;
 
   const currentAd = adsData?.current_ad;
   const uiState = adsData?.ui_state;
@@ -1571,11 +1292,22 @@ export default function PartnerPortal({ onSwitchPortal }) {
           {/* PAGE 1: HOME */}
           {activePage === 'home' && (() => {
             const homeTileCount = 2 + (canAccessServices ? 1 : 0) + (canAccessAds ? 1 : 0);
+            const isManufacturer = partnerType === 'MANUFACTURER';
             const nonDriverCta = partnerType === 'SELLER'
               ? { label: lang === 'hi' ? 'स्टोर खोलें →' : 'Open Store →', onClick: () => onSwitchPortal('/store') }
-              : canAccessServices
-                ? { label: lang === 'hi' ? 'सर्विस देखें →' : 'View Services →', onClick: () => goTo('services') }
-                : { label: lang === 'hi' ? 'स्टोर खोलें →' : 'Open Store →', onClick: () => goTo('buysell') };
+              : isManufacturer
+                ? { label: lang === 'hi' ? '+ प्रोडक्ट / पार्ट जोड़ें →' : '+ Add Product / Part →', onClick: () => onSwitchPortal('/store/sell') }
+                : isAgencyOrMfg
+                  ? { label: lang === 'hi' ? '+ ई-रिक्शा बेचें →' : '+ Sell E-Rickshaw →', onClick: () => goTo('sell') }
+                  : isFinancer
+                  ? { label: lang === 'hi' ? 'फाइनेंस रिक्वेस्ट →' : 'Finance Requests →', onClick: () => goTo('services') }
+                  : isInsurance
+                    ? { label: lang === 'hi' ? 'इंश्योरेंस रिक्वेस्ट →' : 'Insurance Requests →', onClick: () => goTo('services') }
+                    : isChargingStation
+                      ? { label: lang === 'hi' ? 'चार्जिंग रिक्वेस्ट →' : 'Charging Requests →', onClick: () => goTo('services') }
+                      : canAccessServices
+                      ? { label: lang === 'hi' ? 'सर्विस देखें →' : 'View Services →', onClick: () => goTo('services') }
+                      : { label: lang === 'hi' ? 'स्टोर खोलें →' : 'Open Store →', onClick: () => goTo('buysell') };
             return (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               {/* Role-Matched Hero Card */}
@@ -1634,7 +1366,15 @@ export default function PartnerPortal({ onSwitchPortal }) {
                     <div style={{ width: 44, height: 44, borderRadius: '50%', background: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#542B4B', boxShadow: '0 2px 6px rgba(0,0,0,0.08)' }}>
                       <ServiceIconSvg type="wrench" color="#542B4B" />
                     </div>
-                    <span>{t.tileServices}</span>
+                    <span>
+                      {isFinancer
+                        ? (lang === 'hi' ? 'फाइनेंस' : 'Finance')
+                        : isInsurance
+                          ? (lang === 'hi' ? 'इंश्योरेंस' : 'Insurance')
+                          : isChargingStation
+                            ? (lang === 'hi' ? 'चार्जिंग' : 'Charging')
+                            : t.tileServices}
+                    </span>
                   </button>
                 )}
 
@@ -1672,20 +1412,38 @@ export default function PartnerPortal({ onSwitchPortal }) {
                   <div className="card" style={{ padding: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
                     <div>
                       <div style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, color: '#64748b' }}>
-                        {partnerType === 'SELLER' ? 'eVijay Store' : (lang === 'hi' ? 'सपोर्ट / बुकिंग' : 'Support & Requests')}
+                        {partnerType === 'SELLER'
+                          ? 'eVijay Store'
+                          : partnerType === 'MANUFACTURER'
+                            ? (lang === 'hi' ? 'प्रोडक्ट / पार्ट्स जोड़ें' : 'Manufactured Parts & Products')
+                            : isAgencyOrMfg
+                              ? (lang === 'hi' ? 'मेरे ई-रिक्शा' : 'My E-Rickshaw Listings')
+                              : isFinancer
+                                ? (lang === 'hi' ? 'आने वाली फाइनेंस रिक्वेस्ट' : 'Incoming Finance Requests')
+                                : isInsurance
+                                  ? (lang === 'hi' ? 'आने वाली इंश्योरेंस रिक्वेस्ट' : 'Incoming Insurance Requests')
+                                  : isChargingStation
+                                    ? (lang === 'hi' ? 'आने वाली चार्जिंग रिक्वेस्ट' : 'Incoming Charging Requests')
+                                    : isServiceProvider
+                                      ? (lang === 'hi' ? 'आने वाली ई-रिक्शा सर्विस' : 'Incoming E-Rickshaw Services')
+                                    : (lang === 'hi' ? 'सपोर्ट / बुकिंग' : 'Support & Requests')}
                       </div>
                       <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 800, color: '#0F172A', marginTop: 2 }}>
-                        {partnerType === 'SELLER'
-                          ? (lang === 'hi' ? 'पार्ट्स और ऑर्डर' : 'Parts & Orders')
-                          : `${ticketsData?.support_tickets?.length || 0} ${lang === 'hi' ? 'रिक्वेस्ट' : 'Requests'}`}
+                        {partnerType === 'SELLER' || partnerType === 'MANUFACTURER'
+                          ? (lang === 'hi' ? 'पार्ट्स और प्रोडक्ट्स' : 'Parts & Products')
+                          : isAgencyOrMfg
+                            ? `${myVehicleCount} ${lang === 'hi' ? 'लिस्टेड' : 'Listed'}`
+                            : isServiceProvider
+                              ? `${providerRequests.filter((r) => r.status === 'OPEN').length} ${lang === 'hi' ? 'ओपन ई-रिक्शा' : 'Open Requests'}`
+                              : `${ticketsData?.support_tickets?.length || 0} ${lang === 'hi' ? 'रिक्वेस्ट' : 'Requests'}`}
                       </div>
                     </div>
                     <button
                       type="button"
                       className="btn btn-sm btn-mauve"
-                      onClick={() => (partnerType === 'SELLER' ? onSwitchPortal('/store') : goTo('bookings'))}
+                      onClick={() => (partnerType === 'SELLER' ? onSwitchPortal('/store') : partnerType === 'MANUFACTURER' ? onSwitchPortal('/store/sell') : isAgencyOrMfg ? goTo('buysell') : isServiceProvider ? goTo('services') : goTo('bookings'))}
                     >
-                      {partnerType === 'SELLER' ? (lang === 'hi' ? 'खोलें →' : 'Open →') : (lang === 'hi' ? 'देखें →' : 'View →')}
+                      {partnerType === 'SELLER' ? (lang === 'hi' ? 'खोलें →' : 'Open →') : partnerType === 'MANUFACTURER' ? (lang === 'hi' ? '+ जोड़ें →' : '+ Add →') : isAgencyOrMfg ? (lang === 'hi' ? 'प्रबंधित करें →' : 'Manage →') : (lang === 'hi' ? 'देखें →' : 'View →')}
                     </button>
                   </div>
                 </div>
@@ -2434,8 +2192,108 @@ export default function PartnerPortal({ onSwitchPortal }) {
           )}
 
           {/* PAGE 4: SERVICES (सर्विसेज) */}
-          {activePage === 'services' && (
+          {activePage === 'services' && isServiceProvider && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <strong style={{ fontSize: 'var(--fs-md)', color: '#0F172A' }}>
+                  {isFinancer
+                    ? (lang === 'hi' ? `ई-रिक्शा फाइनेंस अनुरोध (${providerRequests.length})` : `E-Rickshaw Finance Requests (${providerRequests.length})`)
+                    : isInsurance
+                      ? (lang === 'hi' ? `ई-रिक्शा इंश्योरेंस अनुरोध (${providerRequests.length})` : `E-Rickshaw Insurance Requests (${providerRequests.length})`)
+                      : isChargingStation
+                        ? (lang === 'hi' ? `EV चार्जिंग अनुरोध (${providerRequests.length})` : `EV Charging Requests (${providerRequests.length})`)
+                        : (lang === 'hi' ? `ई-रिक्शा सर्विस अनुरोध (${providerRequests.length})` : `E-Rickshaw Service Queue (${providerRequests.length})`)}
+                </strong>
+                <button type="button" className="btn btn-sm" onClick={loadPartnerData}>
+                  {lang === 'hi' ? '↻ रीफ्रेश' : '↻ Refresh'}
+                </button>
+              </div>
+
+              {providerRequests.length === 0 ? (
+                <div className="card" style={{ padding: 20, textAlign: 'center', color: '#64748B' }}>
+                  <div style={{ fontSize: 28, marginBottom: 6 }}>🛺</div>
+                  <div style={{ fontWeight: 700, color: '#0F172A' }}>
+                    {isFinancer
+                      ? (lang === 'hi' ? 'अभी कोई फाइनेंस अनुरोध नहीं है' : 'No E-Rickshaw finance requests yet')
+                      : isInsurance
+                        ? (lang === 'hi' ? 'अभी कोई इंश्योरेंस अनुरोध नहीं है' : 'No E-Rickshaw insurance requests yet')
+                        : isChargingStation
+                          ? (lang === 'hi' ? 'अभी कोई EV चार्जिंग अनुरोध नहीं है' : 'No EV charging requests yet')
+                          : (lang === 'hi' ? 'अभी कोई ई-रिक्शा सर्विस अनुरोध नहीं है' : 'No E-Rickshaw service requests yet')}
+                  </div>
+                </div>
+              ) : (
+                providerRequests.map((reqItem) => {
+                  const isBusy = providerActionBusyId === reqItem.id;
+                  return (
+                    <div key={reqItem.id} className="card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                        <strong style={{ fontSize: 'var(--fs-md)', color: '#3D1D35' }}>
+                          {reqItem.ticket_code} · {reqItem.partner_name}
+                        </strong>
+                        <span className={`badge ${reqItem.status === 'RESOLVED' ? 'badge-green' : reqItem.status === 'IN_PROGRESS' ? 'badge-blue' : 'badge-amber'}`}>
+                          {reqItem.status}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 700, color: '#0F172A' }}>{reqItem.subject}</div>
+                      {reqItem.description && (
+                        <div style={{ fontSize: 'var(--fs-xs)', color: '#475569' }}>{reqItem.description}</div>
+                      )}
+                      <div style={{ fontSize: 'var(--fs-xs)', color: '#64748B' }}>
+                        {reqItem.vehicle_number ? `🛺 ${reqItem.vehicle_number} · ` : ''}
+                        📍 {reqItem.area ? `${reqItem.area}, ` : ''}{reqItem.city}
+                      </div>
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 2 }}>
+                        {reqItem.partner_mobile && (
+                          <a href={`tel:${reqItem.partner_mobile}`} className="btn btn-sm" style={{ textDecoration: 'none' }}>
+                            📞 {reqItem.partner_mobile}
+                          </a>
+                        )}
+                        {reqItem.status === 'OPEN' && (
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-mauve"
+                            disabled={isBusy}
+                            onClick={() => handleProviderServiceAction(reqItem, 'IN_PROGRESS')}
+                          >
+                            {lang === 'hi' ? '✓ स्वीकार करें' : '✓ Accept'}
+                          </button>
+                        )}
+                        {reqItem.status !== 'RESOLVED' && (
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            style={{ background: '#16a34a', color: '#fff', borderColor: '#16a34a' }}
+                            disabled={isBusy}
+                            onClick={() => handleProviderServiceAction(reqItem, 'RESOLVED')}
+                          >
+                            {lang === 'hi' ? '✓ पूर्ण करें' : '✓ Complete'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          )}
+
+          {activePage === 'services' && !isServiceProvider && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <button
+                type="button"
+                className="btn"
+                style={{ width: '100%', padding: '11px 14px', borderRadius: 12, background: '#ECFDF5', border: '1px solid #6EE7B7', color: '#065F46', fontWeight: 800, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+                onClick={() => submitTicketDirect({
+                  category: 'CHARGING_REQUEST',
+                  subject: lang === 'hi' ? 'EV चार्जिंग स्टेशन अनुरोध' : 'EV Charging Station Request',
+                  description: `EV Charging needed near ${areaLabel} (${activeCity})`,
+                  priority: 'HIGH'
+                })}
+              >
+                <span>⚡ {lang === 'hi' ? 'नज़दीकी EV चार्जिंग स्टेशन पर चार्जिंग अनुरोध भेजें' : 'Request EV Charging at Nearby Station'}</span>
+                <span>→</span>
+              </button>
               <div className="partner-services-grid">
                 {serviceOptions.map((srv) => {
                   const selected = selectedServiceIds.includes(srv.id);
@@ -2523,6 +2381,39 @@ export default function PartnerPortal({ onSwitchPortal }) {
                   {t.sellTopBtn}
                 </button>
               </div>
+
+              {!isFinancer && !isInsurance && (
+                <div className="grid-2" style={{ gap: 8 }}>
+                  <button
+                    type="button"
+                    className="btn"
+                    style={{ width: '100%', padding: '9px 10px', borderRadius: 12, background: '#FFFBEB', border: '1px solid #FCD34D', color: '#92400E', fontWeight: 800, fontSize: 'var(--fs-xs)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+                    onClick={() => submitTicketDirect({
+                      category: 'FINANCE_REQUEST',
+                      subject: lang === 'hi' ? 'ई-रिक्शा फाइनेंस / लोन अनुरोध' : 'E-Rickshaw Finance / Loan Request',
+                      description: `Requested from eVijay Store (${activeCity})`,
+                      priority: 'HIGH'
+                    })}
+                  >
+                    <span>💰 {lang === 'hi' ? 'फाइनेंस / लोन' : 'Apply Finance'}</span>
+                    <span>→</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    style={{ width: '100%', padding: '9px 10px', borderRadius: 12, background: '#EFF6FF', border: '1px solid #BFDBFE', color: '#1E40AF', fontWeight: 800, fontSize: 'var(--fs-xs)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+                    onClick={() => submitTicketDirect({
+                      category: 'INSURANCE_REQUEST',
+                      subject: lang === 'hi' ? 'ई-रिक्शा इंश्योरेंस अनुरोध' : 'E-Rickshaw Insurance Request',
+                      description: `Requested from eVijay Store (${activeCity})`,
+                      priority: 'HIGH'
+                    })}
+                  >
+                    <span>🛡️ {lang === 'hi' ? 'इंश्योरेंस' : 'Apply Insurance'}</span>
+                    <span>→</span>
+                  </button>
+                </div>
+              )}
 
               {marketSearchOpen && (
                 <input
@@ -3134,7 +3025,15 @@ export default function PartnerPortal({ onSwitchPortal }) {
           {canAccessServices && (
             <button type="button" className={`partner-5tab-btn ${activePage === 'services' ? 'active' : ''}`} onClick={() => goTo('services')}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" /></svg>
-              <span>{t.navServices}</span>
+              <span>
+                {isFinancer
+                  ? (lang === 'hi' ? 'फाइनेंस' : 'Finance')
+                  : isInsurance
+                    ? (lang === 'hi' ? 'इंश्योरेंस' : 'Insurance')
+                    : isChargingStation
+                      ? (lang === 'hi' ? 'चार्जिंग' : 'Charging')
+                      : t.navServices}
+              </span>
             </button>
           )}
           <button type="button" className={`partner-5tab-btn ${['buysell', 'buy', 'sell'].includes(activePage) ? 'active' : ''}`} onClick={() => goTo('buysell')}>

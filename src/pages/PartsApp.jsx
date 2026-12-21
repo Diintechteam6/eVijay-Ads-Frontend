@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { apiRequest, compressImageToDataUrl, formatCurrency, formatDateTime, getStoredSession } from '../lib/api';
+import { apiRequest, clearStoredSession, compressImageToDataUrl, formatCurrency, formatDateTime, getStoredSession } from '../lib/api';
 import { createPortalSocket } from '../lib/socket';
 import PasswordInput from '../components/PasswordInput';
 import { E_RICKSHAW_PARTS_CATALOG, PARTS_CATEGORIES } from '../lib/partsCatalog';
@@ -41,7 +41,21 @@ function getSavedPartsUser() {
 
 export default function PartsApp({ onNavigate }) {
   const partnerSessionUser = getStoredSession('PARTNER')?.user || null;
-  const [user, setUser] = useState(() => getSavedPartsUser());
+  const [rawPartsUser, setRawPartsUser] = useState(() => getSavedPartsUser());
+  const partnerStoreUser = (partnerSessionUser && ['MANUFACTURER', 'SELLER'].includes(partnerSessionUser.partner_type))
+    ? {
+        id: partnerSessionUser.id,
+        name: partnerSessionUser.name || 'Manufacturer',
+        shop_name: partnerSessionUser.name || 'Manufacturer',
+        mobile: partnerSessionUser.mobile || partnerSessionUser.email || '9800000000',
+        city: partnerSessionUser.city || 'Lucknow',
+        area: partnerSessionUser.operating_zone || '',
+        role: 'SELLER',
+        partner_type: partnerSessionUser.partner_type,
+        from_partner_session: true
+      }
+    : null;
+  const user = rawPartsUser || partnerStoreUser;
   const [showSellerAuth, setShowSellerAuth] = useState(() => (
     typeof window !== 'undefined' && (window.location.pathname.includes('/store/seller') || window.location.pathname.includes('/parts/seller'))
   ));
@@ -235,12 +249,27 @@ export default function PartsApp({ onNavigate }) {
   }
 
   function saveUser(u) {
-    setUser(u);
+    setRawPartsUser(u);
     try {
       if (u) localStorage.setItem(PARTS_USER_KEY, JSON.stringify(u));
       else localStorage.removeItem(PARTS_USER_KEY);
     } catch {
       // ignore
+    }
+  }
+
+  async function handleStoreLogout() {
+    const hadPartnerSession = Boolean(user?.from_partner_session || getStoredSession('PARTNER'));
+    if (hadPartnerSession) {
+      try { await apiRequest('PARTNER', '/api/auth/logout', { method: 'POST' }); } catch { /* ignore */ }
+      clearStoredSession('PARTNER');
+    }
+    saveUser(null);
+    if (hadPartnerSession) {
+      if (onNavigate) onNavigate('/partner/login');
+      else if (typeof window !== 'undefined') window.location.replace('/partner/login');
+    } else {
+      setShowSellerAuth(true);
     }
   }
 
@@ -451,7 +480,7 @@ export default function PartsApp({ onNavigate }) {
             </button>
             <button
               type="button"
-              onClick={() => { if (isMobileDrawer) setHeaderMenuOpen(false); saveUser(null); }}
+              onClick={() => { if (isMobileDrawer) setHeaderMenuOpen(false); handleStoreLogout(); }}
               style={{ border: '1px solid rgba(239,68,68,0.4)', background: 'rgba(239,68,68,0.15)', color: '#FCA5A5', borderRadius: 8, padding: '7px 8px', fontSize: 11.5, fontWeight: 800, cursor: 'pointer' }}
             >
               Logout
@@ -790,7 +819,7 @@ export default function PartsApp({ onNavigate }) {
 
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', paddingTop: 4 }}>
                   <button type="button" className="btn btn-sm" onClick={() => onNavigate('/partner')}>← Partner App</button>
-                  <button type="button" className="btn btn-sm btn-danger" onClick={() => saveUser(null)}>Logout</button>
+                  <button type="button" className="btn btn-sm btn-danger" onClick={handleStoreLogout}>Logout</button>
                 </div>
               </div>
             )}
