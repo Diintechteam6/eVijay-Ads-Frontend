@@ -124,6 +124,11 @@ export default function PartsApp({ onNavigate }) {
       });
       setListings(res.listings || []);
     } catch (e) {
+      if (e?.status === 401 && !showSellerAuth) {
+        if (onNavigate) onNavigate('/partner/login');
+        else if (typeof window !== 'undefined') window.location.replace('/partner/login');
+        return;
+      }
       setErr(e.message);
     } finally {
       setLoading(false);
@@ -143,7 +148,13 @@ export default function PartsApp({ onNavigate }) {
         if (active) setListings(res.listings || []);
       })
       .catch((e) => {
-        if (active) setErr(e.message);
+        if (!active) return;
+        if (e?.status === 401 && !showSellerAuth) {
+          if (onNavigate) onNavigate('/partner/login');
+          else if (typeof window !== 'undefined') window.location.replace('/partner/login');
+          return;
+        }
+        setErr(e.message);
       })
       .finally(() => {
         if (active) setLoading(false);

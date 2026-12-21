@@ -94,9 +94,9 @@ function notifyAuthExpired(portal) {
   window.dispatchEvent(new CustomEvent('evijay-auth-expired', { detail: { portal } }));
 }
 
-export async function apiRequest(portal, path, { method = 'GET', body = null, skipAuth = false } = {}) {
+export async function apiRequest(portal, path, { method = 'GET', body = null, skipAuth = false, headers: extraHeaders = {} } = {}) {
   const session = portal ? getStoredSession(portal) : null;
-  const headers = { 'Content-Type': 'application/json' };
+  const headers = { 'Content-Type': 'application/json', ...extraHeaders };
   if (!skipAuth && session?.access_token) {
     headers.Authorization = `Bearer ${session.access_token}`;
   }
