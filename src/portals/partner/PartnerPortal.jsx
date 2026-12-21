@@ -542,7 +542,7 @@ export default function PartnerPortal({ onSwitchPortal }) {
         },
         skipAuth: true
       });
-      if (res?.accessToken && res?.user) {
+      if ((res?.access_token || res?.accessToken) && res?.user) {
         saveStoredSession('PARTNER', res);
         setSession(res);
         return;

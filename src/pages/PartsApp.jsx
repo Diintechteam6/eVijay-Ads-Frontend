@@ -102,6 +102,13 @@ export default function PartsApp({ onNavigate }) {
     [partsAccessToken]
   );
 
+  useEffect(() => {
+    if (!partsAccessToken && !showSellerAuth) {
+      if (onNavigate) onNavigate('/partner/login');
+      else if (typeof window !== 'undefined') window.location.replace('/partner/login');
+    }
+  }, [partsAccessToken, showSellerAuth, onNavigate]);
+
   async function loadListings() {
     if (!partsAccessToken) {
       setLoading(false);
@@ -442,6 +449,10 @@ export default function PartsApp({ onNavigate }) {
         </div>
       </>
     );
+  }
+
+  if (!partsAccessToken && !showSellerAuth) {
+    return null;
   }
 
   return (

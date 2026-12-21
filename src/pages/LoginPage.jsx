@@ -598,7 +598,7 @@ export default function LoginPage({ onNavigate, fixedRole = null }) {
         },
         skipAuth: true
       });
-      if (res?.accessToken && res?.user) {
+      if ((res?.access_token || res?.accessToken) && res?.user) {
         saveStoredSession('PARTNER', res);
         onNavigate('/partner');
         return;
