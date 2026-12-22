@@ -11,7 +11,9 @@ gsap.registerPlugin(ScrollTrigger);
 export default function LandingPage() {
   const shellRef = useRef(null);
   const fleetRef = useRef(null);
-  const smoothScrollRef = useRef({ current: 0, target: 0, active: false, syncing: false });
+  const navProgressRef = useRef(null);
+  const navFillRef = useRef(null);
+  const navRickshawRef = useRef(null);
   const [loadPct, setLoadPct] = useState(0);
   const [preloaderDone, setPreloaderDone] = useState(false);
   const [preloaderHidden, setPreloaderHidden] = useState(false);
@@ -239,103 +241,75 @@ export default function LandingPage() {
       offset: 40
     });
 
-    const prefersReduced = typeof window !== 'undefined'
-      && window.matchMedia
-      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const isCoarsePointer = typeof window !== 'undefined'
-      && window.matchMedia
-      && window.matchMedia('(pointer: coarse)').matches;
-
-    if (prefersReduced || isCoarsePointer) {
-      return undefined;
-    }
-
-    const rootEl = document.documentElement;
-    rootEl.classList.add('lp-smooth-active');
     gsap.ticker.lagSmoothing(0);
 
-    const state = smoothScrollRef.current;
-    state.current = window.scrollY || 0;
-    state.target = state.current;
-    state.active = true;
+    let targetP = 0;
+    let currentP = 0;
+    let scrollIdleTimer = 0;
 
-    const getMaxScroll = () => Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-
-    const isScrollableParent = (node) => {
-      let el = node;
-      while (el && el !== document.body && el !== document.documentElement) {
-        const style = window.getComputedStyle(el);
-        const overflowY = style.overflowY;
-        if ((overflowY === 'auto' || overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 2) {
-          return true;
-        }
-        el = el.parentElement;
+    const applyProgressStyles = (p) => {
+      const track = navProgressRef.current;
+      if (!track) return;
+      const maxX = Math.max(0, track.clientWidth - 34);
+      const travelPx = maxX * p;
+      if (navFillRef.current) {
+        navFillRef.current.style.transform = `scaleX(${p.toFixed(5)})`;
       }
-      return false;
+      if (navRickshawRef.current) {
+        navRickshawRef.current.style.transform = `translate3d(${travelPx.toFixed(2)}px, 0, 0)`;
+      }
     };
 
-    const onWheel = (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (isScrollableParent(e.target)) return;
-      e.preventDefault();
-
-      let delta = e.deltaY;
-      if (e.deltaMode === 1) delta *= 36;
-      else if (e.deltaMode === 2) delta *= window.innerHeight;
-
-      state.target = Math.max(0, Math.min(getMaxScroll(), state.target + delta));
+    const syncTargetProgress = () => {
+      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      targetP = Math.min(1, Math.max(0, (window.scrollY || 0) / maxScroll));
     };
 
-    const onScroll = () => {
-      if (state.syncing) return;
-      const y = window.scrollY || 0;
-      state.current = y;
-      state.target = y;
+    const onScrollProgress = () => {
+      syncTargetProgress();
+      const track = navProgressRef.current;
+      if (track) {
+        track.classList.add('is-scrolling');
+        clearTimeout(scrollIdleTimer);
+        scrollIdleTimer = window.setTimeout(() => {
+          track.classList.remove('is-scrolling');
+        }, 220);
+      }
     };
 
-    const onTick = (_time, deltaTime) => {
-      if (!state.active) return;
-      const maxScroll = getMaxScroll();
-      if (state.target > maxScroll) state.target = maxScroll;
-
-      const diff = state.target - state.current;
-      if (Math.abs(diff) < 0.35) {
-        if (state.current !== state.target) {
-          state.current = state.target;
-          state.syncing = true;
-          window.scrollTo(0, state.current);
-          state.syncing = false;
-          ScrollTrigger.update();
+    const onProgressTick = (_time, deltaTime) => {
+      const diff = targetP - currentP;
+      if (Math.abs(diff) < 0.0002) {
+        if (currentP !== targetP) {
+          currentP = targetP;
+          applyProgressStyles(currentP);
         }
         return;
       }
-
       const dt = Math.min(0.05, Math.max(0.001, (deltaTime || 16.67) / 1000));
-      const easeFactor = 1 - Math.exp(-10.5 * dt);
-      state.current += diff * easeFactor;
-
-      state.syncing = true;
-      window.scrollTo(0, state.current);
-      state.syncing = false;
-      ScrollTrigger.update();
+      const ease = 1 - Math.exp(-14 * dt);
+      currentP += diff * ease;
+      applyProgressStyles(currentP);
     };
 
     const onResize = () => {
       ScrollTrigger.refresh();
+      syncTargetProgress();
+      applyProgressStyles(currentP);
     };
 
-    window.addEventListener('wheel', onWheel, { passive: false });
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onResize, { passive: true });
-    gsap.ticker.add(onTick);
+    syncTargetProgress();
+    currentP = targetP;
+    applyProgressStyles(currentP);
 
+    window.addEventListener('scroll', onScrollProgress, { passive: true });
+    window.addEventListener('resize', onResize, { passive: true });
+    gsap.ticker.add(onProgressTick);
     return () => {
-      state.active = false;
-      rootEl.classList.remove('lp-smooth-active');
-      window.removeEventListener('wheel', onWheel);
-      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('scroll', onScrollProgress);
       window.removeEventListener('resize', onResize);
-      gsap.ticker.remove(onTick);
+      gsap.ticker.remove(onProgressTick);
+      clearTimeout(scrollIdleTimer);
     };
   }, []);
 
@@ -608,11 +582,7 @@ export default function LandingPage() {
     setActiveNav('home');
     setDrawerOpen(false);
     setNotifOpen(false);
-    if (smoothScrollRef.current.active) {
-      smoothScrollRef.current.target = 0;
-    } else {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function scrollToSection(id) {
@@ -623,12 +593,7 @@ export default function LandingPage() {
     if (!el) return;
     const navOffset = 78;
     const targetY = Math.max(0, el.getBoundingClientRect().top + (window.scrollY || 0) - navOffset);
-    if (smoothScrollRef.current.active) {
-      const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-      smoothScrollRef.current.target = Math.min(maxScroll, targetY);
-    } else {
-      window.scrollTo({ top: targetY, behavior: 'smooth' });
-    }
+    window.scrollTo({ top: targetY, behavior: 'smooth' });
   }
 
   return (
@@ -691,9 +656,20 @@ export default function LandingPage() {
         {/* Mobile Header */}
         <div className="lp-mobile-top-bar">
           <div className="lp-mobile-top-row">
-            <div className="lp-mobile-brand" onClick={scrollToTop} title={t.brandName}>
-              <img src="/images/evijay-logo.jpg" alt={t.brandName} className="brand-logo-img brand-logo-sm" />
-              <span className="lp-mobile-brand-name">eVijay</span>
+            <div className="lp-mobile-left-group">
+              <div className="lp-mobile-brand" onClick={scrollToTop} title={t.brandName}>
+                <img src="/images/evijay-logo.jpg" alt={t.brandName} className="brand-logo-img brand-logo-sm" />
+                <span className="lp-mobile-brand-name">eVijay</span>
+              </div>
+
+              <button
+                type="button"
+                className="lp-mobile-city-chip"
+                onClick={() => scrollToSection('cities')}
+              >
+                <span className="lp-pin-dot">📍</span>
+                <span className="lp-mobile-city-text">{selectedCity.name}</span>
+              </button>
             </div>
 
             <div className="lp-mobile-right-icons">
@@ -724,17 +700,6 @@ export default function LandingPage() {
             </div>
           </div>
 
-          <div className="lp-mobile-sub-row">
-            <button
-              type="button"
-              className="lp-mobile-city-chip"
-              onClick={() => scrollToSection('cities')}
-            >
-              <span className="lp-pin-dot">📍</span>
-              <span>{selectedCity.name}</span>
-            </button>
-          </div>
-
           {notifOpen && (
             <div className="lp-notif-popover">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
@@ -754,6 +719,47 @@ export default function LandingPage() {
               </div>
             </div>
           )}
+        </div>
+
+        {/* Navbar Scroll Progress + Mini E-Rickshaw Track (0% -> 100%) */}
+        <div
+          ref={navProgressRef}
+          className="lp-nav-scroll-track"
+          aria-hidden="true"
+        >
+          <div ref={navFillRef} className="lp-nav-scroll-fill" />
+          <div ref={navRickshawRef} className="lp-nav-scroll-rickshaw">
+            <div className="lp-nav-scroll-rickshaw-inner">
+              <svg width="32" height="22" viewBox="0 0 40 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                {/* Canopy / Roof */}
+                <path d="M5 10C5 7.2 7.2 5 10 5H26C28 5 29.6 6.2 30.4 8L32.5 13H5V10Z" fill="#542B4B" />
+                {/* Windshield */}
+                <path d="M25.5 7.2L30.8 13H25.5V7.2Z" fill="#FFF8F5" fillOpacity="0.92" />
+                {/* Passenger Cabin */}
+                <rect x="6" y="13" width="18" height="7" rx="1.5" fill="#FCE8E2" stroke="#542B4B" strokeWidth="1.2" />
+                {/* Ad Side Panel */}
+                <rect x="8.5" y="14.5" width="9" height="4" rx="0.8" fill="#E87963" />
+                {/* Front Nose */}
+                <path d="M24 13H33.5C34.9 13 36 14.1 36 15.5V19C36 19.8 35.3 20.5 34.5 20.5H24V13Z" fill="#E87963" />
+                {/* Headlight */}
+                <circle cx="34.7" cy="15.8" r="1.3" fill="#FEF3C7" />
+                {/* Rear Wheel */}
+                <g className="lp-mini-wheel lp-mini-wheel-rear">
+                  <circle cx="11" cy="22" r="3.4" fill="#302331" />
+                  <circle cx="11" cy="22" r="1.4" fill="#F5A28F" />
+                  <line x1="11" y1="19.2" x2="11" y2="24.8" stroke="#FFF8F5" strokeWidth="0.7" />
+                  <line x1="8.2" y1="22" x2="13.8" y2="22" stroke="#FFF8F5" strokeWidth="0.7" />
+                </g>
+                {/* Front Wheel */}
+                <g className="lp-mini-wheel lp-mini-wheel-front">
+                  <circle cx="31" cy="22" r="3.4" fill="#302331" />
+                  <circle cx="31" cy="22" r="1.4" fill="#F5A28F" />
+                  <line x1="31" y1="19.2" x2="31" y2="24.8" stroke="#FFF8F5" strokeWidth="0.7" />
+                  <line x1="28.2" y1="22" x2="33.8" y2="22" stroke="#FFF8F5" strokeWidth="0.7" />
+                </g>
+              </svg>
+            </div>
+          </div>
         </div>
       </header>
 
