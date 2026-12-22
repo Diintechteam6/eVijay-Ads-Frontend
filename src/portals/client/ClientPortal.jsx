@@ -19,20 +19,24 @@ import ClientBookCampaign from './ClientBookCampaign';
 import { CLIENT_I18N } from './clientI18n';
 import { startClientCashfreePayment } from '../../utils/cashfree';
 
-export default function ClientPortal({ onSwitchPortal }) {
+export default function ClientPortal({ onSwitchPortal, initialTab }) {
   const [session, setSession] = useState(() => getStoredSession('CLIENT'));
 
-  const [tab, setTab] = useState(() => {
+  const [tabState, setTab] = useState(() => {
+    if (initialTab === 'profile') return 'profile';
     if (typeof window === 'undefined') return 'home';
+    if (window.location.pathname.toLowerCase().startsWith('/client/profile')) return 'profile';
     const qTab = new URLSearchParams(window.location.search).get('tab');
     const allowed = ['home', 'book', 'credit', 'reports', 'campaigns', 'map', 'billing', 'requests', 'profile'];
     return allowed.includes(qTab) ? qTab : 'home';
-  }); // home | map | campaigns | billing | requests | campaign-detail | activity-detail | activity-list | map-vehicles
+  }); // home | map | campaigns | billing | requests | profile | campaign-detail | activity-detail | activity-list | map-vehicles
+  const tab = initialTab === 'profile'
+    ? 'profile'
+    : (tabState === 'profile' && !initialTab ? 'home' : tabState);
   const [selectedOverviewCampaign, setSelectedOverviewCampaign] = useState(null);
   const [selectedOverviewActivity, setSelectedOverviewActivity] = useState(null);
   const [detailBackTab, setDetailBackTab] = useState('home');
   const [lang, setLang] = useState('en'); // en | hi
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [editingProfile, setEditingProfile] = useState(false);
   const [profileSaving, setProfileSaving] = useState(false);
   const [photoUploading, setPhotoUploading] = useState(false);
@@ -429,7 +433,7 @@ export default function ClientPortal({ onSwitchPortal }) {
   const avatarSrc = avatarRaw ? apiUrl(avatarRaw) : '';
   const userInitials = String(user?.name || client?.brand_name || 'CL').trim().slice(0, 2).toUpperCase();
 
-  function openProfileDrawer(startEditing = false) {
+  function openProfilePage(startEditing = false) {
     setProfileForm({
       name: user?.name || '',
       mobile: user?.mobile || client?.mobile || '',
@@ -438,7 +442,14 @@ export default function ClientPortal({ onSwitchPortal }) {
     });
     setProfileFeedback('');
     setEditingProfile(startEditing);
-    setMobileMenuOpen(true);
+    setSelectedVehicle(null);
+    setSelectedOverviewCampaign(null);
+    setSelectedOverviewActivity(null);
+    setTab('profile');
+    if (typeof window !== 'undefined' && !window.location.pathname.toLowerCase().startsWith('/client/profile')) {
+      onSwitchPortal?.('/client/profile');
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   async function handleAvatarChange(e) {
@@ -506,11 +517,17 @@ export default function ClientPortal({ onSwitchPortal }) {
   }
 
   function selectClientTab(nextTab) {
+    if (nextTab === 'profile') {
+      openProfilePage(false);
+      return;
+    }
     setTab(nextTab);
     setSelectedVehicle(null);
     setSelectedOverviewCampaign(null);
     setSelectedOverviewActivity(null);
-    setMobileMenuOpen(false);
+    if (typeof window !== 'undefined' && window.location.pathname.toLowerCase().startsWith('/client/profile')) {
+      onSwitchPortal?.('/client');
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -582,7 +599,7 @@ export default function ClientPortal({ onSwitchPortal }) {
               <span style={{ display: 'inline-flex' }}>{clientNavIcons.requests}</span><span>{ct.tabs.requestsFull}</span>
             </button>
           )}
-          <button type="button" className="nav-item" onClick={() => openProfileDrawer(false)}>
+          <button type="button" className={`nav-item ${tab === 'profile' ? 'active' : ''}`} onClick={() => openProfilePage(false)}>
             <span style={{ display: 'inline-flex' }}>{clientNavIcons.profile}</span><span>{ct.tabs.profileFull}</span>
           </button>
         </div>
@@ -590,8 +607,8 @@ export default function ClientPortal({ onSwitchPortal }) {
           <div
             role="button"
             tabIndex={0}
-            onClick={() => openProfileDrawer(false)}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') openProfileDrawer(false); }}
+            onClick={() => openProfilePage(false)}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') openProfilePage(false); }}
             style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, cursor: 'pointer', padding: '6px 8px', borderRadius: 10, background: 'rgba(255,255,255,0.08)' }}
           >
             {avatarSrc ? (
@@ -629,7 +646,9 @@ export default function ClientPortal({ onSwitchPortal }) {
                       ? ct.overview.allActivityTitle
                       : tab === 'map-vehicles'
                         ? ct.overview.allMapVehiclesTitle
-                        : mobileNavTabs.find((m) => m.id === tab)?.label || ct.tabs.home}
+                        : tab === 'profile'
+                          ? ct.profile.title
+                          : mobileNavTabs.find((m) => m.id === tab)?.label || ct.tabs.home}
               </span>
             </div>
           </div>
@@ -643,7 +662,7 @@ export default function ClientPortal({ onSwitchPortal }) {
           <button
             type="button"
             className="client-profile-trigger"
-            onClick={() => openProfileDrawer(false)}
+            onClick={() => openProfilePage(false)}
             aria-label={ct.profile.title}
             title={ct.profile.title}
           >
@@ -669,7 +688,7 @@ export default function ClientPortal({ onSwitchPortal }) {
             <button
               type="button"
               className="client-profile-trigger client-desktop-profile-btn"
-              onClick={() => openProfileDrawer(false)}
+              onClick={() => openProfilePage(false)}
               aria-label={ct.profile.title}
               title={ct.profile.title}
             >
@@ -2041,6 +2060,227 @@ export default function ClientPortal({ onSwitchPortal }) {
               </div>
             </div>
           )}
+          {tab === 'profile' && (
+            <div key="client-profile" className="client-profile-page client-tab-pane">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => selectClientTab('home')}
+                  >
+                    ← {ct.tabs.home}
+                  </button>
+                  <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: 'var(--text-strong)' }}>{ct.profile.title}</h2>
+                </div>
+              </div>
+
+              <div className="client-profile-page-hero">
+                <div className="client-drawer-avatar-wrap" style={{ marginTop: 0, flex: '1 1 280px' }}>
+                  <div className="client-drawer-avatar-box" onClick={() => avatarInputRef.current?.click()} title={ct.profile.uploadPicBtn}>
+                    {avatarSrc ? (
+                      <img src={avatarSrc} alt={user?.name || 'Profile'} className="client-drawer-avatar-img" />
+                    ) : (
+                      <div className="client-drawer-avatar-fallback">{userInitials}</div>
+                    )}
+                    <button
+                      type="button"
+                      className="client-avatar-cam-btn"
+                      onClick={(e) => { e.stopPropagation(); avatarInputRef.current?.click(); }}
+                      aria-label={ct.profile.uploadPicBtn}
+                      disabled={photoUploading}
+                    >
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                        <circle cx="12" cy="13" r="4" />
+                      </svg>
+                    </button>
+                  </div>
+
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ fontWeight: 800, fontSize: 19, color: '#FFFFFF', lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {user?.name || client?.brand_name}
+                    </div>
+                    <div style={{ fontSize: 13, color: '#FCE8E2', marginTop: 3 }}>
+                      {client?.brand_name || client?.company_name}
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
+                      <span className="client-drawer-role-pill">{user?.client_role || 'OWNER'}</span>
+                      <span className="client-drawer-role-pill">{user?.client_code}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="client-drawer-photo-actions" style={{ marginTop: 0, flex: '0 1 320px', minWidth: 240 }}>
+                  <button
+                    type="button"
+                    className="btn btn-sm client-drawer-ghost-btn"
+                    disabled={photoUploading}
+                    onClick={() => avatarInputRef.current?.click()}
+                  >
+                    📷 {photoUploading ? ct.profile.uploadingPic : ct.profile.uploadPicBtn}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm client-drawer-coral-btn"
+                    onClick={() => {
+                      if (!editingProfile) {
+                        setProfileForm({
+                          name: user?.name || '',
+                          mobile: user?.mobile || client?.mobile || '',
+                          brand_name: client?.brand_name || user?.brand_name || '',
+                          contact_person: client?.contact_person || user?.name || ''
+                        });
+                      }
+                      setEditingProfile((prev) => !prev);
+                      setProfileFeedback('');
+                    }}
+                  >
+                    ✏️ {editingProfile ? ct.profile.cancelBtn : ct.profile.editBtn}
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid-4 client-kpi-grid">
+                <div className="stat-card">
+                  <div className="stat-label">{lang === 'hi' ? 'वॉलेट बैलेंस' : 'Wallet Balance'}</div>
+                  <div className="stat-value" style={{ color: 'var(--primary-mauve)', marginTop: 4 }}>{formatCurrency(creditData.wallet_amount)}</div>
+                </div>
+                <div className="stat-card">
+                  <div className="stat-label">{lang === 'hi' ? 'एड क्रेडिट्स' : 'Ad Credits'}</div>
+                  <div className="stat-value" style={{ color: 'var(--accent-coral)', marginTop: 4 }}>{Number(creditData.credit_balance || 0).toLocaleString('en-IN')}</div>
+                </div>
+                <div className="stat-card">
+                  <div className="stat-label">{ct.tabs.campaigns}</div>
+                  <div className="stat-value" style={{ color: 'var(--text-strong)', marginTop: 4 }}>{campaignsData.length}</div>
+                </div>
+                <div className="stat-card">
+                  <div className="stat-label">{ct.gpsPolicy}</div>
+                  <div className="stat-value" style={{ fontSize: 18, color: 'var(--info-purple)', marginTop: 6 }}>{client?.gps_detail_level || 'PRECISE'}</div>
+                </div>
+              </div>
+
+              {profileFeedback && (
+                <div className="alert-banner alert-success" style={{ margin: 0 }}>
+                  {profileFeedback}
+                </div>
+              )}
+
+              <div className="grid-2 client-profile-page-grid">
+                {editingProfile ? (
+                  <form className="card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }} onSubmit={handleSaveProfile}>
+                    <div>
+                      <h3 className="card-title">{ct.profile.editBtn}</h3>
+                      <div className="field">
+                        <label>{ct.profile.nameLabel}</label>
+                        <input
+                          className="input"
+                          required
+                          value={profileForm.name}
+                          onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
+                        />
+                      </div>
+                      <div className="field">
+                        <label>{ct.profile.mobileLabel}</label>
+                        <input
+                          className="input"
+                          value={profileForm.mobile}
+                          onChange={(e) => setProfileForm({ ...profileForm, mobile: e.target.value })}
+                        />
+                      </div>
+                      <div className="field">
+                        <label>{ct.profile.brandLabel}</label>
+                        <input
+                          className="input"
+                          value={profileForm.brand_name}
+                          onChange={(e) => setProfileForm({ ...profileForm, brand_name: e.target.value })}
+                        />
+                      </div>
+                      <div className="field">
+                        <label>{ct.profile.contactLabel}</label>
+                        <input
+                          className="input"
+                          value={profileForm.contact_person}
+                          onChange={(e) => setProfileForm({ ...profileForm, contact_person: e.target.value })}
+                        />
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
+                      <button type="submit" className="btn btn-primary" disabled={profileSaving}>
+                        {profileSaving ? ct.profile.savingBtn : ct.profile.saveBtn}
+                      </button>
+                      <button type="button" className="btn" onClick={() => setEditingProfile(false)}>
+                        {ct.profile.cancelBtn}
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <div className="card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                    <div>
+                      <h3 className="card-title">{ct.profile.title}</h3>
+                      <div className="client-profile-info-card" style={{ border: 'none', padding: 0, boxShadow: 'none' }}>
+                        <div className="client-profile-info-row">
+                          <span>{ct.profile.nameLabel}</span>
+                          <strong>{user?.name || '—'}</strong>
+                        </div>
+                        <div className="client-profile-info-row">
+                          <span>{ct.profile.emailLabel}</span>
+                          <strong>{user?.email || client?.email || '—'}</strong>
+                        </div>
+                        <div className="client-profile-info-row">
+                          <span>{ct.profile.mobileLabel}</span>
+                          <strong>{user?.mobile || client?.mobile || '—'}</strong>
+                        </div>
+                        <div className="client-profile-info-row">
+                          <span>{ct.profile.brandLabel}</span>
+                          <strong>{client?.brand_name || '—'}</strong>
+                        </div>
+                        <div className="client-profile-info-row">
+                          <span>{ct.profile.contactLabel}</span>
+                          <strong>{client?.contact_person || user?.name || '—'}</strong>
+                        </div>
+                        <div className="client-profile-info-row">
+                          <span>{ct.gpsPolicy}</span>
+                          <span className="badge badge-blue">{client?.gps_detail_level || 'PRECISE'}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div className="card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 16 }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                    <h3 className="card-title" style={{ marginBottom: 4 }}>{ct.workspaceTitle}</h3>
+                    <div className="client-profile-info-row">
+                      <span>{ct.languageLabel}</span>
+                      <button type="button" className="btn btn-sm lp-lang-btn" onClick={toggleLang}>
+                        {ct.langToggleBtn}
+                      </button>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8, marginTop: 4 }}>
+                      <button type="button" className="btn btn-sm" onClick={() => selectClientTab('book')}>
+                        {ct.tabs.bookFull}
+                      </button>
+                      <button type="button" className="btn btn-sm" onClick={() => selectClientTab('campaigns')}>
+                        {ct.tabs.campaigns}
+                      </button>
+                      <button type="button" className="btn btn-sm" onClick={() => selectClientTab('credit')}>
+                        {ct.tabs.credit}
+                      </button>
+                      <button type="button" className="btn btn-sm" onClick={() => selectClientTab('billing')}>
+                        {ct.tabs.billing}
+                      </button>
+                    </div>
+                  </div>
+                  <div style={{ paddingTop: 12, borderTop: '1px solid var(--border)' }}>
+                    <button type="button" className="btn btn-danger" style={{ width: '100%' }} onClick={handleLogout}>
+                      {ct.logout}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </main>
 
@@ -2064,7 +2304,6 @@ export default function ClientPortal({ onSwitchPortal }) {
         </div>
       </nav>
 
-      {/* Slide-Over Attractive Profile & Workspace Drawer */}
       <input
         ref={avatarInputRef}
         type="file"
@@ -2072,175 +2311,6 @@ export default function ClientPortal({ onSwitchPortal }) {
         style={{ display: 'none' }}
         onChange={handleAvatarChange}
       />
-      {mobileMenuOpen && (
-        <div className="lp-profile-backdrop client-profile-backdrop" onClick={() => setMobileMenuOpen(false)}>
-          <aside className="lp-profile-drawer client-profile-drawer" onClick={(e) => e.stopPropagation()} aria-label={ct.profile.title}>
-            <div className="client-drawer-hero">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: 11, fontWeight: 800, color: '#FCE8E2', textTransform: 'uppercase', letterSpacing: '0.07em' }}>
-                  {ct.profile.title}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setMobileMenuOpen(false)}
-                  aria-label="Close"
-                  style={{ border: 'none', background: 'rgba(255,255,255,0.2)', color: '#FFFFFF', borderRadius: 6, width: 28, height: 28, cursor: 'pointer', fontSize: 14, fontWeight: 700 }}
-                >
-                  ✕
-                </button>
-              </div>
-
-              <div className="client-drawer-avatar-wrap">
-                <div className="client-drawer-avatar-box" onClick={() => avatarInputRef.current?.click()} title={ct.profile.uploadPicBtn}>
-                  {avatarSrc ? (
-                    <img src={avatarSrc} alt={user?.name || 'Profile'} className="client-drawer-avatar-img" />
-                  ) : (
-                    <div className="client-drawer-avatar-fallback">{userInitials}</div>
-                  )}
-                  <button
-                    type="button"
-                    className="client-avatar-cam-btn"
-                    onClick={(e) => { e.stopPropagation(); avatarInputRef.current?.click(); }}
-                    aria-label={ct.profile.uploadPicBtn}
-                    disabled={photoUploading}
-                  >
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
-                      <circle cx="12" cy="13" r="4" />
-                    </svg>
-                  </button>
-                </div>
-
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ fontWeight: 800, fontSize: 16, color: '#FFFFFF', lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {user?.name || client?.brand_name}
-                  </div>
-                  <div style={{ fontSize: 12, color: '#FCE8E2', marginTop: 2 }}>
-                    {client?.brand_name || client?.company_name}
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
-                    <span className="client-drawer-role-pill">{user?.client_role || 'OWNER'}</span>
-                    <span className="client-drawer-role-pill">{user?.client_code}</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="client-drawer-photo-actions">
-                <button
-                  type="button"
-                  className="btn btn-sm client-drawer-ghost-btn"
-                  disabled={photoUploading}
-                  onClick={() => avatarInputRef.current?.click()}
-                >
-                  📷 {photoUploading ? ct.profile.uploadingPic : ct.profile.uploadPicBtn}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm client-drawer-coral-btn"
-                  onClick={() => {
-                    if (!editingProfile) {
-                      setProfileForm({
-                        name: user?.name || '',
-                        mobile: user?.mobile || client?.mobile || '',
-                        brand_name: client?.brand_name || user?.brand_name || '',
-                        contact_person: client?.contact_person || user?.name || ''
-                      });
-                    }
-                    setEditingProfile((prev) => !prev);
-                    setProfileFeedback('');
-                  }}
-                >
-                  ✏️ {editingProfile ? ct.profile.cancelBtn : ct.profile.editBtn}
-                </button>
-              </div>
-            </div>
-
-            <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {profileFeedback && (
-                <div className="alert-banner alert-success" style={{ margin: 0, padding: '8px 10px', fontSize: 12 }}>
-                  {profileFeedback}
-                </div>
-              )}
-
-              {editingProfile ? (
-                <form className="client-profile-edit-card" onSubmit={handleSaveProfile}>
-                  <div className="field" style={{ marginBottom: 8 }}>
-                    <label>{ct.profile.nameLabel}</label>
-                    <input
-                      className="input"
-                      required
-                      value={profileForm.name}
-                      onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
-                    />
-                  </div>
-                  <div className="field" style={{ marginBottom: 8 }}>
-                    <label>{ct.profile.mobileLabel}</label>
-                    <input
-                      className="input"
-                      value={profileForm.mobile}
-                      onChange={(e) => setProfileForm({ ...profileForm, mobile: e.target.value })}
-                    />
-                  </div>
-                  <div className="field" style={{ marginBottom: 8 }}>
-                    <label>{ct.profile.brandLabel}</label>
-                    <input
-                      className="input"
-                      value={profileForm.brand_name}
-                      onChange={(e) => setProfileForm({ ...profileForm, brand_name: e.target.value })}
-                    />
-                  </div>
-                  <div className="field" style={{ marginBottom: 10 }}>
-                    <label>{ct.profile.contactLabel}</label>
-                    <input
-                      className="input"
-                      value={profileForm.contact_person}
-                      onChange={(e) => setProfileForm({ ...profileForm, contact_person: e.target.value })}
-                    />
-                  </div>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <button type="submit" className="btn btn-sm btn-primary" style={{ flex: 1 }} disabled={profileSaving}>
-                      {profileSaving ? ct.profile.savingBtn : ct.profile.saveBtn}
-                    </button>
-                    <button type="button" className="btn btn-sm" style={{ flex: 1 }} onClick={() => setEditingProfile(false)}>
-                      {ct.profile.cancelBtn}
-                    </button>
-                  </div>
-                </form>
-              ) : (
-                <div className="client-profile-info-card">
-                  <div className="client-profile-info-row">
-                    <span>{ct.profile.emailLabel}</span>
-                    <strong>{user?.email || client?.email || '—'}</strong>
-                  </div>
-                  <div className="client-profile-info-row">
-                    <span>{ct.profile.mobileLabel}</span>
-                    <strong>{user?.mobile || client?.mobile || '—'}</strong>
-                  </div>
-                  <div className="client-profile-info-row">
-                    <span>{ct.profile.brandLabel}</span>
-                    <strong>{client?.brand_name || '—'}</strong>
-                  </div>
-                  <div className="client-profile-info-row">
-                    <span>{ct.gpsPolicy}</span>
-                    <span className="badge badge-blue">{client?.gps_detail_level || 'PRECISE'}</span>
-                  </div>
-                </div>
-              )}
-
-              <div className="mini-stat-tile client-drawer-mobile-only" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>{ct.languageLabel}</span>
-                <button type="button" className="btn btn-sm lp-lang-btn" onClick={toggleLang}>
-                  {ct.langToggleBtn}
-                </button>
-              </div>
-
-              <div className="client-drawer-mobile-only" style={{ display: 'flex', gap: 8, paddingTop: 8, borderTop: '1px solid var(--border)' }}>
-                <button type="button" className="btn btn-sm btn-danger" style={{ flex: 1 }} onClick={handleLogout}>{ct.logout}</button>
-              </div>
-            </div>
-          </aside>
-        </div>
-      )}
     </div>
   );
 }

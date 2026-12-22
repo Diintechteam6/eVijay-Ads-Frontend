@@ -61,6 +61,7 @@ function normalizePath(pathname) {
   if (lower.startsWith('/areamanager')) return '/areaManager';
   if (lower.startsWith('/admin')) return '/admin';
   if (lower.startsWith('/store') || lower.startsWith('/parts')) return '/store';
+  if (lower.startsWith('/client/profile')) return '/client/profile';
   if (lower.startsWith('/client')) return '/client';
   if (lower.startsWith('/partner')) return '/partner';
   return '/';
@@ -87,7 +88,7 @@ function getRequiredLoginRedirect(targetRoute) {
     if (!s?.access_token || !s?.user || ['SUPER_ADMIN', 'STATE_ADMIN', 'AREA_MANAGER'].includes(s.user.role_code)) {
       return '/admin/login';
     }
-  } else if (targetRoute === '/client') {
+  } else if (targetRoute === '/client' || targetRoute === '/client/profile') {
     const s = getStoredSession('CLIENT');
     if (!s?.access_token || !s?.user) {
       return '/client/login';
@@ -246,7 +247,9 @@ export default function App() {
   if (activeRoute === '/areaManager') return <AdminPortal key="areamanager" onSwitchPortal={navigate} portalMode="areamanager" />;
   if (activeRoute === '/admin') return <AdminPortal key="admin" onSwitchPortal={navigate} portalMode="admin" />;
   if (activeRoute === '/store') return <PartsApp onNavigate={navigate} />;
-  if (activeRoute === '/client') return <ClientPortal onSwitchPortal={navigate} />;
+  if (activeRoute === '/client' || activeRoute === '/client/profile') {
+    return <ClientPortal onSwitchPortal={navigate} initialTab={activeRoute === '/client/profile' ? 'profile' : undefined} />;
+  }
   if (activeRoute === '/partner') return <PartnerPortal onSwitchPortal={navigate} />;
 
   return <LandingPage />;

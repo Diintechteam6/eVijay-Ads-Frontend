@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import PartnerInstallPopup from '../../components/PartnerInstallPopup';
+import RouteMap from '../../components/RouteMap';
 import {
   apiRequest,
   apiUrl,
@@ -282,6 +283,11 @@ export default function PartnerPortal({ onSwitchPortal }) {
   const [pointsSavedCount, setPointsSavedCount] = useState(0);
   const [providerRequests, setProviderRequests] = useState([]);
   const [providerActionBusyId, setProviderActionBusyId] = useState('');
+  const [servicePartnersList, setServicePartnersList] = useState([]);
+  const [servicePartnersLoading, setServicePartnersLoading] = useState(false);
+  const [selectedMapPartnerType, setSelectedMapPartnerType] = useState('ALL');
+  const [selectedMapPartnerId, setSelectedMapPartnerId] = useState('');
+  const [mapMenuOpen, setMapMenuOpen] = useState(false);
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
 
@@ -765,15 +771,18 @@ export default function PartnerPortal({ onSwitchPortal }) {
     }
   }
 
-  async function submitTicketDirect({ category = 'OTHER', subject, description = '', priority = 'MEDIUM' }) {
+  async function submitTicketDirect({ category = 'OTHER', target_partner_type = null, subject, description = '', priority = 'MEDIUM' }) {
     setError('');
     setMsg('');
     try {
       const res = await apiRequest('PARTNER', '/api/partner/tickets', {
         method: 'POST',
-        body: { category, subject, description, priority }
+        body: { category, target_partner_type, subject, description, priority }
       });
-      setMsg(t.ticketCreatedMsg(res.ticket.ticket_code));
+      const notifiedText = res.providers_notified > 0
+        ? (lang === 'hi' ? ` (${res.providers_notified} पार्टनर्स को सूचना भेजी गई)` : ` (${res.providers_notified} providers notified)`)
+        : '';
+      setMsg(`${t.ticketCreatedMsg(res.ticket.ticket_code)}${notifiedText}`);
       loadPartnerData();
       return res.ticket;
     } catch (err) {
@@ -1024,8 +1033,25 @@ export default function PartnerPortal({ onSwitchPortal }) {
   const partnerTypeLabel = (partnerType === 'OTHERS' && customPartnerRole)
     ? customPartnerRole
     : (PARTNER_TYPE_LABELS[partnerType]?.[lang === 'hi' ? 'hi' : 'en'] || partnerType);
+  const loadServicePartnersMap = useCallback(async () => {
+    setServicePartnersLoading(true);
+    try {
+      const res = await apiRequest('PARTNER', '/api/partner/service-partners');
+      setServicePartnersList(res?.service_partners || []);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setServicePartnersLoading(false);
+    }
+  }, []);
+
+  function openServicePartnersMap() {
+    goTo('service-partners-map');
+    loadServicePartnersMap();
+  }
   const customRoleGrantsService = partnerType === 'OTHERS' && /service|repair|mechanic|tech|garage|battery|charging/i.test(customPartnerRole);
-  const isServiceProvider = ['SERVICE_STATION', 'TECHNICIAN', 'FINANCER', 'INSURANCE', 'CHARGING_STATIONS'].includes(partnerType);
+  const allProviderTypes = ['TECHNICIAN', 'SERVICE_STATION', 'FINANCER', 'INSURANCE', 'AGENCY', 'MANUFACTURER', 'CHARGING_STATIONS', 'SELLER', 'OTHERS'];
+  const isServiceProvider = allProviderTypes.includes(partnerType);
   const isFinancer = partnerType === 'FINANCER';
   const isInsurance = partnerType === 'INSURANCE';
   const isChargingStation = partnerType === 'CHARGING_STATIONS';
@@ -1033,7 +1059,47 @@ export default function PartnerPortal({ onSwitchPortal }) {
   const myVehicleCount = backendListings.filter((x) => x.is_mine).length;
   const canAccessAds = partnerType === 'DRIVER_RIDER_USER';
   const canAccessVehicle = partnerType === 'DRIVER_RIDER_USER';
-  const canAccessServices = ['DRIVER_RIDER_USER', 'TECHNICIAN', 'SERVICE_STATION', 'CHARGING_STATIONS', 'FINANCER', 'INSURANCE'].includes(partnerType) || customRoleGrantsService;
+  const canAccessServices = partnerType === 'DRIVER_RIDER_USER' || isServiceProvider || customRoleGrantsService;
+
+  const partnerHelpCategories = [
+    { targetType: 'TECHNICIAN', category: 'TECHNICIAN_REQUEST', icon: 'tech', accent: '#0284C7', bg: 'linear-gradient(145deg, #F0F9FF 0%, #E0F2FE 100%)', border: 'rgba(2, 132, 199, 0.22)', en: 'Technician', hi: 'टेक्नीशियन', subEn: 'On-spot Repair', subHi: 'तुरंत मरम्मत', subjectEn: 'Technician Help Needed', subjectHi: 'टेक्नीशियन सहायता अनुरोध' },
+    { targetType: 'SERVICE_STATION', category: 'SERVICE_STATION_REQUEST', icon: 'station', accent: '#059669', bg: 'linear-gradient(145deg, #ECFDF5 0%, #D1FAE5 100%)', border: 'rgba(5, 150, 105, 0.22)', en: 'Service Station', hi: 'सर्विस स्टेशन', subEn: 'Full Checkup', subHi: 'फुल सर्विस', subjectEn: 'Service Station Help Needed', subjectHi: 'सर्विस स्टेशन सहायता अनुरोध' },
+    { targetType: 'FINANCER', category: 'FINANCE_REQUEST', icon: 'finance', accent: '#D97706', bg: 'linear-gradient(145deg, #FFFBEB 0%, #FEF3C7 100%)', border: 'rgba(217, 119, 6, 0.24)', en: 'Financer', hi: 'फाइनेंसर', subEn: 'Loan & EMI', subHi: 'लोन व ईएमआई', subjectEn: 'E-Rickshaw Finance / Loan Help', subjectHi: 'ई-रिक्शा फाइनेंस / लोन सहायता' },
+    { targetType: 'INSURANCE', category: 'INSURANCE_REQUEST', icon: 'insurance', accent: '#2563EB', bg: 'linear-gradient(145deg, #EFF6FF 0%, #DBEAFE 100%)', border: 'rgba(37, 99, 235, 0.22)', en: 'Insurance', hi: 'इंश्योरेंस', subEn: 'Policy & Claim', subHi: 'पॉलिसी व क्लेम', subjectEn: 'E-Rickshaw Insurance Help', subjectHi: 'ई-रिक्शा इंश्योरेंस सहायता' },
+    { targetType: 'AGENCY', category: 'AGENCY_REQUEST', icon: 'agency', accent: '#7C3AED', bg: 'linear-gradient(145deg, #F5F3FF 0%, #EDE9FE 100%)', border: 'rgba(124, 58, 237, 0.22)', en: 'Agency', hi: 'एजेंसी', subEn: 'Fleet & Ads', subHi: 'फ्लीट व विज्ञापन', subjectEn: 'Agency Support Needed', subjectHi: 'एजेंसी सहायता अनुरोध' },
+    { targetType: 'MANUFACTURER', category: 'MANUFACTURER_REQUEST', icon: 'mfg', accent: '#DB2777', bg: 'linear-gradient(145deg, #FDF2F8 0%, #FCE7F3 100%)', border: 'rgba(219, 39, 119, 0.22)', en: 'Manufacturer', hi: 'मैन्युफैक्चरर', subEn: 'OEM Support', subHi: 'OEM सहायता', subjectEn: 'Manufacturer Support Needed', subjectHi: 'मैन्युफैक्चरर सहायता अनुरोध' },
+    { targetType: 'CHARGING_STATIONS', category: 'CHARGING_REQUEST', icon: 'charging', accent: '#16A34A', bg: 'linear-gradient(145deg, #F0FDF4 0%, #DCFCE7 100%)', border: 'rgba(22, 163, 74, 0.22)', en: 'Charging Stations', hi: 'चार्जिंग स्टेशन', subEn: 'Fast Charge', subHi: 'फास्ट चार्जिंग', subjectEn: 'EV Charging Station Request', subjectHi: 'EV चार्जिंग स्टेशन अनुरोध' },
+    { targetType: 'SELLER', category: 'SELLER_REQUEST', icon: 'seller', accent: '#EA580C', bg: 'linear-gradient(145deg, #FFF7ED 0%, #FFEDD5 100%)', border: 'rgba(234, 88, 12, 0.22)', en: 'Seller', hi: 'सेलर', subEn: 'Parts & Deals', subHi: 'पार्ट्स व डील', subjectEn: 'Parts / Seller Help Needed', subjectHi: 'पार्ट्स / सेलर सहायता अनुरोध' },
+    { targetType: 'OTHERS', category: 'OTHERS_REQUEST', icon: 'others', accent: '#542B4B', bg: 'linear-gradient(145deg, #F8F3F7 0%, #EFE5ED 100%)', border: 'rgba(84, 43, 75, 0.22)', en: 'Others', hi: 'अन्य (Others)', subEn: 'General Help & Support', subHi: 'सामान्य सहायता व सपोर्ट', subjectEn: 'General Partner Help Needed', subjectHi: 'अन्य सहायता अनुरोध' }
+  ];
+
+  function renderHelpCategoryIcon(type, color) {
+    if (type === 'tech') {
+      return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" /></svg>;
+    }
+    if (type === 'station') {
+      return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><path d="M3 21h18" /><path d="M5 21V7l7-4 7 4v14" /><path d="M9 21v-6h6v6" /></svg>;
+    }
+    if (type === 'finance') {
+      return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /><path d="M6 12h.01M18 12h.01" /></svg>;
+    }
+    if (type === 'insurance') {
+      return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><path d="m9 12 2 2 4-4" /></svg>;
+    }
+    if (type === 'agency') {
+      return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="2" width="16" height="20" rx="2" /><path d="M9 22v-4h6v4" /><path d="M8 6h.01M12 6h.01M16 6h.01M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01" /></svg>;
+    }
+    if (type === 'mfg') {
+      return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><path d="M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" /></svg>;
+    }
+    if (type === 'charging') {
+      return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" /></svg>;
+    }
+    if (type === 'seller') {
+      return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="21" r="1" /><circle cx="20" cy="21" r="1" /><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" /></svg>;
+    }
+    return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>;
+  }
 
   function goTo(page, subTab = null) {
     setDrawerOpen(false);
@@ -2184,25 +2250,211 @@ export default function PartnerPortal({ onSwitchPortal }) {
                 type="button"
                 className="btn"
                 style={{ width: '100%', padding: 12, borderRadius: 999, borderColor: '#542B4B', color: '#542B4B', fontWeight: 800, background: '#ffffff' }}
-                onClick={() => goTo('services')}
+                onClick={openServicePartnersMap}
               >
                 {t.nearbyServiceBtn}
               </button>
             </div>
           )}
 
+          {/* PAGE: SERVICE PARTNERS MAP */}
+          {activePage === 'service-partners-map' && (() => {
+            const cityBaseCoords = {
+              muzaffarpur: { lat: 26.1209, lng: 85.3647 },
+              lucknow: { lat: 26.8467, lng: 80.9462 },
+              gurugram: { lat: 28.4595, lng: 77.0266 },
+              delhi: { lat: 28.6139, lng: 77.2090 },
+              noida: { lat: 28.5355, lng: 77.3910 },
+              kanpur: { lat: 26.4499, lng: 80.3319 },
+              jaipur: { lat: 26.9124, lng: 75.7873 },
+              varanasi: { lat: 25.3176, lng: 82.9739 },
+              muzaffarnagar: { lat: 29.4727, lng: 77.7085 },
+              agra: { lat: 27.1767, lng: 78.0081 },
+              ghaziabad: { lat: 28.6692, lng: 77.4538 },
+              prayagraj: { lat: 25.4358, lng: 81.8463 },
+              patna: { lat: 25.5941, lng: 85.1376 }
+            };
+            const filteredPartners = selectedMapPartnerType === 'ALL'
+              ? servicePartnersList
+              : servicePartnersList.filter((sp) => sp.partner_type === selectedMapPartnerType);
+            const mapVehicles = filteredPartners.map((sp, idx) => {
+              const cityKey = String(sp.city || activeCity || '').trim().toLowerCase();
+              const base = cityBaseCoords[cityKey] || cityBaseCoords.muzaffarpur;
+              const angle = (idx * 137.5) * (Math.PI / 180);
+              const radius = 0.008 + ((idx % 5) * 0.004);
+              const lat = Number.isFinite(Number(sp.lat)) && Number(sp.lat) !== 0 ? Number(sp.lat) : base.lat + Math.sin(angle) * radius;
+              const lng = Number.isFinite(Number(sp.lng)) && Number(sp.lng) !== 0 ? Number(sp.lng) : base.lng + Math.cos(angle) * radius;
+              const typeLabel = PARTNER_TYPE_LABELS[sp.partner_type]?.[lang === 'hi' ? 'hi' : 'en'] || sp.partner_type;
+              return {
+                id: sp.id,
+                vehicle_code: sp.partner_code,
+                registration_number: `${sp.full_name} (${typeLabel})`,
+                partner_name: sp.full_name,
+                partner_mobile: sp.mobile,
+                city: sp.city,
+                operating_zone: sp.operating_zone,
+                last_gps_lat: lat,
+                last_gps_lng: lng,
+                gps_freshness: { status: 'ONLINE', label: typeLabel }
+              };
+            });
+
+            return (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <button type="button" className="btn btn-sm" onClick={() => goTo('help')}>
+                      ← {lang === 'hi' ? 'वापस' : 'Back'}
+                    </button>
+                    <strong style={{ fontSize: 'var(--fs-md)', color: '#0F172A' }}>
+                      {lang === 'hi' ? `सर्विस पार्टनर्स मैप (${filteredPartners.length})` : `Service Partners Map (${filteredPartners.length})`}
+                    </strong>
+                  </div>
+                  <button type="button" className="btn btn-sm" onClick={loadServicePartnersMap} disabled={servicePartnersLoading}>
+                    {servicePartnersLoading ? '...' : '↻'}
+                  </button>
+                </div>
+
+                {(() => {
+                  const selectedCatObj = partnerHelpCategories.find((c) => c.targetType === selectedMapPartnerType);
+                  const activeMenuLabel = selectedMapPartnerType === 'ALL'
+                    ? (lang === 'hi' ? `सभी सर्विस पार्टनर्स (${servicePartnersList.length})` : `All Service Partners (${servicePartnersList.length})`)
+                    : `${lang === 'hi' ? selectedCatObj?.hi : selectedCatObj?.en} (${filteredPartners.length})`;
+
+                  return (
+                    <div
+                      className={`partner-map-menu ${mapMenuOpen ? 'is-open' : ''}`}
+                      onMouseEnter={() => setMapMenuOpen(true)}
+                      onMouseLeave={() => setMapMenuOpen(false)}
+                    >
+                      <div
+                        className="partner-map-menu-trigger"
+                        role="button"
+                        tabIndex={0}
+                        aria-expanded={mapMenuOpen}
+                        onClick={() => setMapMenuOpen((prev) => !prev)}
+                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setMapMenuOpen((prev) => !prev); }}
+                      >
+                        <span>{activeMenuLabel}</span>
+                        <span className="partner-map-menu-chevron" aria-hidden="true">▾</span>
+                      </div>
+
+                      <div className="partner-map-menu-collapse">
+                        <div className="partner-map-menu-collapse-inner">
+                          <div className="partner-map-menu-list">
+                            <button
+                              type="button"
+                              className={`partner-map-menu-item ${selectedMapPartnerType === 'ALL' ? 'active' : ''}`}
+                              onClick={() => {
+                                setSelectedMapPartnerType('ALL');
+                                setSelectedMapPartnerId('');
+                                setMapMenuOpen(false);
+                              }}
+                            >
+                              <span>{lang === 'hi' ? 'सभी सर्विस पार्टनर्स' : 'All Service Partners'}</span>
+                              <span className="partner-map-menu-count">{servicePartnersList.length}</span>
+                            </button>
+                            {partnerHelpCategories.map((cat) => {
+                              const catCount = servicePartnersList.filter((sp) => sp.partner_type === cat.targetType).length;
+                              return (
+                                <button
+                                  key={cat.targetType}
+                                  type="button"
+                                  className={`partner-map-menu-item ${selectedMapPartnerType === cat.targetType ? 'active' : ''}`}
+                                  onClick={() => {
+                                    setSelectedMapPartnerType(cat.targetType);
+                                    setSelectedMapPartnerId('');
+                                    setMapMenuOpen(false);
+                                  }}
+                                >
+                                  <span>{lang === 'hi' ? cat.hi : cat.en}</span>
+                                  <span className="partner-map-menu-count">{catCount}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                <RouteMap
+                  vehicles={mapVehicles}
+                  selectedVehicleId={selectedMapPartnerId}
+                  onSelectVehicle={(v) => setSelectedMapPartnerId(v.id)}
+                  gpsDetailLevel="PRECISE"
+                  cityHint={activeCity}
+                  height={280}
+                />
+
+                {servicePartnersLoading && servicePartnersList.length === 0 ? (
+                  <div className="card" style={{ padding: 18, textAlign: 'center', color: '#64748B' }}>
+                    {lang === 'hi' ? 'मैप लोड हो रहा है...' : 'Loading service partners...'}
+                  </div>
+                ) : filteredPartners.length === 0 ? (
+                  <div className="card" style={{ padding: 18, textAlign: 'center', color: '#64748B' }}>
+                    {lang === 'hi' ? 'इस श्रेणी में अभी कोई सर्विस पार्टनर नहीं मिला।' : 'No service partners found in this category.'}
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {filteredPartners.map((sp) => {
+                      const typeLabel = sp.partner_type === 'OTHERS' && sp.custom_partner_role
+                        ? sp.custom_partner_role
+                        : (PARTNER_TYPE_LABELS[sp.partner_type]?.[lang === 'hi' ? 'hi' : 'en'] || sp.partner_type);
+                      const isSelected = selectedMapPartnerId === sp.id;
+                      return (
+                        <div
+                          key={sp.id}
+                          className="card"
+                          onClick={() => setSelectedMapPartnerId(sp.id)}
+                          style={{
+                            padding: 12,
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: 10,
+                            cursor: 'pointer',
+                            borderColor: isSelected ? 'var(--accent-coral)' : undefined,
+                            background: isSelected ? '#FFF8F5' : undefined
+                          }}
+                        >
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                              <strong style={{ fontSize: 'var(--fs-sm)', color: '#0F172A' }}>{sp.full_name}</strong>
+                              <span className="badge badge-purple" style={{ fontSize: '10px' }}>{typeLabel}</span>
+                            </div>
+                            <div style={{ fontSize: 'var(--fs-xs)', color: '#64748B', marginTop: 3 }}>
+                              📍 {sp.operating_zone ? `${sp.operating_zone}, ` : ''}{sp.city} · {sp.partner_code}
+                            </div>
+                          </div>
+                          {sp.mobile && (
+                            <a
+                              href={`tel:${sp.mobile}`}
+                              className="btn btn-sm btn-mauve"
+                              style={{ textDecoration: 'none', flexShrink: 0 }}
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              📞 {lang === 'hi' ? 'कॉल' : 'Call'}
+                            </a>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
           {/* PAGE 4: SERVICES (सर्विसेज) */}
           {activePage === 'services' && isServiceProvider && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                 <strong style={{ fontSize: 'var(--fs-md)', color: '#0F172A' }}>
-                  {isFinancer
-                    ? (lang === 'hi' ? `ई-रिक्शा फाइनेंस अनुरोध (${providerRequests.length})` : `E-Rickshaw Finance Requests (${providerRequests.length})`)
-                    : isInsurance
-                      ? (lang === 'hi' ? `ई-रिक्शा इंश्योरेंस अनुरोध (${providerRequests.length})` : `E-Rickshaw Insurance Requests (${providerRequests.length})`)
-                      : isChargingStation
-                        ? (lang === 'hi' ? `EV चार्जिंग अनुरोध (${providerRequests.length})` : `EV Charging Requests (${providerRequests.length})`)
-                        : (lang === 'hi' ? `ई-रिक्शा सर्विस अनुरोध (${providerRequests.length})` : `E-Rickshaw Service Queue (${providerRequests.length})`)}
+                  {lang === 'hi'
+                    ? `${partnerTypeLabel} अनुरोध (${providerRequests.length})`
+                    : `${partnerTypeLabel} Requests (${providerRequests.length})`}
                 </strong>
                 <button type="button" className="btn btn-sm" onClick={loadPartnerData}>
                   {lang === 'hi' ? '↻ रीफ्रेश' : '↻ Refresh'}
@@ -2213,13 +2465,9 @@ export default function PartnerPortal({ onSwitchPortal }) {
                 <div className="card" style={{ padding: 20, textAlign: 'center', color: '#64748B' }}>
                   <div style={{ fontSize: 28, marginBottom: 6 }}>🛺</div>
                   <div style={{ fontWeight: 700, color: '#0F172A' }}>
-                    {isFinancer
-                      ? (lang === 'hi' ? 'अभी कोई फाइनेंस अनुरोध नहीं है' : 'No E-Rickshaw finance requests yet')
-                      : isInsurance
-                        ? (lang === 'hi' ? 'अभी कोई इंश्योरेंस अनुरोध नहीं है' : 'No E-Rickshaw insurance requests yet')
-                        : isChargingStation
-                          ? (lang === 'hi' ? 'अभी कोई EV चार्जिंग अनुरोध नहीं है' : 'No EV charging requests yet')
-                          : (lang === 'hi' ? 'अभी कोई ई-रिक्शा सर्विस अनुरोध नहीं है' : 'No E-Rickshaw service requests yet')}
+                    {lang === 'hi'
+                      ? `अभी कोई ${partnerTypeLabel} अनुरोध नहीं है`
+                      : `No ${partnerTypeLabel} requests yet`}
                   </div>
                 </div>
               ) : (
@@ -2286,6 +2534,7 @@ export default function PartnerPortal({ onSwitchPortal }) {
                 style={{ width: '100%', padding: '11px 14px', borderRadius: 12, background: '#ECFDF5', border: '1px solid #6EE7B7', color: '#065F46', fontWeight: 800, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
                 onClick={() => submitTicketDirect({
                   category: 'CHARGING_REQUEST',
+                  target_partner_type: 'CHARGING_STATIONS',
                   subject: lang === 'hi' ? 'EV चार्जिंग स्टेशन अनुरोध' : 'EV Charging Station Request',
                   description: `EV Charging needed near ${areaLabel} (${activeCity})`,
                   priority: 'HIGH'
@@ -2337,6 +2586,54 @@ export default function PartnerPortal({ onSwitchPortal }) {
                   {t.bookServiceBtn(selectedServiceIds.length)}
                 </button>
               </div>
+            </div>
+          )}
+
+          {activePage === 'services' && (
+            <div className="partner-services-grid" style={{ marginTop: 14 }}>
+              {partnerHelpCategories.map((item) => {
+                const isLastOthers = item.targetType === 'OTHERS';
+                return (
+                  <button
+                    key={item.targetType}
+                    type="button"
+                    className={`partner-action-tile${isLastOthers ? ' partner-help-span-full' : ''}`}
+                    style={{
+                      background: item.bg,
+                      border: `1.5px solid ${item.border}`,
+                      boxShadow: '0 4px 12px rgba(15, 23, 42, 0.05)'
+                    }}
+                    onClick={() => submitTicketDirect({
+                      category: item.category,
+                      target_partner_type: item.targetType,
+                      subject: lang === 'hi' ? item.subjectHi : item.subjectEn,
+                      description: `Help requested by ${partnerName} (${areaLabel}, ${activeCity})`,
+                      priority: 'HIGH'
+                    })}
+                  >
+                    <span
+                      style={{
+                        width: 40,
+                        height: 40,
+                        borderRadius: 12,
+                        background: 'rgba(255, 255, 255, 0.9)',
+                        border: `1px solid ${item.border}`,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        boxShadow: '0 2px 8px rgba(15, 23, 42, 0.06)',
+                        flexShrink: 0
+                      }}
+                    >
+                      {renderHelpCategoryIcon(item.icon, item.accent)}
+                    </span>
+                    <div>
+                      <div style={{ fontSize: 'var(--fs-md)', fontWeight: 800, color: '#0F172A' }}>{lang === 'hi' ? item.hi : item.en}</div>
+                      <div style={{ fontSize: 'var(--fs-xs)', color: '#475569', fontWeight: 600, marginTop: 1 }}>{lang === 'hi' ? item.subHi : item.subEn}</div>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           )}
 
