@@ -13,7 +13,7 @@ export const LANDING_CONTENT = {
       howItWorks: 'How It Works',
       stories: 'Stories',
       faq: 'FAQ',
-      planBtn: 'Plan Campaign →',
+      planBtn: 'Plan Campaign',
       bottom: {
         home: 'Home',
         cities: 'Cities',
@@ -339,7 +339,7 @@ export const LANDING_CONTENT = {
       howItWorks: 'कैसे काम करता है',
       stories: 'अनुभव',
       faq: 'सवाल-जवाब',
-      planBtn: 'कैंपेन प्लान करें →',
+      planBtn: 'कैंपेन प्लान करें',
       bottom: {
         home: 'होम',
         cities: 'शहर',

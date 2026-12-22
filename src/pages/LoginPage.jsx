@@ -233,7 +233,7 @@ const LOGIN_UI = {
   en: {
     signInSub: 'Sign-In',
     translateBtn: 'हिंदी',
-    tagline: 'Every Ride, A Moving Advertisement.',
+    tagline: '',
     securityTag: 'Encrypted JWT & AES-256',
     activeSession: (label, name) => `Active ${label} session detected (${name}).`,
     signedIn: 'Signed In',

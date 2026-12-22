@@ -5,12 +5,13 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { LANDING_CONTENT } from './landingContent';
 import { apiRequest } from '../lib/api';
-import { INDIA_STATES_AND_CITIES } from '../lib/indiaLocations';
 
 gsap.registerPlugin(ScrollTrigger);
 
 export default function LandingPage() {
   const shellRef = useRef(null);
+  const fleetRef = useRef(null);
+  const fleetStageRef = useRef(null);
   const [loadPct, setLoadPct] = useState(0);
   const [preloaderDone, setPreloaderDone] = useState(false);
   const [preloaderHidden, setPreloaderHidden] = useState(false);
@@ -23,9 +24,53 @@ export default function LandingPage() {
   const [howMode, setHowMode] = useState('advertiser'); // 'advertiser' | 'partner'
   const [openFaq, setOpenFaq] = useState(0);
   const [planSavedMsg, setPlanSavedMsg] = useState('');
-  const [typedIdx, setTypedIdx] = useState(0);
-  const [typedChars, setTypedChars] = useState(0);
-  const [isDeleting, setIsDeleting] = useState(false);
+  const [heroTilt, setHeroTilt] = useState({ x: 0, y: 0 });
+  const heroSectionRef = useRef(null);
+  const lastRoamRef = useRef({});
+  const [roamCards, setRoamCards] = useState({});
+
+  function moveHeroCard(cardId, clientX, clientY, eventTime = 0) {
+    if (eventTime - (lastRoamRef.current[cardId] || 0) < 220) return;
+    lastRoamRef.current[cardId] = eventTime;
+
+    const sec = heroSectionRef.current;
+    const rect = sec ? sec.getBoundingClientRect() : null;
+    const curXPct = rect && rect.width ? ((clientX - rect.left) / rect.width) * 100 : 50;
+    const curYPct = rect && rect.height ? ((clientY - rect.top) / rect.height) * 100 : 50;
+
+    setRoamCards((prev) => {
+      const cur = prev[cardId];
+      let nextX = 50;
+      let nextY = 50;
+      for (let i = 0; i < 14; i += 1) {
+        const candX = 3 + Math.random() * 72;
+        const candY = 8 + Math.random() * 68;
+        const distCursor = Math.hypot(candX - curXPct, candY - curYPct);
+        const distPrev = cur ? Math.hypot(candX - cur.x, candY - cur.y) : 30;
+        if (distCursor > 24 && distPrev > 20) {
+          nextX = candX;
+          nextY = candY;
+          break;
+        }
+      }
+      return { ...prev, [cardId]: { x: Math.round(nextX), y: Math.round(nextY) } };
+    });
+  }
+
+  function handleHeroPointerMove(e) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+    setHeroTilt({
+      x: Math.max(-1, Math.min(1, nx)),
+      y: Math.max(-1, Math.min(1, ny))
+    });
+  }
+
+  function resetHeroPointer() {
+    setHeroTilt({ x: 0, y: 0 });
+  }
 
   // Interactive ROI Calculator State
   const [calcVehicle, setCalcVehicle] = useState('E_RICKSHAW');
@@ -41,27 +86,6 @@ export default function LandingPage() {
   });
 
   const t = LANDING_CONTENT[lang];
-  const typedPhrases = t.hero.typedPhrases || [t.hero.titleHighlight];
-  const currentPhrase = typedPhrases[typedIdx % typedPhrases.length] || t.hero.titleHighlight;
-  const typedDisplay = currentPhrase.slice(0, typedChars);
-
-  useEffect(() => {
-    const fullLen = currentPhrase.length;
-    const delay = isDeleting ? 42 : (typedChars === fullLen ? 1700 : 75);
-    const timer = setTimeout(() => {
-      if (!isDeleting && typedChars < fullLen) {
-        setTypedChars((c) => c + 1);
-      } else if (!isDeleting && typedChars === fullLen) {
-        setIsDeleting(true);
-      } else if (isDeleting && typedChars > 0) {
-        setTypedChars((c) => c - 1);
-      } else {
-        setIsDeleting(false);
-        setTypedIdx((i) => (i + 1) % typedPhrases.length);
-      }
-    }, delay);
-    return () => clearTimeout(timer);
-  }, [currentPhrase, typedChars, isDeleting, typedPhrases.length]);
   const cities = t.citiesSection.items;
   const selectedCity = cities[selectedCityIdx] || cities[0];
   const backendTopCity = [...(publicPricing.city_stats || [])]
@@ -69,15 +93,6 @@ export default function LandingPage() {
     || publicPricing.city_pricing[0]?.city
     || '';
   const activeEstimatorCity = estimatorCity || backendTopCity || selectedCity.name;
-  const estimatorCityOptions = Array.from(
-    new Set([
-      activeEstimatorCity,
-      ...publicPricing.city_stats.map((s) => s.city).filter(Boolean),
-      ...publicPricing.city_pricing.map((p) => p.city).filter(Boolean),
-      ...cities.map((c) => c.name).filter(Boolean),
-      ...Object.values(INDIA_STATES_AND_CITIES).flat()
-    ].filter(Boolean))
-  ).sort();
   const activeCityStats = publicPricing.city_stats.find(
     (s) => String(s.city || '').trim().toLowerCase() === String(activeEstimatorCity || '').trim().toLowerCase()
   ) || null;
@@ -117,6 +132,59 @@ export default function LandingPage() {
     setPlanSavedMsg('');
   }
 
+  async function detectCurrentCity(force = false) {
+    if (typeof window === 'undefined') return;
+
+    const applyCity = (cityName) => {
+      if (!cityName) return;
+      setEstimatorCity((prev) => (force || !prev ? cityName : prev));
+    };
+
+    const tryIpFallback = async () => {
+      try {
+        const ipRes = await fetch('https://ipapi.co/json/');
+        if (ipRes.ok) {
+          const ipData = await ipRes.json();
+          const detected = ipData?.city || ipData?.region || '';
+          applyCity(detected);
+        }
+      } catch {
+        /* ignore ip lookup failure */
+      }
+    };
+
+    if (typeof navigator !== 'undefined' && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          try {
+            const { latitude, longitude } = pos.coords;
+            const geoRes = await fetch(
+              `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}&accept-language=en`
+            );
+            if (geoRes.ok) {
+              const geoData = await geoRes.json();
+              const addr = geoData?.address || {};
+              const detected = addr.city || addr.town || addr.state_district || '';
+              if (detected) {
+                applyCity(detected);
+                return;
+              }
+            }
+            await tryIpFallback();
+          } catch {
+            await tryIpFallback();
+          }
+        },
+        () => {
+          tryIpFallback();
+        },
+        { enableHighAccuracy: false, timeout: 6000, maximumAge: 300000 }
+      );
+    } else {
+      await tryIpFallback();
+    }
+  }
+
   useEffect(() => {
     let active = true;
     apiRequest(null, '/api/public/pricing', { skipAuth: true })
@@ -131,46 +199,16 @@ export default function LandingPage() {
           });
         }
       })
-      .catch(() => {});
+      .catch(() => { });
 
-    if (typeof navigator !== 'undefined' && navigator.geolocation) {
-      const detectVisitorCity = () => {
-        navigator.geolocation.getCurrentPosition(
-          async (pos) => {
-            if (!active) return;
-            try {
-              const { latitude, longitude } = pos.coords;
-              const geoRes = await fetch(
-                `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}&accept-language=en`
-              );
-              if (geoRes.ok) {
-                const geoData = await geoRes.json();
-                const addr = geoData?.address || {};
-                const detected = addr.city || addr.town || addr.state_district || '';
-                if (active && detected) {
-                  setEstimatorCity((prev) => prev || detected);
-                }
-              }
-            } catch {
-              /* ignore reverse-geocode failure */
-            }
-          },
-          () => { /* keep backend top city if permission denied */ },
-          { enableHighAccuracy: false, timeout: 6000, maximumAge: 300000 }
-        );
-      };
-      if (navigator.permissions?.query) {
-        navigator.permissions.query({ name: 'geolocation' })
-          .then((perm) => {
-            if (active && perm.state !== 'denied') detectVisitorCity();
-          })
-          .catch(() => { if (active) detectVisitorCity(); });
-      } else {
-        detectVisitorCity();
-      }
-    }
+    const timer = setTimeout(() => {
+      detectCurrentCity(false);
+    }, 0);
 
-    return () => { active = false; };
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   }, []);
 
   useEffect(() => {
@@ -188,6 +226,11 @@ export default function LandingPage() {
   }, []);
 
   useEffect(() => {
+    if ('scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual';
+    }
+    window.scrollTo(0, 0);
+
     AOS.init({
       duration: 750,
       easing: 'ease-out-cubic',
@@ -228,42 +271,171 @@ export default function LandingPage() {
         ease: 'sine.inOut'
       });
 
-      gsap.from('.lp-fleet-left', {
-        x: -60,
+      if (fleetRef.current) {
+        ScrollTrigger.create({
+          trigger: fleetRef.current,
+          start: 'top 95%',
+          end: 'center 50%',
+          scrub: 0.5,
+          onUpdate: (self) => {
+            if (!fleetStageRef.current) return;
+            const raw = Math.min(1, Math.max(0, self.progress));
+            const eased = 1 - Math.pow(1 - raw, 3);
+            fleetStageRef.current.style.setProperty('--fleet-p', eased.toFixed(4));
+          }
+        });
+      }
+
+      // Hero scroll parallax depth
+      gsap.to('.lp-hero-bg-wordmark', {
+        y: 50,
+        scale: 1.08,
+        ease: 'none',
+        scrollTrigger: {
+          trigger: '.lp-hero',
+          start: 'top top',
+          end: 'bottom top',
+          scrub: true
+        }
+      });
+
+      gsap.to('.lp-hero-rickshaw-stage', {
+        y: -36,
+        ease: 'none',
+        scrollTrigger: {
+          trigger: '.lp-hero',
+          start: 'top top',
+          end: 'bottom top',
+          scrub: true
+        }
+      });
+
+      // City strip scroll reveal
+      gsap.from('.lp-city-layout', {
+        y: 30,
         opacity: 0,
-        duration: 0.8,
+        duration: 0.7,
         ease: 'power3.out',
         clearProps: 'transform,opacity',
         scrollTrigger: {
-          trigger: '.lp-fleet-showcase',
-          start: 'top 85%',
+          trigger: '#cities',
+          start: 'top 88%',
           toggleActions: 'play none none reverse'
         }
       });
 
-      gsap.from('.lp-fleet-center', {
-        y: 40,
-        scale: 0.88,
+      // Transit Ad Formats scroll reveal + stagger
+      gsap.from('.lp-format-visual-stage', {
+        x: -44,
+        scale: 0.96,
         opacity: 0,
-        duration: 0.85,
-        ease: 'back.out(1.4)',
+        duration: 0.75,
+        ease: 'power3.out',
         clearProps: 'transform,opacity',
         scrollTrigger: {
-          trigger: '.lp-fleet-showcase',
-          start: 'top 85%',
+          trigger: '#formats',
+          start: 'top 82%',
           toggleActions: 'play none none reverse'
         }
       });
 
-      gsap.from('.lp-fleet-right', {
-        x: 60,
+      gsap.from('.lp-format-rail-item', {
+        x: 40,
         opacity: 0,
-        duration: 0.8,
+        duration: 0.65,
+        stagger: 0.1,
         ease: 'power3.out',
         clearProps: 'transform,opacity',
         scrollTrigger: {
-          trigger: '.lp-fleet-showcase',
-          start: 'top 85%',
+          trigger: '.lp-format-rail',
+          start: 'top 84%',
+          toggleActions: 'play none none reverse'
+        }
+      });
+
+      // Video Showcase & Estimator scroll zoom-in
+      gsap.from('.lp-video-card', {
+        y: 44,
+        scale: 0.96,
+        opacity: 0,
+        duration: 0.75,
+        ease: 'power3.out',
+        clearProps: 'transform,opacity',
+        scrollTrigger: {
+          trigger: '.lp-video-card',
+          start: 'top 86%',
+          toggleActions: 'play none none reverse'
+        }
+      });
+
+      gsap.from('.lp-video-info-chip', {
+        x: 32,
+        opacity: 0,
+        duration: 0.6,
+        stagger: 0.1,
+        ease: 'power3.out',
+        clearProps: 'transform,opacity',
+        scrollTrigger: {
+          trigger: '.lp-video-card',
+          start: 'top 82%',
+          toggleActions: 'play none none reverse'
+        }
+      });
+
+      gsap.from('.lp-calc-box', {
+        y: 44,
+        scale: 0.97,
+        opacity: 0,
+        duration: 0.75,
+        ease: 'power3.out',
+        clearProps: 'transform,opacity',
+        scrollTrigger: {
+          trigger: '#estimator',
+          start: 'top 84%',
+          toggleActions: 'play none none reverse'
+        }
+      });
+
+      // How It Works, Stories, and FAQ staggered scroll reveals
+      gsap.from('.lp-step-card', {
+        y: 36,
+        opacity: 0,
+        duration: 0.65,
+        stagger: 0.12,
+        ease: 'power3.out',
+        clearProps: 'transform,opacity',
+        scrollTrigger: {
+          trigger: '#how-it-works',
+          start: 'top 82%',
+          toggleActions: 'play none none reverse'
+        }
+      });
+
+      gsap.from('.lp-story-card', {
+        y: 38,
+        scale: 0.96,
+        opacity: 0,
+        duration: 0.65,
+        stagger: 0.12,
+        ease: 'power3.out',
+        clearProps: 'transform,opacity',
+        scrollTrigger: {
+          trigger: '#stories',
+          start: 'top 82%',
+          toggleActions: 'play none none reverse'
+        }
+      });
+
+      gsap.from('.lp-faq-item', {
+        y: 26,
+        opacity: 0,
+        duration: 0.55,
+        stagger: 0.08,
+        ease: 'power3.out',
+        clearProps: 'transform,opacity',
+        scrollTrigger: {
+          trigger: '#faq',
+          start: 'top 84%',
           toggleActions: 'play none none reverse'
         }
       });
@@ -343,12 +515,9 @@ export default function LandingPage() {
       <header className="lp-nav">
         {/* Desktop Header */}
         <div className="lp-nav-inner">
-          <div className="lp-brand-wrap" onClick={scrollToTop}>
-            <img src="/images/evijay-logo.jpg" alt={t.brandName} className="brand-logo-img" />
-            <div>
-              <div style={{ fontWeight: 800, fontSize: 16.5, color: 'var(--text-strong)', lineHeight: 1.1 }}>{t.brandName}</div>
-              <div className="lp-brand-sub">{t.brandTagline}</div>
-            </div>
+          <div className="lp-brand-wrap" onClick={scrollToTop} title={t.brandName}>
+            <img src="/images/evijay-logo.jpg" alt={t.brandName} className="brand-logo-img lp-nav-logo-lg" />
+            <span className="lp-brand-name">eVijay</span>
           </div>
 
           <nav className="lp-nav-links" aria-label="Main Navigation">
@@ -368,24 +537,24 @@ export default function LandingPage() {
             >
               {t.langToggleLabel}
             </button>
-            <button type="button" className="btn btn-primary" onClick={() => scrollToSection('estimator')}>
-              {t.nav.planBtn}
+            <button type="button" className="btn lp-nav-plan-btn lp-cta-shine" onClick={() => scrollToSection('estimator')}>
+              <span>{t.nav.planBtn}</span>
+              <span className="lp-nav-plan-arrow" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                  <polyline points="12 5 19 12 12 19" />
+                </svg>
+              </span>
             </button>
           </div>
         </div>
 
-        {/* Mobile Header (Brand + Tagline + City Pill on Left, Bell + Top Menu on Right) */}
+        {/* Mobile Header */}
         <div className="lp-mobile-top-bar">
           <div className="lp-mobile-top-row">
-            <div className="lp-mobile-brand" onClick={scrollToTop}>
+            <div className="lp-mobile-brand" onClick={scrollToTop} title={t.brandName}>
               <img src="/images/evijay-logo.jpg" alt={t.brandName} className="brand-logo-img brand-logo-sm" />
-              <div style={{ minWidth: 0 }}>
-                <div className="lp-mobile-brand-name">
-                  <span style={{ color: 'var(--accent-coral)' }}>{t.mobileHeader.brandPrefix}</span>
-                  <span>{t.mobileHeader.brandSuffix}</span>
-                </div>
-                <div className="lp-mobile-brand-tag">{t.brandTagline}</div>
-              </div>
+              <span className="lp-mobile-brand-name">eVijay</span>
             </div>
 
             <div className="lp-mobile-right-icons">
@@ -450,113 +619,90 @@ export default function LandingPage() {
       </header>
 
       {/* Hero Section */}
-      <section className="lp-hero">
+      <section
+        ref={heroSectionRef}
+        className="lp-hero lp-hero-animatic"
+        onMouseMove={handleHeroPointerMove}
+        onMouseLeave={resetHeroPointer}
+      >
+        {/* 6 Interactive Roaming Feature Cards: 3 Left (20px from left), 3 Right (20px from right) */}
+        {[
+          { id: 'l1', side: 'left', row: 0, dot: 'pulse', title: t.hero.float1Title, sub: t.hero.float1Sub },
+          { id: 'l2', side: 'left', row: 1, icon: '2.4K', title: '2,400+ Verified Vehicles', sub: '10+ Active Metro Cities' },
+          { id: 'l3', side: 'left', row: 2, icon: '4.5K', title: '4,500+ Daily Views', sub: 'Street-Level Reach' },
+          { id: 'r1', side: 'right', row: 0, icon: '✓', title: t.hero.float2Title, sub: t.hero.float2Sub },
+          { id: 'r2', side: 'right', row: 1, icon: '99%', title: '99.2% GPS Uptime Sync', sub: 'Live Route & KM Logs' },
+          { id: 'r3', side: 'right', row: 2, icon: '1:1', title: '1:1 Exclusive Ad Lock', sub: 'Zero Competitor Clutter' }
+        ].map((card) => {
+          const moved = roamCards[card.id];
+          const topOffsets = ['calc(50% - 136px)', 'calc(50% - 32px)', 'calc(50% + 72px)'];
+          const posStyle = moved
+            ? { left: `${moved.x}%`, top: `${moved.y}%` }
+            : {
+              left: card.side === 'left' ? '20px' : 'calc(100% - 256px)',
+              top: topOffsets[card.row]
+            };
+          return (
+            <div
+              key={card.id}
+              className="lp-hero-roam-card"
+              onMouseEnter={(e) => moveHeroCard(card.id, e.clientX, e.clientY, e.timeStamp)}
+              style={posStyle}
+            >
+              {card.dot ? (
+                <span className="lp-pulse-dot" style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--success)', boxShadow: '0 0 0 4px var(--success-bg)', flexShrink: 0 }} />
+              ) : (
+                <div className="lp-hero-side-badge">{card.icon}</div>
+              )}
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--text-strong)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{card.title}</div>
+                <div style={{ fontSize: 10.5, color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{card.sub}</div>
+              </div>
+            </div>
+          );
+        })}
+
         <div className="lp-container">
-          {/* Animated Top E-Rickshaw Fleet Parade */}
-          <div className="lp-transit-track" aria-hidden="true">
-            <div className="lp-transit-road" />
-            <div className="lp-transit-rickshaw">
-              <svg className="lp-rickshaw-body" width="54" height="34" viewBox="0 0 110 66" fill="none">
-                <path d="M16 12 H74 L88 32 V48 H16 Z" fill="#542B4B" rx="7" />
-                <rect x="22" y="16" width="22" height="14" rx="3" fill="#FCE8E2" />
-                <rect x="48" y="16" width="20" height="14" rx="3" fill="#FCE8E2" />
-                <rect x="22" y="33" width="52" height="12" rx="3" fill="#E87963" />
-                <text x="48" y="41" textAnchor="middle" fill="#FFFFFF" fontSize="6.5" fontWeight="800">eVijay</text>
-                <circle cx="88" cy="36" r="3.5" fill="#FACC15" />
-                <g className="lp-wheel" style={{ transformOrigin: '28px 52px' }}>
-                  <circle cx="28" cy="52" r="8" fill="#1E293B" stroke="#E2E8F0" strokeWidth="2.2" />
-                  <line x1="28" y1="45" x2="28" y2="59" stroke="#94A3B8" strokeWidth="1.5" />
-                  <line x1="21" y1="52" x2="35" y2="52" stroke="#94A3B8" strokeWidth="1.5" />
-                </g>
-                <g className="lp-wheel" style={{ transformOrigin: '76px 52px' }}>
-                  <circle cx="76" cy="52" r="8" fill="#1E293B" stroke="#E2E8F0" strokeWidth="2.2" />
-                  <line x1="76" y1="45" x2="76" y2="59" stroke="#94A3B8" strokeWidth="1.5" />
-                  <line x1="69" y1="52" x2="83" y2="52" stroke="#94A3B8" strokeWidth="1.5" />
-                </g>
-              </svg>
-              <span className="lp-transit-tag">{selectedCity.name} • LIVE GPS</span>
-            </div>
-            <div className="lp-transit-rickshaw lp-transit-rickshaw-2">
-              <svg className="lp-rickshaw-body" width="46" height="29" viewBox="0 0 110 66" fill="none">
-                <path d="M16 12 H74 L88 32 V48 H16 Z" fill="#E87963" rx="7" />
-                <rect x="22" y="16" width="22" height="14" rx="3" fill="#FFF8F5" />
-                <rect x="48" y="16" width="20" height="14" rx="3" fill="#FFF8F5" />
-                <rect x="22" y="33" width="52" height="12" rx="3" fill="#542B4B" />
-                <text x="48" y="41" textAnchor="middle" fill="#FFFFFF" fontSize="6" fontWeight="800">STEPNEY AD</text>
-                <g className="lp-wheel" style={{ transformOrigin: '28px 52px' }}>
-                  <circle cx="28" cy="52" r="8" fill="#1E293B" stroke="#E2E8F0" strokeWidth="2.2" />
-                  <line x1="28" y1="45" x2="28" y2="59" stroke="#94A3B8" strokeWidth="1.5" />
-                </g>
-                <g className="lp-wheel" style={{ transformOrigin: '76px 52px' }}>
-                  <circle cx="76" cy="52" r="8" fill="#1E293B" stroke="#E2E8F0" strokeWidth="2.2" />
-                  <line x1="76" y1="45" x2="76" y2="59" stroke="#94A3B8" strokeWidth="1.5" />
-                </g>
-              </svg>
-              <span className="lp-transit-tag">4,500+ Views/Day</span>
-            </div>
-          </div>
-
-          <div className="lp-hero-grid">
-            <div className="lp-hero-copy">
-              <div className="lp-pill">
-                <span className="lp-pulse-dot" style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--success)', display: 'inline-block', flexShrink: 0 }} />
-                <span>{t.hero.pill}</span>
-              </div>
-              <h1 className="lp-hero-title">
-                {t.hero.titleStart}{' '}
-                <span className="lp-hero-highlight">
-                  {typedDisplay || '\u00A0'}
-                  <span className="lp-type-cursor" aria-hidden="true">|</span>
-                </span>
-              </h1>
-              <p className="lp-hero-subtitle">
-                {t.hero.subtitle}
-              </p>
-
-              <div className="lp-hero-actions">
-                <button type="button" className="btn btn-primary btn-lg lp-cta-shine" onClick={() => scrollToSection('formats')}>
-                  {t.hero.ctaPrimary}
-                </button>
-                <button type="button" className="btn btn-mauve btn-lg" onClick={() => scrollToSection('estimator')}>
-                  {t.hero.ctaSecondary}
-                </button>
+          <div className="lp-hero-center-stack">
+            {/* Interactive Animatic Stage: Giant "eVijay" Backdrop + Mouse-Reactive E-Rickshaw */}
+            <div className="lp-hero-animatic-stage">
+              <div
+                className="lp-hero-glow-orb"
+                aria-hidden="true"
+                style={{
+                  transform: `translate3d(${heroTilt.x * -18}px, ${heroTilt.y * -12}px, 0)`
+                }}
+              />
+              <div
+                className="lp-hero-bg-wordmark"
+                aria-hidden="true"
+                style={{
+                  transform: `translate3d(${heroTilt.x * -28}px, ${heroTilt.y * -18}px, 0)`
+                }}
+              >
+                eVijay
               </div>
 
-              <div className="lp-hero-stats">
-                {t.hero.stats.map((st, idx) => (
-                  <div key={st.label} className="card lp-stat-mini" style={{ '--stagger': idx }}>
-                    <div style={{ fontSize: 19, fontWeight: 800, color: st.color }}>{st.value}</div>
-                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)', fontWeight: 600 }}>{st.label}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="lp-hero-visual">
-              <div className="lp-hero-img-frame">
-                <img
-                  src="/images/hero-transit-ads.jpg"
-                  alt="eVijay branded E-Rickshaw and Taxi Cab fleet cruising a modern Indian boulevard"
-                  className="lp-hero-img"
+              <div
+                className="lp-hero-rickshaw-stage"
+                style={{
+                  transform: `perspective(1200px) translate3d(${heroTilt.x * 34}px, ${heroTilt.y * 20}px, 0) rotateY(${heroTilt.x * 12}deg) rotateX(${-heroTilt.y * 8}deg) rotateZ(${heroTilt.x * 2.4}deg)`
+                }}
+              >
+                <div className="lp-hero-rickshaw-float">
+                  <img
+                    src="/images/erickshaw-hero.png"
+                    alt="eVijay Electric E-Rickshaw"
+                    className="lp-hero-rickshaw-cutout"
+                  />
+                </div>
+                <div
+                  className="lp-hero-rickshaw-shadow"
+                  aria-hidden="true"
+                  style={{
+                    transform: `translateX(${heroTilt.x * -14}px) scale(${1 - Math.abs(heroTilt.y) * 0.06})`
+                  }}
                 />
-              </div>
-              <div className="lp-hero-floats">
-                <div className="lp-float-card lp-float-top">
-                  <span className="lp-pulse-dot" style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--success)', boxShadow: '0 0 0 4px var(--success-bg)', flexShrink: 0 }} />
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--text-strong)' }}>{t.hero.float1Title}</div>
-                    <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>{t.hero.float1Sub}</div>
-                  </div>
-                </div>
-                <div className="lp-float-card lp-float-bottom">
-                  <div style={{ width: 28, height: 28, borderRadius: 6, background: 'var(--light-pink)', color: 'var(--accent-coral)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, flexShrink: 0 }}>
-                    ✓
-                  </div>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--text-strong)' }}>{t.hero.float2Title}</div>
-                    <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>{t.hero.float2Sub}</div>
-                  </div>
-                </div>
               </div>
             </div>
           </div>
@@ -564,15 +710,23 @@ export default function LandingPage() {
       </section>
 
       {/* Interactive City Coverage Strip */}
-      <section id="cities" className="lp-city-strip">
+      <section id="cities" className="lp-city-strip lp-city-strip--animatic">
+        <div className="lp-city-ambient" aria-hidden="true" />
         <div className="lp-container">
           <div className="lp-city-layout">
-            <div className="lp-city-label" style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-strong)' }}>
-              {t.citiesSection.label}
+            <div className="lp-city-label">
+              <span className="lp-city-live-dot" aria-hidden="true" />
+              <span>{t.citiesSection.label}</span>
             </div>
             <div key={selectedCity.name} className="lp-city-detail lp-animate-switch">
-              <strong style={{ color: 'var(--accent-coral)' }}>{selectedCity.name}</strong> · {selectedCity.vehicles} · {t.citiesSection.activeZonesLabel}{' '}
-              <strong style={{ color: 'var(--text-strong)' }}>{selectedCity.zones}</strong>
+              <strong className="lp-city-detail-name">{selectedCity.name}</strong>
+              <span className="lp-city-detail-sep">•</span>
+              <span className="lp-city-detail-fleet">{selectedCity.vehicles}</span>
+              <span className="lp-city-detail-sep">•</span>
+              <span className="lp-city-detail-zones">
+                {t.citiesSection.activeZonesLabel}{' '}
+                <strong>{selectedCity.zones}</strong>
+              </span>
             </div>
             <div className="lp-city-grid">
               {cities.map((city, idx) => {
@@ -581,10 +735,12 @@ export default function LandingPage() {
                   <button
                     key={city.name}
                     type="button"
+                    style={{ '--city-i': idx }}
                     className={`lp-tab-pill lp-city-btn ${active ? 'active' : ''}`}
                     onClick={() => { setSelectedCityIdx(idx); setPlanSavedMsg(''); }}
                   >
-                    {city.name}
+                    <span className="lp-city-btn-dot" aria-hidden="true" />
+                    <span>{city.name}</span>
                   </button>
                 );
               })}
@@ -593,48 +749,35 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 3-Angle E-Rickshaw Fleet Visual Showcase (GSAP Scroll-Animated) */}
-      <section className="lp-fleet-showcase" aria-label="eVijay E-Rickshaw Fleet Showcase">
+      {/* 3-Angle E-Rickshaw Fleet Visual Showcase (Scroll-Driven Slide & Settle) */}
+      <section ref={fleetRef} className="lp-fleet-showcase" aria-label="eVijay E-Rickshaw Fleet Showcase">
         <div className="lp-container">
-          <div className="lp-fleet-trio">
-            <div className="lp-fleet-trio-card lp-fleet-left">
-              <img src="/images/erickshaw-left.jpg" alt="eVijay E-Rickshaw Left Side Banner" loading="lazy" />
+          <div ref={fleetStageRef} className="lp-fleet-orbit-stage" style={{ '--fleet-p': '0' }}>
+            <div className="lp-fleet-orbit-item lp-fleet-orbit-item--left">
+              <img src="/images/fleet-erickshaw-1.png" alt="eVijay Emerald Green E-Rickshaw" className="lp-fleet-orbit-img" loading="lazy" />
             </div>
-            <div className="lp-fleet-trio-card center lp-fleet-center">
-              <img src="/images/erickshaw-front.jpg" alt="eVijay E-Rickshaw Front View" loading="lazy" />
+            <div className="lp-fleet-orbit-item lp-fleet-orbit-item--center">
+              <img src="/images/fleet-erickshaw-2.png" alt="eVijay Royal Blue Front E-Rickshaw" className="lp-fleet-orbit-img" loading="lazy" />
             </div>
-            <div className="lp-fleet-trio-card lp-fleet-right">
-              <img src="/images/erickshaw-right.jpg" alt="eVijay E-Rickshaw Rear & Side Panel" loading="lazy" />
+            <div className="lp-fleet-orbit-item lp-fleet-orbit-item--right">
+              <img src="/images/fleet-erickshaw-3.png" alt="eVijay Sunset Coral E-Rickshaw" className="lp-fleet-orbit-img" loading="lazy" />
             </div>
           </div>
         </div>
       </section>
 
-      {/* Ad Formats & Visual Showcase with Real Pictures */}
-      <section id="formats" className="lp-section">
+      {/* Ad Formats & Visual Showcase — Clean, Animatic, Real Data */}
+      <section id="formats" className="lp-section lp-formats-animatic-section">
         <div className="lp-container">
-          <div className="lp-section-head lp-reveal" data-reveal="up">
+          <div className="lp-section-head lp-reveal" data-reveal="up" style={{ marginBottom: 28 }}>
             <span className="lp-section-kicker">{t.formatsSection.kicker}</span>
-            <h2 className="lp-section-title">{t.formatsSection.title}</h2>
-            <p className="lp-section-sub">{t.formatsSection.subtitle}</p>
+            <h2 className="lp-section-title" style={{ marginBottom: 0 }}>{t.formatsSection.title}</h2>
           </div>
 
-          <div className="lp-format-tabs">
-            {formats.map((fmt) => (
-              <button
-                key={fmt.id}
-                type="button"
-                className={`lp-tab-pill lp-format-tab-btn ${activeFormatId === fmt.id ? 'active' : ''}`}
-                onClick={() => setActiveFormatId(fmt.id)}
-              >
-                <span className="lp-tab-desktop-text">{fmt.title}</span>
-                <span className="lp-tab-mobile-text">{fmt.shortTitle}</span>
-              </button>
-            ))}
-          </div>
-
-          <div key={activeFormat.id} className="lp-format-card lp-animate-switch">
-            <div className="lp-format-media-wrap">
+          <div className="lp-format-showcase">
+            {/* Left: Visual Stage with Floating Real-Data Badges */}
+            <div key={activeFormat.id} className="lp-format-visual-stage lp-animate-switch">
+              <div className="lp-format-stage-glow" aria-hidden="true" />
               {activeFormat.id === 'stepney' ? (
                 <div className="lp-format-mosaic">
                   {[
@@ -646,83 +789,72 @@ export default function LandingPage() {
                     <div
                       key={photo.src}
                       className="lp-format-mosaic-tile"
-                      data-aos="zoom-in"
-                      data-aos-delay={idx * 90}
+                      style={{ '--tile-i': idx }}
                     >
                       <img src={photo.src} alt={photo.alt} loading="lazy" />
                     </div>
                   ))}
                 </div>
               ) : (
-                <img src={activeFormat.image} alt={activeFormat.imageAlt} className="lp-format-img" />
-              )}
-              <div className="lp-format-mobile-aside">
-                <span className="badge badge-blue" style={{ marginBottom: 6, whiteSpace: 'normal', textAlign: 'left' }}>{activeFormat.badge}</span>
-                <h3 style={{ margin: '0 0 6px', fontSize: 17, fontWeight: 800, color: 'var(--text-strong)', lineHeight: 1.25 }}>
-                  {activeFormat.title}
-                </h3>
-                <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--accent-coral)' }}>
-                  {activeFormat.rateRange}
+                <div className="lp-format-single-frame">
+                  <img src={activeFormat.image} alt={activeFormat.imageAlt} className="lp-format-img" />
                 </div>
+              )}
+
+              <div className="lp-format-badge-float lp-format-badge-float--top">
+                <span className="lp-pulse-dot" style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--success)', flexShrink: 0 }} />
+                <span>{activeFormat.dailyReach}</span>
+              </div>
+
+              <div className="lp-format-badge-float lp-format-badge-float--bottom">
+                <strong style={{ color: 'var(--accent-coral)' }}>{activeFormat.rateRange}</strong>
               </div>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div className="lp-format-desktop-head">
-                <span className="badge badge-blue" style={{ marginBottom: 10 }}>{activeFormat.badge}</span>
-                <h3 style={{ margin: '0 0 8px', fontSize: 26, fontWeight: 800, color: 'var(--text-strong)' }}>
-                  {activeFormat.title}
-                </h3>
-              </div>
-              <p style={{ margin: 0, fontSize: 14, color: 'var(--text-muted)', lineHeight: 1.58 }}>
-                {activeFormat.subtitle}
-              </p>
-
-              <div className="mini-stat-grid">
-                <div className="mini-stat-tile">
-                  <div className="stat-label">{t.formatsSection.rateLabel}</div>
-                  <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--primary-mauve)', marginTop: 4 }}>{activeFormat.rateRange}</div>
-                </div>
-                <div className="mini-stat-tile">
-                  <div className="stat-label">{t.formatsSection.reachLabel}</div>
-                  <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--accent-coral)', marginTop: 4 }}>{activeFormat.dailyReach}</div>
-                </div>
-              </div>
-
-              <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
-                <strong style={{ color: 'var(--text-strong)' }}>{t.formatsSection.corridorsLabel}</strong> {activeFormat.coverage}
-              </div>
-
-              <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: 'var(--text)', lineHeight: 1.72 }}>
-                {activeFormat.specs.map((spec) => (
-                  <li key={spec}>{spec}</li>
-                ))}
-              </ul>
-
-              <div className="lp-format-actions">
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => {
-                    if (activeFormat.id === 'cab') setCalcVehicle('TAXI_CAB');
-                    if (activeFormat.id === 'stepney') setCalcVehicle('E_RICKSHAW');
-                    scrollToSection('estimator');
-                  }}
-                >
-                  {t.formatsSection.ctaEstimate}
-                </button>
-                <button type="button" className="btn" onClick={() => scrollToSection('how-it-works')}>
-                  {t.formatsSection.ctaWorkflow}
-                </button>
-              </div>
+            {/* Right: Minimal Interactive Format Switcher (Real Data Only) */}
+            <div className="lp-format-rail" role="tablist" aria-label="Transit Ad Formats">
+              {formats.map((fmt, idx) => {
+                const active = activeFormatId === fmt.id;
+                return (
+                  <div
+                    key={fmt.id}
+                    role="tab"
+                    tabIndex={0}
+                    aria-selected={active}
+                    className={`lp-format-rail-item ${active ? 'active' : ''}`}
+                    onClick={() => setActiveFormatId(fmt.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setActiveFormatId(fmt.id);
+                      }
+                    }}
+                  >
+                    <span className="lp-format-rail-num">0{idx + 1}</span>
+                    <div className="lp-format-rail-body">
+                      <div className="lp-format-rail-title">{fmt.title}</div>
+                      <div className="lp-format-rail-meta">
+                        <span>{fmt.rateRange}</span>
+                        <span>•</span>
+                        <span>{fmt.dailyReach}</span>
+                      </div>
+                    </div>
+                    <span className="lp-format-rail-arrow" aria-hidden="true">→</span>
+                  </div>
+                );
+              })}
             </div>
           </div>
+        </div>
+      </section>
 
-          {/* Live Fleet Video Showcase */}
-          <div className="lp-video-card" data-aos="fade-up">
-            <div className="lp-video-frame">
+      {/* Separate Live Fleet Video Showcase Section */}
+      <section id="fleet-reel" className="lp-section lp-video-section" aria-label="Live Fleet Video Showcase">
+        <div className="lp-container">
+          <div className="lp-video-card">
+            <div className="lp-video-frame" data-aos="fade-right">
               <div className="lp-video-live-badge">
-                <span className="lp-pulse-dot" style={{ width: 7, height: 7, borderRadius: '50%', background: '#F5A28F', display: 'inline-block' }} />
+                <span className="lp-pulse-dot" style={{ width: 7, height: 7, borderRadius: '50%', background: '#4ADE80', display: 'inline-block' }} />
                 <span>{t.formatsSection.videoShowcase.badge}</span>
               </div>
               <video
@@ -738,25 +870,30 @@ export default function LandingPage() {
               />
             </div>
 
-            <div className="lp-video-info">
-              <h3 style={{ margin: '0 0 8px', fontSize: 'clamp(18px, 2.3vw, 24px)', fontWeight: 800, color: 'var(--text-strong)', lineHeight: 1.25 }}>
+            <div className="lp-video-side-info" data-aos="fade-left">
+              <span className="lp-section-kicker" style={{ marginBottom: 8 }}>ON-GROUND FLEET</span>
+              <h3 className="lp-video-side-title">
                 {t.formatsSection.videoShowcase.title}
               </h3>
-              <p style={{ margin: '0 0 12px', fontSize: 13.5, color: 'var(--text-muted)', lineHeight: 1.55 }}>
+              <p className="lp-video-side-sub">
                 {t.formatsSection.videoShowcase.subtitle}
               </p>
-              <div className="lp-video-highlights">
-                {t.formatsSection.videoShowcase.highlights.map((hl) => (
-                  <div key={hl} className="lp-video-hl-item">
-                    <span className="lp-video-hl-check">✓</span>
-                    <span>{hl}</span>
+              <div className="lp-video-info-chips">
+                {[
+                  { val: '2,400+ EVs', label: '10+ Active Cities' },
+                  { val: '4,500+ Views/Day', label: 'Busy Market Routes' },
+                  { val: '100% GPS + Photo', label: 'Real-Time Proof' }
+                ].map((chip, idx) => (
+                  <div
+                    key={chip.val}
+                    className="lp-video-info-chip"
+                    data-aos="zoom-in"
+                    data-aos-delay={idx * 90}
+                  >
+                    <strong className="lp-video-chip-val">{chip.val}</strong>
+                    <span className="lp-video-chip-lbl">{chip.label}</span>
                   </div>
                 ))}
-              </div>
-              <div style={{ marginTop: 14 }}>
-                <button type="button" className="btn btn-primary" onClick={() => scrollToSection('estimator')}>
-                  {t.formatsSection.videoShowcase.ctaBtn}
-                </button>
               </div>
             </div>
           </div>
@@ -771,35 +908,31 @@ export default function LandingPage() {
               <span className="badge" style={{ background: 'rgba(245, 162, 143, 0.2)', color: '#F5A28F', border: '1px solid rgba(245, 162, 143, 0.4)', marginBottom: 10 }}>
                 {t.estimator.kicker}
               </span>
-              <h2 style={{ margin: '0 0 8px', fontSize: 'clamp(22px, 3vw, 34px)', fontWeight: 800, color: '#FFFFFF' }}>
+              <h2 style={{ margin: '0 0 18px', fontSize: 'clamp(22px, 3vw, 32px)', fontWeight: 800, color: '#FFFFFF' }}>
                 {t.estimator.title}
               </h2>
-              <p style={{ margin: '0 0 14px', fontSize: 13.5, color: '#E0D3DD', lineHeight: 1.55 }}>
-                {t.estimator.subtitlePrefix} {activeEstimatorCity} {t.estimator.subtitleSuffix}
-              </p>
 
-              <div style={{ marginBottom: 14 }}>
-                <label style={{ display: 'block', fontSize: 12, color: '#E0D3DD', marginBottom: 5, fontWeight: 600 }}>
-                  {lang === 'hi' ? 'शहर चुनें (Location)' : 'Select City / Location'}
-                </label>
-                <select
-                  className="select"
-                  value={activeEstimatorCity}
-                  onChange={(e) => {
-                    setEstimatorCity(e.target.value);
-                    setPlanSavedMsg('');
-                  }}
+              <div style={{ marginBottom: 16 }}>
+                <div
                   style={{
-                    background: 'rgba(255,255,255,0.12)',
-                    borderColor: 'rgba(224,211,221,0.35)',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    padding: '8px 14px',
+                    borderRadius: 12,
+                    background: 'rgba(255,255,255,0.1)',
+                    border: '1px solid rgba(245, 162, 143, 0.32)',
                     color: '#FFFFFF',
+                    fontSize: 13.5,
                     fontWeight: 700
                   }}
                 >
-                  {estimatorCityOptions.map((ct) => (
-                    <option key={ct} value={ct} style={{ color: '#0F172A' }}>{ct}</option>
-                  ))}
-                </select>
+                  <span className="lp-pulse-dot" style={{ width: 8, height: 8, borderRadius: '50%', background: '#4ADE80', flexShrink: 0 }} />
+                  <span style={{ color: '#E0D3DD', fontWeight: 600 }}>
+                    {lang === 'hi' ? 'वर्तमान लोकेशन:' : 'Current Location:'}
+                  </span>
+                  <strong style={{ color: '#F5A28F' }}>{activeEstimatorCity}</strong>
+                </div>
               </div>
 
               <div className="lp-calc-toggles">
