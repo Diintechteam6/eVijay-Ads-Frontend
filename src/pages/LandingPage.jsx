@@ -11,7 +11,7 @@ gsap.registerPlugin(ScrollTrigger);
 export default function LandingPage() {
   const shellRef = useRef(null);
   const fleetRef = useRef(null);
-  const fleetStageRef = useRef(null);
+  const smoothScrollRef = useRef({ current: 0, target: 0, active: false, syncing: false });
   const [loadPct, setLoadPct] = useState(0);
   const [preloaderDone, setPreloaderDone] = useState(false);
   const [preloaderHidden, setPreloaderHidden] = useState(false);
@@ -232,12 +232,111 @@ export default function LandingPage() {
     window.scrollTo(0, 0);
 
     AOS.init({
-      duration: 750,
+      duration: 680,
       easing: 'ease-out-cubic',
-      once: false,
-      mirror: true,
-      offset: 50
+      once: true,
+      mirror: false,
+      offset: 40
     });
+
+    const prefersReduced = typeof window !== 'undefined'
+      && window.matchMedia
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const isCoarsePointer = typeof window !== 'undefined'
+      && window.matchMedia
+      && window.matchMedia('(pointer: coarse)').matches;
+
+    if (prefersReduced || isCoarsePointer) {
+      return undefined;
+    }
+
+    const rootEl = document.documentElement;
+    rootEl.classList.add('lp-smooth-active');
+    gsap.ticker.lagSmoothing(0);
+
+    const state = smoothScrollRef.current;
+    state.current = window.scrollY || 0;
+    state.target = state.current;
+    state.active = true;
+
+    const getMaxScroll = () => Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+
+    const isScrollableParent = (node) => {
+      let el = node;
+      while (el && el !== document.body && el !== document.documentElement) {
+        const style = window.getComputedStyle(el);
+        const overflowY = style.overflowY;
+        if ((overflowY === 'auto' || overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 2) {
+          return true;
+        }
+        el = el.parentElement;
+      }
+      return false;
+    };
+
+    const onWheel = (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (isScrollableParent(e.target)) return;
+      e.preventDefault();
+
+      let delta = e.deltaY;
+      if (e.deltaMode === 1) delta *= 36;
+      else if (e.deltaMode === 2) delta *= window.innerHeight;
+
+      state.target = Math.max(0, Math.min(getMaxScroll(), state.target + delta));
+    };
+
+    const onScroll = () => {
+      if (state.syncing) return;
+      const y = window.scrollY || 0;
+      state.current = y;
+      state.target = y;
+    };
+
+    const onTick = (_time, deltaTime) => {
+      if (!state.active) return;
+      const maxScroll = getMaxScroll();
+      if (state.target > maxScroll) state.target = maxScroll;
+
+      const diff = state.target - state.current;
+      if (Math.abs(diff) < 0.35) {
+        if (state.current !== state.target) {
+          state.current = state.target;
+          state.syncing = true;
+          window.scrollTo(0, state.current);
+          state.syncing = false;
+          ScrollTrigger.update();
+        }
+        return;
+      }
+
+      const dt = Math.min(0.05, Math.max(0.001, (deltaTime || 16.67) / 1000));
+      const easeFactor = 1 - Math.exp(-10.5 * dt);
+      state.current += diff * easeFactor;
+
+      state.syncing = true;
+      window.scrollTo(0, state.current);
+      state.syncing = false;
+      ScrollTrigger.update();
+    };
+
+    const onResize = () => {
+      ScrollTrigger.refresh();
+    };
+
+    window.addEventListener('wheel', onWheel, { passive: false });
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onResize, { passive: true });
+    gsap.ticker.add(onTick);
+
+    return () => {
+      state.active = false;
+      rootEl.classList.remove('lp-smooth-active');
+      window.removeEventListener('wheel', onWheel);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
+      gsap.ticker.remove(onTick);
+    };
   }, []);
 
   useEffect(() => {
@@ -272,41 +371,60 @@ export default function LandingPage() {
       });
 
       if (fleetRef.current) {
-        ScrollTrigger.create({
-          trigger: fleetRef.current,
-          start: 'top 95%',
-          end: 'center 50%',
-          scrub: 0.5,
-          onUpdate: (self) => {
-            if (!fleetStageRef.current) return;
-            const raw = Math.min(1, Math.max(0, self.progress));
-            const eased = 1 - Math.pow(1 - raw, 3);
-            fleetStageRef.current.style.setProperty('--fleet-p', eased.toFixed(4));
+        const isMobile = typeof window !== 'undefined' && window.innerWidth <= 900;
+        const spreadPct = isMobile ? 48 : 66;
+        const fleetTl = gsap.timeline({
+          scrollTrigger: {
+            trigger: fleetRef.current,
+            start: 'top 92%',
+            end: 'center 52%',
+            scrub: 1.15
           }
         });
+        fleetTl
+          .fromTo(
+            '.lp-fleet-orbit-item--left',
+            { xPercent: -118, y: 18, scale: 0.86, opacity: 0.2 },
+            { xPercent: -spreadPct, y: 0, scale: 1, opacity: 1, ease: 'power2.out', force3D: true },
+            0
+          )
+          .fromTo(
+            '.lp-fleet-orbit-item--center',
+            { xPercent: 0, y: 44, scale: 0.84, opacity: 0.28 },
+            { xPercent: 0, y: 0, scale: 1, opacity: 1, ease: 'power2.out', force3D: true },
+            0
+          )
+          .fromTo(
+            '.lp-fleet-orbit-item--right',
+            { xPercent: 118, y: 18, scale: 0.86, opacity: 0.2 },
+            { xPercent: spreadPct, y: 0, scale: 1, opacity: 1, ease: 'power2.out', force3D: true },
+            0
+          );
       }
 
       // Hero scroll parallax depth
       gsap.to('.lp-hero-bg-wordmark', {
         y: 50,
         scale: 1.08,
+        force3D: true,
         ease: 'none',
         scrollTrigger: {
           trigger: '.lp-hero',
           start: 'top top',
           end: 'bottom top',
-          scrub: true
+          scrub: 0.9
         }
       });
 
       gsap.to('.lp-hero-rickshaw-stage', {
         y: -36,
+        force3D: true,
         ease: 'none',
         scrollTrigger: {
           trigger: '.lp-hero',
           start: 'top top',
           end: 'bottom top',
-          scrub: true
+          scrub: 0.9
         }
       });
 
@@ -314,129 +432,138 @@ export default function LandingPage() {
       gsap.from('.lp-city-layout', {
         y: 30,
         opacity: 0,
-        duration: 0.7,
+        duration: 0.75,
+        force3D: true,
         ease: 'power3.out',
         clearProps: 'transform,opacity',
         scrollTrigger: {
           trigger: '#cities',
           start: 'top 88%',
-          toggleActions: 'play none none reverse'
+          once: true
         }
       });
 
       // Transit Ad Formats scroll reveal + stagger
       gsap.from('.lp-format-visual-stage', {
-        x: -44,
-        scale: 0.96,
+        x: -40,
+        scale: 0.97,
         opacity: 0,
         duration: 0.75,
+        force3D: true,
         ease: 'power3.out',
         clearProps: 'transform,opacity',
         scrollTrigger: {
           trigger: '#formats',
-          start: 'top 82%',
-          toggleActions: 'play none none reverse'
+          start: 'top 84%',
+          once: true
         }
       });
 
       gsap.from('.lp-format-rail-item', {
-        x: 40,
+        x: 36,
         opacity: 0,
         duration: 0.65,
-        stagger: 0.1,
+        stagger: 0.09,
+        force3D: true,
         ease: 'power3.out',
         clearProps: 'transform,opacity',
         scrollTrigger: {
           trigger: '.lp-format-rail',
-          start: 'top 84%',
-          toggleActions: 'play none none reverse'
+          start: 'top 86%',
+          once: true
         }
       });
 
       // Video Showcase & Estimator scroll zoom-in
       gsap.from('.lp-video-card', {
-        y: 44,
-        scale: 0.96,
+        y: 38,
+        scale: 0.97,
         opacity: 0,
         duration: 0.75,
+        force3D: true,
         ease: 'power3.out',
         clearProps: 'transform,opacity',
         scrollTrigger: {
           trigger: '.lp-video-card',
           start: 'top 86%',
-          toggleActions: 'play none none reverse'
+          once: true
         }
       });
 
       gsap.from('.lp-video-info-chip', {
-        x: 32,
+        x: 28,
         opacity: 0,
         duration: 0.6,
-        stagger: 0.1,
+        stagger: 0.09,
+        force3D: true,
         ease: 'power3.out',
         clearProps: 'transform,opacity',
         scrollTrigger: {
           trigger: '.lp-video-card',
-          start: 'top 82%',
-          toggleActions: 'play none none reverse'
+          start: 'top 84%',
+          once: true
         }
       });
 
       gsap.from('.lp-calc-box', {
-        y: 44,
-        scale: 0.97,
+        y: 38,
+        scale: 0.98,
         opacity: 0,
         duration: 0.75,
+        force3D: true,
         ease: 'power3.out',
         clearProps: 'transform,opacity',
         scrollTrigger: {
           trigger: '#estimator',
-          start: 'top 84%',
-          toggleActions: 'play none none reverse'
+          start: 'top 86%',
+          once: true
         }
       });
 
       // How It Works, Stories, and FAQ staggered scroll reveals
       gsap.from('.lp-step-card', {
-        y: 36,
+        y: 32,
         opacity: 0,
         duration: 0.65,
-        stagger: 0.12,
+        stagger: 0.1,
+        force3D: true,
         ease: 'power3.out',
         clearProps: 'transform,opacity',
         scrollTrigger: {
           trigger: '#how-it-works',
-          start: 'top 82%',
-          toggleActions: 'play none none reverse'
+          start: 'top 84%',
+          once: true
         }
       });
 
       gsap.from('.lp-story-card', {
-        y: 38,
-        scale: 0.96,
+        y: 34,
+        scale: 0.97,
         opacity: 0,
         duration: 0.65,
-        stagger: 0.12,
+        stagger: 0.1,
+        force3D: true,
         ease: 'power3.out',
         clearProps: 'transform,opacity',
         scrollTrigger: {
           trigger: '#stories',
-          start: 'top 82%',
-          toggleActions: 'play none none reverse'
+          start: 'top 84%',
+          once: true
         }
       });
 
       gsap.from('.lp-faq-item', {
-        y: 26,
+        y: 24,
         opacity: 0,
         duration: 0.55,
-        stagger: 0.08,
+        stagger: 0.07,
+        force3D: true,
         ease: 'power3.out',
         clearProps: 'transform,opacity',
         scrollTrigger: {
           trigger: '#faq',
-          start: 'top 84%',
-          toggleActions: 'play none none reverse'
+          start: 'top 86%',
+          once: true
         }
       });
     }, shellRef);
@@ -481,7 +608,11 @@ export default function LandingPage() {
     setActiveNav('home');
     setDrawerOpen(false);
     setNotifOpen(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (smoothScrollRef.current.active) {
+      smoothScrollRef.current.target = 0;
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   }
 
   function scrollToSection(id) {
@@ -489,7 +620,15 @@ export default function LandingPage() {
     setDrawerOpen(false);
     setNotifOpen(false);
     const el = document.getElementById(id);
-    if (el) el.scrollIntoView({ behavior: 'smooth' });
+    if (!el) return;
+    const navOffset = 78;
+    const targetY = Math.max(0, el.getBoundingClientRect().top + (window.scrollY || 0) - navOffset);
+    if (smoothScrollRef.current.active) {
+      const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      smoothScrollRef.current.target = Math.min(maxScroll, targetY);
+    } else {
+      window.scrollTo({ top: targetY, behavior: 'smooth' });
+    }
   }
 
   return (
@@ -752,7 +891,7 @@ export default function LandingPage() {
       {/* 3-Angle E-Rickshaw Fleet Visual Showcase (Scroll-Driven Slide & Settle) */}
       <section ref={fleetRef} className="lp-fleet-showcase" aria-label="eVijay E-Rickshaw Fleet Showcase">
         <div className="lp-container">
-          <div ref={fleetStageRef} className="lp-fleet-orbit-stage" style={{ '--fleet-p': '0' }}>
+          <div className="lp-fleet-orbit-stage">
             <div className="lp-fleet-orbit-item lp-fleet-orbit-item--left">
               <img src="/images/fleet-erickshaw-1.png" alt="eVijay Emerald Green E-Rickshaw" className="lp-fleet-orbit-img" loading="lazy" />
             </div>
